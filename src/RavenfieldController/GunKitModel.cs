@@ -460,7 +460,7 @@ namespace RavenfieldController
             Id = "m16", Name = "M16A4", Model = "m16", Also = "m4", Setting = "GunM16", Prefab = "AR-15 Spec Ops", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "AR-15", Always = true,
             Mounts = new[] { Rail, FrontPost, Thread, Stanag, BufferTube, M16Parts }, Plain = "combat,hider,m16,none,none,30,m16,black,gray",
             Top = 0.034f, SightAt = 0f, SecondEnd = 0.178f, Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.112f, SeatZ = 0.026f, BoreAtAim = -0.0493f, FrontIron = new string[0], Rear = 0.465f, CamoFrom = -0.47f,
-            Rails = new Dictionary<string, GunRails> { { "m16", M16Rails("guard_ras") }, { "m16round", M16Rails("guard_round") } },
+            Rails = new Dictionary<string, GunRails> { { "m16", M16Rails("guard_ras") }, { "m16bare", M16Rails("guard_bare") }, { "m16round", M16Rails("guard_round") } },
             Shots = new GunShots
             {
                 Damage = 34f, Balance = 42f, Push = 70f, Speed = 948f, Full = 200f, Far = 600f, Least = 0.6f, Rpm = 800f, Auto = true, Burst = 3, Reach = 600f,
@@ -471,6 +471,7 @@ namespace RavenfieldController
             {
                 Pair("Standard", "m16:combat,hider,m16,none,none,30,m16,black,gray"),
                 Pair("Carry handle", "m16:carry,hider,m16,none,none,30,m16,black,gray"),
+                Pair("Cheese grater", "m16:combat,hider,m16bare,none,none,30,m16,black,gray"),
                 Pair("Old school", "m16:carry,hider,m16round,none,none,30,m16,black,gray"),
                 Pair("Marine", "m16:combat,hider,m16,vgrip,laser,30,m16,black,gray"),
                 Pair("Fixed bayonets", "m16:carry,hider,m16,m16bayonet,none,30,m16,black,gray"),
@@ -479,7 +480,7 @@ namespace RavenfieldController
                 Pair("Night raid", "m16:holomag,silencer,m16,agrip,both,p30,light,night,gun"),
             },
         };
-        static GunRails M16Rails(string guard) { return new GunRails { UnderOut = 0.029f, SideOut = 0.029f, End = 0.315f, Barrel = "m16", Guard = guard, Railed = "guard_ras" }; }
+        static GunRails M16Rails(string guard) { return new GunRails { UnderOut = 0.029f, SideOut = 0.029f, End = 0.315f, Barrel = "m16", Guard = guard, Railed = guard == "guard_bare" ? guard : "guard_ras" }; }
         // The same on both barrels. Below: a grip where the left hand is.
         static GunRails M240Rails() { return new GunRails { UnderOut = 0.070f, SideOut = 0.037f, End = 0.298f, UnderEnd = 0.250f, HandBack = -0.175f }; }
         static GunRails MossRails(string barrel, string guard) { return new GunRails { UnderOut = 0.060f, SideOut = 0.030f, End = 0.325f, Barrel = barrel, Guard = guard }; }      // the end is not the rail's (0.278): so a light or laser clears the hand behind it
@@ -657,6 +658,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Barrel, Id = "m249short", Name = "Paratrooper barrel", Mount = GunSpec.M249Parts, Length = 0.342f, Speed = 0.94f, Raise = -0.2f, Aim = 1.2f, Hip = 0.9f, Text = "Shorter and lighter, for doors and vehicles. Less accurate far away." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m17", Name = "M17 barrel", Mount = GunSpec.M17Parts, Length = 0.0016f, Text = "The standard barrel." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m16", Name = "20 inch, rails", Mount = GunSpec.M16Parts, Length = 0.508f, Text = "The long barrel, in a handguard with four rails." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "m16bare", Name = "20 inch, cheese grater", Mount = GunSpec.M16Parts, Length = 0.508f, Text = "The handguard with four rails, without the covers: bare metal teeth all around. It changes nothing else." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m16round", Name = "20 inch, round handguard", Mount = GunSpec.M16Parts, Length = 0.508f, Raise = -0.03f, Text = "The ribbed handguard of the older M16A2, a little lighter. The one with rails comes back when you hang something on it." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m240", Name = "Standard barrel", Mount = GunSpec.M240Parts, Length = 0.562f, Text = "The long barrel with its carry handle. The best for holding a line." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m240short", Name = "Short barrel", Mount = GunSpec.M240Parts, Length = 0.460f, Speed = 0.95f, Raise = -0.2f, Aim = 1.2f, Hip = 0.9f, Text = "The M240L's, ten centimeters shorter. Easier to carry through doors, less accurate far away." },
