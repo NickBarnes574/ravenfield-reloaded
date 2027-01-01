@@ -1169,3 +1169,9 @@ Death (Hud > DeathCard on):
 - [ ] Reloaded menu music off: the game's own music in the menu, still no map sound before deploying.
 - [ ] Music volume and Menu music volume change the music at once or after Apply.
 - [ ] * Co-op: host and guest hear the map only after their own deploy.
+
+## Blast reach (0.85.20.433)
+- [ ] Helicopter rockets, a shoulder launcher, a helicopter missile and a tank shell into the ground 2 to 3 m from an enemy soldier: dead with one. About 6 m with a rocket: hurt and knocked over, dead with the second.
+- [ ] An enemy behind a wall or a ridge is still safe. A tank takes the same damage as before; an enemy jeep takes more from a near miss.
+- [ ] An enemy rocket near you or your squad hurts as much as before. Your own rocket near you too.
+- [ ] Log: one "[Blast]" line per weapon with the game's own numbers and the new reach, no "[Blast] stopped".

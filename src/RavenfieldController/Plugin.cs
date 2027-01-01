@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.432";
+        public const string Version = "0.85.20.433";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -286,6 +286,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DeathPatches));
             harmony.PatchAll(typeof(GunFx.Patches));          // muzzle gas, flames and tracers
             harmony.PatchAll(typeof(ShotPaths.Patches));       // scatter of mounted guns, twisting rockets and missiles
+            harmony.PatchAll(typeof(Blasts.Patches));          // rockets, missiles, shells and bombs hurt soldiers further out
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
             harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(SoldierSides.Patches));    // which soldiers each side wears, kept over the game's presets
