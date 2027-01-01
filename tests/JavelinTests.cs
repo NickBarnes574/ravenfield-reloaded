@@ -77,6 +77,12 @@ static class JavelinTests
 
         var dir = Environment.GetEnvironmentVariable("SCOPES_OUT");
         if (!string.IsNullOrEmpty(dir)) { Save(Path.Combine(dir, "jshadow.tri"), M.Shadow()); Save(Path.Combine(dir, "jhousing.tri"), M.Housing()); Save(Path.Combine(dir, "jmarks.tri"), M.Marks(0.0024f)); var p = new ScopePicture { Soft = 0.0024f }; M.Plates(p, 0.33f, 0.17f); M.Way(p, true, 0.17f); M.Box(p, M.Around(0.02f, 0.1f, 0.6f, 0.6f, 1f), false); Save(Path.Combine(dir, "jbox.tri"), p); }
+        // The Stinger: a skin for the HYDRA. One piece with its own colors that fit the paint picture, its front end at zero, something to hold at both hands.
+        var st = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + StingerModel.File + ".bin"))); var sp = st.Pieces[StingerModel.Piece]; var zs = Enumerable.Range(0, sp.Count).Select(i => sp.Pos[i * 3 + 2]).ToArray();
+        check(st.Pieces.Count == 1 && st.Colors.Count * 2 * 9 <= 512 && Math.Abs(zs.Max()) < 0.01f && Math.Abs(zs.Min() + 1.52f) < 0.01f && sp.Tris.Length / 3 < 9000, "Stinger: one piece, 1.52 m long");
+        foreach (var grip in new[] { StingerModel.RightHand, StingerModel.LeftHand }) check(Enumerable.Range(0, sp.Count).Any(i => Math.Abs(sp.Pos[i * 3] - grip[0]) < 0.06f && Math.Abs(sp.Pos[i * 3 + 1] - grip[1]) < 0.06f && Math.Abs(sp.Pos[i * 3 + 2] - grip[2]) < 0.08f), "Stinger: something to hold at the hands");
+        foreach (var q in new[] { StingerModel.RightTurn, StingerModel.LeftTurn }) check(Math.Abs(q.Sum(x => x * x) - 1f) < 1e-3f, "Stinger: a turn of a hand");
+
         Console.WriteLine("JavelinTests: " + run + " checks, " + failed + " failed"); return failed;
     }
     static bool Near(float[] a, float[] b) { return a.Zip(b, (x, y) => Math.Abs(x - y)).Max() < 0.0001f; }

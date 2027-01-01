@@ -299,6 +299,19 @@ public class GunLab : BaseUnityPlugin
         var at0 = me.CenterPosition(); foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f) }) { o.transform.position = at0 + look * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot(nr + "-h-outside-" + (side.x < 0f ? "left" : "right")); }
         Destroy(o.gameObject); float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms"); if (tank != null) Destroy(tank.gameObject);
     }
+    // The Stinger, a skin on the HYDRA: carried, at the sight, the next one coming up, and from outside.
+    IEnumerator Stinger(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- stinger"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Hydra"); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        var look = Quaternion.Euler(0f, 40f, 0f); me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+        yield return new WaitForSeconds(.5f); yield return Shot("stinger-a-raising"); yield return new WaitForSeconds(2.5f); var w = me.activeWeapon; if (w == null) { W("no weapon"); yield break; }
+        W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", lock " + (w.targetTracker != null) + ", round " + w.configuration.projectilePrefab.name); LeftHand(w, "carried"); yield return Shot("stinger-b-hip");
+        aim = true; yield return new WaitForSeconds(1f); yield return Shot("stinger-c-sight"); aim = false; yield return new WaitForSeconds(.8f);
+        w.ammo = 0; w.Reload(); float s = 0f; foreach (float when in new[] { .2f, .6f, 1f, 1.5f, 2f, 2.6f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot("stinger-d-next-" + when.ToString("0.0")); } while (w.reloading && s < 8f) { yield return null; s += Time.deltaTime; } W("next one after " + s.ToString("0.0") + " s, ammo " + w.ammo + "/" + w.spareAmmo); yield return Shot("stinger-e-loaded");
+        var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f;
+        foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        var at0 = me.CenterPosition(); foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f) }) { o.transform.position = at0 + look * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot("stinger-f-outside-" + (side.x < 0f ? "left" : "right")); } Destroy(o.gameObject);
+    }
     // Where the left hand is beside the right one, and how far it is off its wrist: both have to be the same after every reload.
     void LeftHand(Weapon w, string when)
     {
@@ -374,6 +387,7 @@ public class GunLab : BaseUnityPlugin
         on = true;
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
         if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
+        if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {

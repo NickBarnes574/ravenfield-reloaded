@@ -122,15 +122,20 @@ namespace RavenfieldController
             if (left.All(x => x != null)) { t.RightFingers = right; t.LeftFingers = left; }
         }
 
+        // A hand at a grip (the Stinger's too). Too far for the arm: its shoulder comes along, below the view. From its own place every frame, the animations don't move it.
+        internal static void Hold(Binoculars.Arm a, Vector3 shoulder, Transform root, Vector3 at, Quaternion turn)
+        {
+            a.Upper.localPosition = shoulder; var far = at - a.Upper.position; float more = far.magnitude - (a.A + a.B) * M.ArmPart; if (more > 0f) a.Upper.position += far.normalized * more;
+            Binoculars.Stretch(a, root, root.InverseTransformPoint(at)); a.Hand.rotation = turn;
+        }
+
         static void Grip(Tube t)
         {
             var root = t.W.transform; var turn = new Quaternion(M.HandTurn[0], M.HandTurn[1], M.HandTurn[2], M.HandTurn[3]);
             foreach (var a in new[] { t.Right, t.Left })
             {
                 var at = t.Launcher.position + t.Launcher.rotation * V(a.Left ? M.LeftHand : M.RightHand);
-                // Too far for the arm: its shoulder comes along, below the view. From its own place every frame, the animations don't move it.
-                a.Upper.localPosition = a.Left ? t.LeftFrom : t.RightFrom; var far = at - a.Upper.position; float more = far.magnitude - (a.A + a.B) * M.ArmPart; if (more > 0f) a.Upper.position += far.normalized * more;
-                Binoculars.Stretch(a, root, root.InverseTransformPoint(at)); a.Hand.rotation = t.Launcher.rotation * (a.Left ? Binoculars.Mirror(turn) : turn);
+                Hold(a, a.Left ? t.LeftFrom : t.RightFrom, root, at, t.Launcher.rotation * (a.Left ? Binoculars.Mirror(turn) : turn));
             }
             if (t.LeftFingers == null) return;
             for (int i = 0; i < t.RightFingers.Length; i++) { var p = t.RightFingers[i].localPosition; var q = t.RightFingers[i].localRotation; t.LeftFingers[i].localPosition = new Vector3(p.x, -p.y, p.z); t.LeftFingers[i].localRotation = new Quaternion(-q.x, q.y, -q.z, q.w); }

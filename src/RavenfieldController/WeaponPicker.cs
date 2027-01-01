@@ -240,6 +240,7 @@ namespace RavenfieldController
             if (GunKit.Fits(e)) { var own = GunKit.Picture(e); if (own != null) return own; }      // your own gun as you built it
             if (Binoculars.Is(e) && Binoculars.Picture != null) return Binoculars.Picture;
             if (Javelin.Is(e) && Javelin.Picture != null) return Javelin.Picture;
+            if (Stinger.Is(e) && Stinger.Picture != null) return Stinger.Picture;
             if (Gadgets.Is(e) && Gadgets.Picture(e) != null) return Gadgets.Picture(e);
             if (Grenades.Is(e) && Grenades.Picture != null) return Grenades.Picture;
             if (e.uiSprite != null) return e.uiSprite;
