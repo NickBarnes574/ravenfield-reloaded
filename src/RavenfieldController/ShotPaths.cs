@@ -1,8 +1,8 @@
 // Scatter for mounted guns and twisting flight for rockets and missiles; the numbers are in ShotPathModel.cs.
 //   - Hooked on Weapon.SpawnProjectile, so only shots from a real weapon on this computer: our own fire support, drones
 //     and mortar keep their aim, and in co-op the shooter's computer alone decides the path (the others get positions).
-//   - The sway moves the rocket itself (the game's own hit test runs along the bent path); its velocity stays untouched,
-//     so homing, wire guidance and range work as before.
+//   - The sway moves the rocket itself (the game's own hit test runs along the bent path); its velocity stays untouched
+//     (only a shoulder-launched missile falls less before its motor starts), so homing, wire guidance and range work as before.
 //   - After an error it stops for good and everything flies straight again.
 using System;
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ namespace RavenfieldController
 {
     internal static class ShotPaths
     {
-        sealed class Flyer { public SwayPath Path; public SwayKind Kind; public float Wait, T, Flown, X, Y; public Vector3 Side; }
+        sealed class Flyer { public SwayPath Path; public SwayKind Kind; public float Wait, T, Flown, X, Y; public Vector3 Side; public bool Carried; }
 
         static readonly Dictionary<Projectile, Flyer> flying = new Dictionary<Projectile, Flyer>();
         static readonly HashSet<string> named = new HashSet<string>();
@@ -44,7 +44,7 @@ namespace RavenfieldController
             if (kind == SwayKind.None) return;
             if (flying.Count > 200) Sweep();
             var seek = p as TargetSeekingMissile;
-            flying[p] = new Flyer { Kind = kind, Path = new SwayPath(kind, p.configuration.speed, random), Wait = seek != null ? seek.thrusterStartTime : 0f, Side = p.transform.right };
+            flying[p] = new Flyer { Kind = kind, Path = new SwayPath(kind, p.configuration.speed, random), Wait = seek != null ? seek.thrusterStartTime : 0f, Side = p.transform.right, Carried = seek != null && !w.IsMountedWeapon() };
         }
 
         // Rounds of a match that has ended are destroyed without a word; explosions and pool returns leave by themselves.
@@ -60,7 +60,12 @@ namespace RavenfieldController
             Flyer f; if (!flying.TryGetValue(p, out f)) return;
             float dt = Time.deltaTime, step = delta.magnitude;
             if (p.travelDistance <= 0f || dt <= 0f || step < 1e-5f) return;      // the first move is the game's own sweep out of the barrel
-            if (f.Wait > 0f) { f.Wait -= dt; return; }
+            if (f.Wait > 0f)
+            {
+                f.Wait -= dt;
+                if (f.Carried) { var lift = Vector3.up * ShotPathModel.CoastLift(-Physics.gravity.y * p.configuration.gravityMultiplier, dt); p.velocity += lift; delta += lift * dt; }
+                return;
+            }
             f.T += dt; f.Flown += step;
             // Two directions across the flight, carried along so they never flip, not even for a missile climbing straight up.
             var ahead = delta / step; var side = f.Side - ahead * Vector3.Dot(f.Side, ahead);

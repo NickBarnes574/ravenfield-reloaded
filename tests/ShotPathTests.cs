@@ -56,6 +56,14 @@ static class ShotPathTests
         Ok(apart / (n - 1) > .4f, "no two rockets alike: " + apart / (n - 1));
         float sx, sy; new SwayPath(SwayKind.Rocket, 0f, r).At(1f, 50f, out sx, out sy); Ok(sx == 0f && sy == 0f, "no speed, no sway");
 
+        // Coasting before the motor starts: the game's fall with our lift on top
+        foreach (float dt in new[] { 1f / 30f, 1f / 120f })
+        {
+            float vy = 0f, fell = 0f;
+            for (float t = 0f; t < .5f - dt / 2f; t += dt) { vy -= 9.81f * dt; vy += M.CoastLift(9.81f, dt); fell -= vy * dt; }
+            Ok(fell > .15f && fell < .35f, "a shoulder-launched missile dips a little, not 1.2 m: " + fell);
+        }
+
         // Steady at the end, and a homing missile still hits: the game's own steering with the sway on top, 30 and 120 frames a second.
         Eq(0f, M.Calm(5f), "steady at the target"); Eq(1f, M.Calm(200f), "free far away");
         int hits = 0, shots = 0;

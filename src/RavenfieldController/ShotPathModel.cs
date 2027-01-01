@@ -40,6 +40,10 @@ namespace RavenfieldController
     internal static class ShotPathModel
     {
         public const float Free = 8f;          // meters straight out of the tube, clear of the shooter and the vehicle
+        // A shoulder-launched homing missile is thrown out at 10 m/s and coasts half a second before its motor starts. The game
+        // lets it fall 1.2 m meanwhile, so a level shot over flat ground burst just ahead of the shooter. It keeps this share of the fall.
+        public const float CoastFall = .2f;
+        public static float CoastLift(float gravity, float dt) { return gravity * (1f - CoastFall) * dt; }      // upward speed to give back each frame
         public const float Slope = .03f;       // how fast the twist opens: about 3 cm per meter flown
         public const float MaxSlip = .15f;     // sideways speed as a share of the flying speed
         const float CalmFrom = 70f, CalmAt = 12f;      // a homing missile steadies over the last stretch, so a lock still means a hit
