@@ -20,7 +20,7 @@ namespace RavenfieldController
     {
         internal const string Prefab = "C4"; const string File = "gadgets", Pack = "C4", Sender = "Detonator", Lever = "Clacker", Outside = "C4 Projectile", LampName = "Reloaded lamp";
         class Kind { public Mesh Hand, Sender, Lever, Placed, Lamp; public GameObject Round; }
-        class Live { public GadgetKind K; public RemoteDetonatedProjectile P; public Renderer Lamp; public float Since; public bool Done, Tripped; }
+        class Live { public GadgetKind K; public RemoteDetonatedProjectile P; public Renderer Lamp; public float Since; public string Said; public bool Done, Tripped; }
 
         static readonly Dictionary<GadgetKind, Kind> kinds = new Dictionary<GadgetKind, Kind>();
         static readonly List<Live> live = new List<Live>();
@@ -116,15 +116,17 @@ namespace RavenfieldController
         static bool Spot(Actor a, out RaycastHit hit, out Vector3 ahead)
         {
             hit = new RaycastHit(); var cam = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null; var eye = cam != null ? cam.transform : a.transform;
-            ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up); if (ahead.sqrMagnitude < 0.01f) ahead = Vector3.ProjectOnPlane(eye.up, Vector3.up); ahead.Normalize();      // looking straight down, the top of the view is ahead
+            ahead = Vector3.ProjectOnPlane(eye.forward, Vector3.up); if (ahead.sqrMagnitude < 0.01f) ahead = Vector3.ProjectOnPlane(eye.up, Vector3.up); ahead.Normalize(); noStand = "";      // looking straight down, the top of the view is ahead
             foreach (float far in M.Reach)
             {
                 var over = a.Position() + ahead * far; bool there = Physics.Raycast(over + Vector3.up * M.Above, Vector3.down, out hit, M.Above + M.Below, Ground, QueryTriggerInteraction.Ignore);
                 bool wall = there && Physics.Linecast(a.CenterPosition(), hit.point + hit.normal * M.Stands * 2f, Ground, QueryTriggerInteraction.Ignore);
-                if (M.Holds(there, there ? hit.normal.y : 0f, there && WaterLevel.IsInWater(hit.point), wall)) return true;
+                string not = M.NoStand(there, there ? hit.normal.y : 0f, there && WaterLevel.IsInWater(hit.point), wall); if (not == null) return true;
+                noStand += (noStand == "" ? "" : ", ") + far.ToString("0.0") + " m: " + not;
             }
             return false;
         }
+        static string noStand;      // for the log
         static RaycastHit lastHit; static Vector3 lastAhead;      // from the press of the button: you may have walked on before it leaves the hand
 
         static bool Yours(Weapon w, GadgetKind g) { return w != null && w.user != null && !w.user.aiControlled && KindOf(w.weaponEntry) == g; }
@@ -151,11 +153,12 @@ namespace RavenfieldController
 
         static void Fan(RemoteDetonatedProjectile p, Transform mine, Vector3 from)
         {
-            int hurt = 0, dead = 0; var by = p.killCredit;
+            int hurt = 0, dead = 0; var by = p.killCredit; var who = new System.Text.StringBuilder();
             foreach (var a in ActorManager.AliveActorsInRange(from, M.End + 2f).ToArray())
             {
-                if (a == null || a.dead || a.IsSeated() && a.seat.enclosed) continue;
-                var to = a.CenterPosition() - from; float share = M.Share(to.magnitude, Angle(mine, to), to.y); if (share <= 0f || Covered(from, a)) continue;
+                if (a == null || a.dead) continue;
+                var to = a.CenterPosition() - from; float off = Angle(mine, to), share = M.Share(to.magnitude, off, to.y); string spared = a.IsSeated() && a.seat.enclosed ? "inside a vehicle" : M.Spared(to.magnitude, off, to.y) ?? (Covered(from, a) ? "behind cover" : null);
+                who.Append("\n[Gadgets]   " + a.name + " (team " + a.team + "): " + to.magnitude.ToString("0.0") + " m, " + off.ToString("0") + " degrees off, " + to.y.ToString("0.0") + " m up, " + (spared ?? "hit for " + (M.Damage * share).ToString("0"))); if (spared != null) continue;
                 if (a.aiControlled && by != null && a.team == by.team) share *= M.Friends;
                 var d = new DamageInfo(DamageInfo.DamageSourceType.Explosion, by, p.sourceWeapon) { healthDamage = M.Damage * share, balanceDamage = M.Push * share, isSplashDamage = true, point = a.CenterPosition(), direction = to.normalized, impactForce = to.normalized * p.explosionConfiguration.force * share };
                 a.Damage(d); hurt++; if (a.dead) dead++;
@@ -166,7 +169,7 @@ namespace RavenfieldController
                 var at = v.rigidbody != null ? v.rigidbody.worldCenterOfMass : v.transform.position; var to = at - from; float share = M.Share(to.magnitude, Angle(mine, to), to.y); if (share <= 0f || Physics.Linecast(from, at, 1)) continue;
                 v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Explosion, by, p.sourceWeapon) { healthDamage = M.Soft * share, isSplashDamage = true, point = at, direction = to.normalized });
             }
-            Plugin.Log.LogInfo("[Gadgets] Claymore went off: " + hurt + " hit in front, " + dead + " killed");
+            Plugin.Log.LogInfo("[Gadgets] Claymore went off: " + hurt + " hit in front, " + dead + " killed, at " + from.ToString("F1") + " facing " + mine.eulerAngles.y.ToString("0") + (who.Length == 0 ? ", nobody within " + (M.End + 2f) + " m" : "") + who);
         }
 
         static void Trip()
@@ -179,7 +182,11 @@ namespace RavenfieldController
                 {
                     if (a == null || a.dead || a.team == l.P.killCredit.team || a.IsSeated() || a.parachuteDeployed) continue;
                     var to = a.Position() - t.position; var flat = new Vector3(to.x, 0f, to.z);
-                    if (!M.Trips(Time.time - l.Since, flat.magnitude, Angle(t, to), to.y) || Covered(from, a)) continue;
+                    if (!M.Trips(Time.time - l.Since, flat.magnitude, Angle(t, to), to.y) || Covered(from, a))
+                    {
+                        string why = a.name + " " + (M.Ignored(flat.magnitude, Angle(t, to), to.y) ?? "behind cover"); if (why == l.Said) continue;      // once for each reason, not ten times a second
+                        l.Said = why; Plugin.Log.LogInfo("[Gadgets] Claymore not tripped by " + why + ": " + flat.magnitude.ToString("0.0") + " m, " + Angle(t, to).ToString("0") + " degrees off, " + to.y.ToString("0.0") + " m up"); continue;
+                    }
                     l.Tripped = true; Plugin.Log.LogInfo("[Gadgets] Claymore tripped by " + a.name + ", " + flat.magnitude.ToString("0.0") + " m"); l.P.Detonate(); break;
                 }
             }
@@ -227,7 +234,7 @@ namespace RavenfieldController
             {
                 if (failed || __instance.aiming || !Yours(__instance, GadgetKind.Claymore) || !__instance.CanFire()) return true;
                 RaycastHit h; Vector3 ahead; if (Spot(__instance.user, out h, out ahead)) { lastHit = h; lastAhead = ahead; return true; }
-                if (Time.time - saidAt > 1.5f) { saidAt = Time.time; Toast.Show(M.NoRoom); }
+                if (Time.time - saidAt > 1.5f) { saidAt = Time.time; Toast.Show(M.NoRoom); Plugin.Log.LogInfo("[Gadgets] Claymore kept, nowhere to stand: " + noStand); }
                 __result = false; return false;
             }
 
