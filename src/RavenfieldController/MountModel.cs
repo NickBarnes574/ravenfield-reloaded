@@ -31,6 +31,7 @@ namespace RavenfieldController
         public string Fires = "";                                  // added to the gun's name in the game, where the explosions and flight paths read what it fires ("grenade")
         public float HeatShot, HeatLost;                           // what a shot adds and a second takes away; 1 = too hot to fire
         public MountReload Reload = new MountReload();
+        public MountTube Tube;                                     // a missile launcher (MountTubes.cs): what only those have; null = a gun
 
         // The game's gunner: his wrists lie this far behind and outside of the grip, and he stands this far behind it (measured on the game's own gun).
         public const float WristBack = .14f, WristOut = .025f, StandBack = .11f;
@@ -54,6 +55,22 @@ namespace RavenfieldController
             // The real one fires about 600 a minute; 540 stays nearer to what the game's sound was made for (461).
             Shots = new GunShots { Damage = 70f, Balance = 200f, Push = 120f, Speed = 850f, Full = 700f, Far = 1800f, Least = .6f, Rpm = 540f, Auto = true, Reach = 700f, Rounds = 50, Spare = -2, Reload = 5.5f, Hard = true },
         };
+        // Anti-tank missiles, steered by wire as the game's own (WireGuidedMissile): the missile follows your sight until it hits. Two hits for a tank (4,000), one for anything lighter.
+        // The same hit for both sides; the enemy's takes a second longer to load.
+        public static readonly MountSpec Tow = new MountSpec
+        {
+            Id = "tow", Name = "TOW", Slot = MountSlot.AntiTank, Side = MountSide.Ours, Model = "tow.bin",
+            Bore = .15f, Muzzle = 1.33f, GripX = .225f, GripY = -.03f, GripZ = -.25f, SightY = .3f, EyeZ = -.33f, HingeY = .07f, HingeZ = -.062f, BeltSteps = 0, Up = 30f, Down = 20f, Aside = 180f, AimFov = 20f,
+            Shots = new GunShots { Damage = 3000f, Balance = 400f, Push = 500f, Speed = 250f, Full = 1000f, Far = 2000f, Least = 1f, Rpm = 300f, Reach = 600f, Rounds = 1, Spare = -2, Reload = 5f },
+            Tube = new MountTube { Axis = 1.019f, Apart = .075f, EyeX = .227f, EyeZ = 1.2f, SeatX = .33f, SeatZ = -.76f, Back = -.806f, Wide = .1f, Loader = -1, HoldX = .09f, HoldY = .02f, HoldZ = -.44f, Aside = -.12f, BoxY = .19f, BoxZ = -.02f, BoxW = .21f, BoxH = .44f, BoxL = .34f, Air = true },
+        };
+        public static readonly MountSpec Kornet = new MountSpec
+        {
+            Id = "kornet", Name = "Kornet", Slot = MountSlot.AntiTank, Side = MountSide.Theirs, Model = "kornet.bin",
+            Bore = .27f, Muzzle = .69f, GripX = -.205f, GripY = -.33f, GripZ = -.21f, SightY = -.17f, EyeZ = -.33f, HingeY = 0f, HingeZ = .118f, BeltSteps = 0, Up = 25f, Down = 20f, Aside = 180f, AimFov = 20f,
+            Shots = new GunShots { Damage = 3000f, Balance = 400f, Push = 500f, Speed = 250f, Full = 1000f, Far = 2000f, Least = 1f, Rpm = 300f, Reach = 600f, Rounds = 1, Spare = -2, Reload = 6f },
+            Tube = new MountTube { Axis = 1.25f, Apart = .085f, EyeX = -.15f, EyeZ = .62f, SeatX = -.33f, SeatZ = -.72f, Back = -.606f, Wide = .105f, Loader = 1, HoldX = -.1f, HoldY = .02f, HoldZ = -.4f, ClampX = -.099f, Sideways = true, Aside = .12f, BoxY = -.205f, BoxZ = .025f, BoxW = .17f, BoxH = .17f, BoxL = .38f, Air = false },
+        };
         // Yours, for a place a map asks for by name: the M2 stays the first of your side. 40 mm grenades, slow enough to fall a good deal: the lines on its sight are for 200 to 600 m.
         public static readonly MountSpec Mk19 = new MountSpec
         {
@@ -65,7 +82,7 @@ namespace RavenfieldController
             Rocket = new GunRocket { Direct = 180f, Blast = 120f, BlastRange = 5f, Zero = 200f, Kill = 3f, End = 7f },
             Shots = new GunShots { Damage = 180f, Balance = 300f, Push = 350f, Speed = 230f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 350f, Auto = true, Reach = 600f, Rounds = 48, Spare = -2, Reload = 7f, Hard = true },
         };
-        public static readonly MountSpec[] All = { M2, Dshk, Mk19 };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Tow, Kornet };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.
@@ -76,6 +93,42 @@ namespace RavenfieldController
             foreach (var m in all) if (m.Slot == slot) { if (m.Side == side) return m; if (other == null) other = m; }
             return other;
         }
+    }
+
+    // What a missile launcher has beyond a gun. Metres, in the same gun space. Its pieces: gun, can (the container, slides out backwards), load (what shows that it is loaded, goes with
+    // the container), cover (the clamp over it), missile (in flight), head, stand, far, far_stand. GripX, GripY, GripZ are the middle between its two knobs, Apart how far each is from there.
+    internal class MountTube
+    {
+        public float Axis, Apart;                                  // the height it tips at, over the ground
+        public float EyeX, EyeZ;                                   // what you look through: in front of the sight and beside the tube, so that nothing of it is in the picture (its height is SightY)
+        public float SeatX, SeatZ;                                 // where the gunner stands: beside the tube, or his head would be in it
+        public float Back, Wide;                                   // the rear end of the container, half its width
+        public int Loader; public float HoldX, HoldY, HoldZ;       // the hand that takes the container out, -1 left, and where it takes hold
+        public float Slide = .8f, Drop = .75f, Aside;              // the container's way out: back, then down and aside
+        public float Clamp = 62f, ClampX; public bool Sideways;    // how far the clamp opens, degrees; x of its hinge; whether it swings up to the side instead of to the front
+        public float BoxY, BoxZ, BoxW, BoxH, BoxL;                 // the sight, for bullets (its x is EyeX)
+        public bool Air;                                           // soldiers fire it at aircraft too
+        public TubeReload Reload = new TubeReload();
+    }
+
+    internal struct TubePose { public float Clamp, Away, Hand; public bool Can, Load; }      // clamp 0 shut, 1 open; the container 0 in its place, 1 gone; the hand 0 at its knob, 1 at the container
+
+    // Clamp open, the empty container out to the back and down, the next one up and in, clamp shut. Shares of the whole time.
+    internal class TubeReload
+    {
+        public const float Gone = .40f, Next = .48f;
+        static float Ramp(float t, float a, float b) { float x = Math.Max(0f, Math.Min(1f, (t - a) / (b - a))); return x * x * (3f - 2f * x); }
+        static float Bump(float t, float a, float b, float c, float d) { return Ramp(t, a, b) * (1f - Ramp(t, c, d)); }
+        public TubePose At(float t)
+        {
+            var p = new TubePose(); t = Math.Max(0f, Math.Min(1f, t)); bool next = t >= Next;
+            p.Clamp = Bump(t, .05f, .13f, .85f, .93f); p.Can = t < Gone || next; p.Load = next; p.Away = next ? 1f - Ramp(t, Next, .80f) : Ramp(t, .17f, Gone);
+            p.Hand = next ? Bump(t, .62f, .70f, .84f, .93f) : Bump(t, .07f, .15f, .22f, .30f); return p;      // he lets go before it is out of his reach
+        }
+        public static TubePose Rest(bool loaded) { return new TubePose { Can = true, Load = loaded }; }
+        // How far back, and how far down and aside, 0 to 1 each, for a share of the way: first straight out.
+        public static float Out(float away) { return Ramp(away, 0f, .7f); }
+        public static float Off(float away) { return Ramp(away, .55f, 1f); }
     }
 
     // One moment of a reload.
@@ -122,6 +175,9 @@ namespace RavenfieldController
 
         // Worth manning: somebody to shoot at where it can turn to. angle: between the gun's front and him.
         public static bool Useful(float metres, float angle) { return metres >= Closest && metres <= Farthest && Math.Abs(angle) <= Arc; }
+        // A missile is for who sits in something that drives, not for a man on foot; the launcher turns all the way round.
+        public const float TubeClosest = 30f, TubeFarthest = 600f;
+        public static bool Useful(MountSpec m, float metres, float angle, bool driving) { return m == null || m.Tube == null ? Useful(metres, angle) : driving && metres >= TubeClosest && metres <= TubeFarthest; }
         // Which guard goes: the nearest alert one in reach, -1 = nobody.
         public static int Pick(IList<float> metres, IList<bool> alert)
         {

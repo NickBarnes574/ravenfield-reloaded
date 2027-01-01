@@ -44,7 +44,7 @@ namespace RavenfieldController
                 var v = go.GetComponent<Vehicle>(); var w = go.GetComponentInChildren<MountedStabilizedTurret>(true); var seat = v != null && v.seats.Count > 0 ? v.seats[0] : null;
                 if (w == null || seat == null || w.bearingTransform == null || w.pitchTransform == null) throw new Exception("another kind of emplacement: " + from.name);
                 v.name = m.Name; if (m.Fires != "") w.name = "Reloaded " + m.Name + " " + m.Fires; w.displayName = m.Name; v.isTurret = true;
-                Dress(m, w, seat); Numbers(m, w);
+                if (m.Tube != null) MountTubes.Make(m, v, w, seat); else { Dress(m, w, seat); Numbers(m, w); }
                 Plugin.Log.LogInfo("[Mounts] " + m.Name + " ready, " + go.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null && f.name.StartsWith("Reloaded") && !f.name.Contains("far")).Sum(f => f.sharedMesh.triangles.Length / 3) + " triangles near, "
                     + m.Shots.Damage + " damage, " + m.Shots.Rpm + " rpm, " + m.Shots.Rounds + " rounds, reload " + m.Shots.Reload + " s, heat " + m.HeatShot + " a shot");
                 return go;
@@ -53,13 +53,13 @@ namespace RavenfieldController
         }
 
         // ---------- the look ----------
-        static Mesh Piece(MountSpec m, string name)
+        internal static Mesh Piece(MountSpec m, string name)
         {
             string key = m.Id + "/" + name; Mesh x; if (meshes.TryGetValue(key, out x) && x != null) return x;
             if (!GunKit.HasPiece(m.Model, name)) return null;      // a gun without a cover, a belt...: an empty place, nothing else changes
             return meshes[key] = GunKit.Loose(m.Model, name, p => p);
         }
-        static Renderer Hang(MountSpec m, string piece, Transform on, Vector3 at, Material paint, int layer)
+        internal static Renderer Hang(MountSpec m, string piece, Transform on, Vector3 at, Material paint, int layer)
         {
             var go = new GameObject("Reloaded " + piece) { layer = layer }; go.transform.SetParent(on, false); go.transform.localPosition = at;
             go.AddComponent<MeshFilter>().sharedMesh = Piece(m, piece); var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = paint; return r;
@@ -223,7 +223,7 @@ namespace RavenfieldController
     // so at its own flags, and our maps have none. The game walks, sits, aims and fires; we only send him and hold him there, as at a garrison's gun (ImGarrisons).
     internal static class MountCrews
     {
-        sealed class Post { public Vehicle Gun; public AiActorController Ai; public float Useful, Next, Sent; public bool Sat; }
+        sealed class Post { public Vehicle Gun; public MountSpec M; public AiActorController Ai; public float Useful, Next, Sent; public bool Sat; }
         static readonly List<Post> posts = new List<Post>(); static object match; static float next; static bool off;
 
         public static void Tick()
@@ -238,11 +238,11 @@ namespace RavenfieldController
             if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; posts.Clear(); }
             if (so == null || !GunKit.On || ActorManager.instance == null || GameManager.instance == null || !OwnMaps.Is(GameManager.instance.lastMapEntry)) return;
             int team = so.defendingTeam;
-            foreach (var v in ActorManager.instance.vehicles) if (v != null && v.isTurret && !v.dead && v.seats.Count > 0 && v.seats[0] != null && !posts.Any(p => p.Gun == v)) posts.Add(new Post { Gun = v });
+            foreach (var v in ActorManager.instance.vehicles) if (v != null && v.isTurret && !v.dead && v.seats.Count > 0 && v.seats[0] != null && !posts.Any(p => p.Gun == v)) posts.Add(new Post { Gun = v, M = v.seats[0].weapons.Length > 0 ? Mounts.SpecOf(v.seats[0].weapons[0]) : null });
             posts.RemoveAll(p => { if (p.Gun != null && !p.Gun.dead) return false; Free(p); return true; });
             foreach (var p in posts)
             {
-                bool useful = Useful(p.Gun, team); if (useful) p.Useful = Time.time;
+                bool useful = Useful(p, team); if (useful) p.Useful = Time.time;
                 if (p.Ai != null)
                 {
                     var a = p.Ai.actor; bool sits = a != null && !a.dead && a.IsSeated() && a.seat.vehicle == p.Gun;
@@ -263,13 +263,14 @@ namespace RavenfieldController
                 p.Ai = near[i]; p.Sat = false; p.Sent = Time.time; p.Ai.GotoAndEnterVehicle(p.Gun);
             }
         }
-        static bool Useful(Vehicle gun, int team)
+        static bool Useful(Post p, int team)
         {
+            var gun = p.Gun;
             foreach (var a in ActorManager.instance.actors)
             {
                 if (a == null || a.dead || a.team == team || a.team < 0 || a.isIgnored) continue;
                 var to = a.Position() - gun.transform.position; float d = to.magnitude; to.y = 0f;
-                if (MountCrew.Useful(d, Vector3.Angle(gun.transform.forward, to))) return true;
+                var on = a.IsSeated() ? a.seat.vehicle : null; if (MountCrew.Useful(p.M, d, Vector3.Angle(gun.transform.forward, to), on != null && !on.dead && !on.isTurret && !(on is Helicopter) && !(on is Airplane))) return true;
             }
             return false;
         }
