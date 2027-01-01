@@ -58,18 +58,8 @@ namespace RavenfieldController
         public static float[] Edge { get { return Dark; } }
         public static float[] Color(bool lit) { return lit ? Lit : Dim; }
 
-        public static ScopePicture Shadow()
-        {
-            var p = new ScopePicture(); const float w = HalfWide, h = HalfHigh, r = Corner;
-            p.Window(w, h, r, -0.10f, -0.03f, 0f, 0f, 0f, 0.35f); p.Window(w, h, r, -0.03f, 0.015f, 0f, 0f, 0.35f, 1f); p.Window(w, h, r, 0.015f, 9f, 0f, 0f, 1f, 1f);
-            return p;
-        }
-        public static ScopePicture Housing()
-        {
-            var p = new ScopePicture(); const float w = HalfWide, h = HalfHigh, r = Corner;
-            p.Window(w, h, r, 0.10f, 0.118f, 0.022f, 0.055f, 0f, 1f); p.Window(w, h, r, 0.118f, 0.136f, 0.055f, 0.10f, 1f, 1f); p.Window(w, h, r, 0.136f, 0.15f, 0.10f, 0.022f, 1f, 1f); p.Window(w, h, r, 0.15f, 8f, 0.022f, 0.016f, 1f, 1f);
-            return p;
-        }
+        public static ScopePicture Shadow() { return ScopeModel.WindowShadow(HalfWide, HalfHigh, Corner); }
+        public static ScopePicture Housing() { return ScopeModel.WindowHousing(HalfWide, HalfHigh, Corner); }
 
         // The cross, open in the middle.
         public static ScopePicture Marks(float soft)

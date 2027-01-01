@@ -225,24 +225,41 @@ Model: `rpg.py`, `exprpg.py`, then `fixfaces.py`; `binlook.py` shows the finishe
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=60,61,62,63` puts a tank 200 m in front of you and fires at it, one rocket kind each. To check there: nothing of the SLAM-R left over, both hands on their grips, the scope's picture and marks, post in the notch and on the target, the dot in the glass, smoke out of the back, where the rocket lands at 200 m, three hits for a tank with the standard one and two with the tandem, no jump at the start and the end of the reload, no open sleeve in view, the rocket going in straight, the sound, the outside view and a squadmate carrying it, and the workbench and list pictures of something this long.
 
+## The M240B
+
+Sixth of Nick's list, 1 Jan 2027, and: "The an/pas-13 thermal scope is used a lot on the M240B as well".
+
+- It stands in for the SUPERNOVA (prefab `L85 _SA80`), the game's long range automatic rifle: the game has no second machine gun. `GunSpec.SoundFrom`: it sounds like the HMG all the same, in your hands and a squadmate's.
+- The PATRIOT's hands, like the M249. Its trigger and grip lie 57 mm behind the M249's, so the seat is that much further forward (`SeatY` -0.214, `SeatZ` 0.038).
+- The left hand would then lie at the belt. `GunRails.HandBack` -0.175 brings it forward to the tray under the barrel and `LeftUp` -0.038 below its lower rail and the folded bipod. That may be too far for the arm, so `GunSpec.PushArm` lets the shoulder come along (`GunKit.Bring`), as with the Javelin. A grip hangs where that hand is (`UnderEnd`). WORKED OUT FROM THE M107'S AND THE M4'S NUMBERS, not seen on the game's hands.
+- Its own parts (mount `M240`): standard barrel and the M240L's short one, its flash hider and a 7.62 silencer (the shared ones are 5.56), fixed and sliding stock, a soft pack of 100, a loose belt of 50, a steel can of 200, iron sights, the M145 machine gun scope and the AN/PAS-13. From the shared ones the rail sights, grips, laser and light. No launchers, no Harris bipod (`Legs`), no long sniper scopes.
+- `Heavy`: nobody in a squad takes it by default. The gunner keeps the M249 unless you give him this one.
+- Against the M249: two hits instead of three, further, but slower fire, half the belt, more kick and slower to raise. Our choices.
+
+The AN/PAS-13 (`GunPart.Heat`): wide 3.3 and narrow 10 times, a small 4 to 3 screen (`ScopeView.Frame`) with a cross in mils, WHT HOT and WFOV or NFOV (`ScopeModel.Thermal`). The picture is the Javelin's `HeatView`, here black and white: the pane and the warm things are gray, and while you look through it the saturation of the game's own color grading, the last step of its picture, is at -100. Afterwards it is put back. That library isn't built against, so `HeatView.Drain` reaches it by name; where the game's post processing is off it stays green, with one line in the log if something is missing. `HeatView.Set` knows who asked, so the Javelin doesn't switch off the gun's picture.
+
+Model: `m240.py`, `exp240.py`, then `fixfaces.py`; `bin240.py` shows the finished file put together. 17,600 triangles as it comes. No new colors.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=64,65,66,67`. To check there: nothing of the PATRIOT left over, the finger on the trigger, the left hand under the front tray and not through the folded bipod or a grip, no stretched arm, the left hand during the reload and coming back, post in the ring when aiming, how close the PAS-13 is to your eye from the hip, the heat picture really black and white (the log of 65 says so) and the color back afterwards, a soldier white by day and at night, the pack and the can beside the left arm, the bipod lying down, the HMG's sound, and the outside view. Also once through the Javelin (32): still green.
+
 ## Our guns' own numbers
 
 Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); the enemy on our own maps has the AK's. Every other soldier carries the game's own.
 
-| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 | Skorpion | Mossberg 590A1 | AT4 | RPG-7 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 | 24 | 25 a pellet, 9 pellets | 2,000 direct, blast 300 | 1,500 direct, blast 300; the other rockets above |
-| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 | 5, from about 55 m 6, at 120 m 9 | 4 pellets up to 15 m, 6 at 30 m, 8 at 50 m | 1 near the blast | 1 near the blast |
-| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m | 25 m, 50% at 120 m | 15 m, 25% at 70 m | any distance | any distance |
-| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 | 320 m/s | 400 m/s | 290 m/s | 220 m/s, heavy rockets 176 |
-| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute | 850 a minute | 85 at most, one per pull | one a tube | one, then the reload |
-| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 | 20 + 120 | 9 + 27, short tube 6 | 1 + 2 | 1 + 3 |
-| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s | 2.0 s | 0.6 s a shell | 3.2 s | 4.5 s |
-| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s | 0.4 s | 0.8 s | 1 s | 1 s, with irons 0.9 |
-| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 | 0.1 | 2.6 | 1.2 | 1 |
-| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 | 0.0028 | 0.014, each pellet | 0.001 | 0.0015 |
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 | Skorpion | Mossberg 590A1 | AT4 | RPG-7 | M240B |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 | 24 | 25 a pellet, 9 pellets | 2,000 direct, blast 300 | 1,500 direct, blast 300; the other rockets above | 52 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 | 5, from about 55 m 6, at 120 m 9 | 4 pellets up to 15 m, 6 at 30 m, 8 at 50 m | 1 near the blast | 1 near the blast | 2, from about 380 m 3 |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m | 25 m, 50% at 120 m | 15 m, 25% at 70 m | any distance | any distance | 300 m, 65% at 1,000 m |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 | 320 m/s | 400 m/s | 290 m/s | 220 m/s, heavy rockets 176 | 853 m/s, short barrel 810 |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute | 850 a minute | 85 at most, one per pull | one a tube | one, then the reload | 650 a minute |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 | 20 + 120 | 9 + 27, short tube 6 | 1 + 2 | 1 + 3 | 100 + 300; belt 50, can 200 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s | 2.0 s | 0.6 s a shell | 3.2 s | 4.5 s | 5.5 s, belt 4.1, can 6.6 |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s | 0.4 s | 0.8 s | 1 s | 1 s, with irons 0.9 | 1.7 s, with the PAS-13 2.0 |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 | 0.1 | 2.6 | 1.2 | 1 | 0.24, about a fifth of that lying down |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 | 0.0028 | 0.014, each pellet | 0.001 | 0.0015 | 0.0013 |
 
-Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Skorpion (Wikipedia, 1 Jan 2027) 320 m/s, 850 rounds a minute, 10 or 20 rounds, effective to 50 to 150 m. AT4 (Wikipedia, 1 Jan 2027): 84 mm, 290 m/s, 102 cm long, 6.7 kg. RPG-7 (Wikipedia, 1 Jan 2027): 40 mm tube, 95 cm long; its speeds here are our choice. Mossberg 590A1: 41 inches long, 20, 18.5 or 14 inch barrel, 8 or 5 shells in the tube and one in the barrel; 00 buckshot holds 9 pellets and leaves the barrel at about 400 m/s. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
+Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Skorpion (Wikipedia, 1 Jan 2027) 320 m/s, 850 rounds a minute, 10 or 20 rounds, effective to 50 to 150 m. AT4 (Wikipedia, 1 Jan 2027): 84 mm, 290 m/s, 102 cm long, 6.7 kg. RPG-7 (Wikipedia, 1 Jan 2027): 40 mm tube, 95 cm long; its speeds here are our choice. M240B (Wikipedia, 1 Jan 2027): 853 m/s, 550 to 650 rounds a minute, 12.5 kg, effective to 800 m from its bipod; the M240L's barrel is 102 mm shorter. Mossberg 590A1: 41 inches long, 20, 18.5 or 14 inch barrel, 8 or 5 shells in the tube and one in the barrel; 00 buckshot holds 9 pellets and leaves the barrel at about 400 m/s. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
 
@@ -268,6 +285,8 @@ Now: the view opens from its middle in 0.16 s, the zoom glides, and shots go exa
 | ART | 3 to 9 | plain cross, heavy posts |
 | Mark 5HD | 5 to 25 | numbered marks, wind dots |
 | ATACR | 7 to 35 | the same, finer, lit middle |
+| M145 (M240B) | 3.4, fixed | lit dot in a broken ring, a mark every 5 mils to the sides |
+| AN/PAS-13 (M240B) | 3.3 or 10 | heat picture, white cross with a mark every 10 or 5 mils |
 
 The marks are real mils at every zoom: 1 mil is 10 cm at 100 m and 1 m at 1000 m. The numbers count mils, and how many show follows the zoom. The scopes are models of our own from photos, no logos. Handling numbers (how much slower to raise) are our choices.
 
