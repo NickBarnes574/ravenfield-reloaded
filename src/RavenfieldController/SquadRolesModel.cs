@@ -90,14 +90,15 @@ namespace RavenfieldController
         public static string Plain(bool you, string name) { return (you ? "You are" : name + " is") + " a rifleman now"; }
 
         // The gun for the machine gunner: automatic with a belt or drum, as close to 100 rounds as there is. -1 = none.
+        // A magazine of -1 never runs out (the game's own HMG, the only machine gun without mods): last choice, after any real belt.
         public static int PickGun(IList<bool> auto, IList<int> magazine)
         {
             int best = -1;
             for (int i = 0; i < auto.Count; i++)
-                if (auto[i] && magazine[i] >= GunMagazine && (best < 0 || Gap(magazine[i]) < Gap(magazine[best]))) best = i;
+                if (auto[i] && (magazine[i] >= GunMagazine || magazine[i] == -1) && (best < 0 || Gap(magazine[i]) < Gap(magazine[best]))) best = i;
             return best;
         }
-        static int Gap(int magazine) { return magazine > 100 ? magazine - 100 : 100 - magazine; }
+        static int Gap(int magazine) { return magazine == -1 ? int.MaxValue : magazine > 100 ? magazine - 100 : 100 - magazine; }
 
         // One enemy under the machine gun: a few rounds within a short time pin him, every further one keeps him down.
         public class Pin
