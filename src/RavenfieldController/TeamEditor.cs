@@ -448,7 +448,7 @@ namespace RavenfieldController
         IEnumerable<WeaponManager.WeaponEntry> AllWeapons()
         {
             if (WeaponManager.instance == null) return Enumerable.Empty<WeaponManager.WeaponEntry>();
-            return WeaponManager.instance.allWeapons.Where(w => w != null && !w.hidden);
+            OwnPlaces.Hide(); return WeaponManager.instance.allWeapons.Where(w => w != null && !w.hidden);
         }
 
         static string SlotCat(WeaponManager.WeaponEntry w) =>

@@ -84,8 +84,8 @@ namespace RavenfieldController
             try
             {
                 if (green == null) { green = Plain("heat world", BlendMode.DstColor, BlendMode.Zero, CompareFunction.Always, 1f, 1f); sky = Plain("heat sky", BlendMode.DstColor, BlendMode.Zero, CompareFunction.LessEqual, M.Sky, 1f); sky.SetInt("_Cull", (int)CullMode.Off); }
-                float world = night ? M.WorldNight : M.World; if (Time.time >= nextLook) { nextLook = Time.time + 0.5f; Look(); }
-                gray = white && Drain(false); sky.SetColor("_Color", Light(M.Sky, 1f));
+                if (Time.time >= nextLook) { nextLook = Time.time + 0.5f; Look(); }
+                gray = white && Drain(false); float world = night ? M.WorldNight : gray ? M.WorldGray : M.World; sky.SetColor("_Color", Light(M.Sky, 1f));
                 draw.Clear(); draw.DrawMesh(Pane(), At(cam.farClipPlane * 0.985f), sky, 0, 0);
                 // Night: a factor above 1 doesn't survive every picture format, so what is over it is added once more (times itself plus one).
                 green.SetColor("_Color", Light(Mathf.Min(1f, world), 1f)); draw.DrawMesh(Pane(), At(cam.nearClipPlane * 1.5f), green, 0, 0);
@@ -93,7 +93,7 @@ namespace RavenfieldController
                 foreach (var w in warm)
                 {
                     if (w.R == null || !w.R.enabled || !w.R.gameObject.activeInHierarchy || !w.R.isVisible) continue;
-                    var m = Heat(w.Heat); for (int i = 0; i < w.Pieces; i++) draw.DrawRenderer(w.R, m, i, 0);
+                    var m = Heat(M.Warm(w.Heat, gray, night)); for (int i = 0; i < w.Pieces; i++) draw.DrawRenderer(w.R, m, i, 0);
                 }
             }
             catch (Exception e) { Fail(e); }
