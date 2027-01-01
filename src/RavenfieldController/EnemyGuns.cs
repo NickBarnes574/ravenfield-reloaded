@@ -1,6 +1,6 @@
 // On our own maps the enemy carries our guns instead of the game's rifles (Nick, 1 Jan 2027: "an AK for the enemy, so they stop carrying
 // the game's own rifles"; his marksmen the Dragunov, Nick the same day). A mix of the AK-74M, the wooden one and the AKS-74U, and of three
-// Dragunovs; who gets one and which: EnemyGunModel in GunKitModel.cs. Machine gunners and rocket soldiers keep theirs.
+// Dragunovs, and the Makarov as his second gun; who gets one and which: EnemyGunModel in GunKitModel.cs. Machine gunners and rocket soldiers keep theirs.
 // Called from GunKit's patches on Actor.SpawnWeapon. Single player.
 using System;
 using UnityEngine;
@@ -10,7 +10,7 @@ namespace RavenfieldController
 {
     internal static class EnemyGuns
     {
-        static int given, marksmen; static object match;
+        static int given, marksmen, sidearms; static object match;
 
         static bool Enemy(Actor a) { int mine = GameManager.PlayerTeam(); return a != null && a.aiControlled && mine >= 0 && mine <= 1 && a.team == 1 - mine; }
         // An enemy on one of our maps, with our guns on.
@@ -18,22 +18,24 @@ namespace RavenfieldController
         // Which of our guns he gets for it; null = he keeps his.
         public static GunSpec For(Actor a, Entry e)
         {
-            if (e == null || e.prefab == null || !Carries(a) || GunKit.EntryOf(GunSpec.AK) == null) return null;
+            if (e == null || e.prefab == null || !Carries(a) ) return null;
             var w = e.prefab.GetComponent<Weapon>(); if (w == null || w.configuration == null) return null; var c = w.configuration;
             bool primary = e.slot == WeaponManager.WeaponSlot.Primary, normal = e.type == Entry.LoadoutType.Normal, far = e.distance == Entry.Distance.Far || e.mainRole == Weapon.WeaponRole.Sniper;
-            if (EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return GunSpec.AK;
+            if (GunKit.EntryOf(GunSpec.AK) != null && EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return GunSpec.AK;
             bool blast = c.projectilePrefab == null || c.projectilePrefab.GetComponent<ExplodingProjectile>() != null;
-            return GunKit.EntryOf(GunSpec.SVD) != null && EnemyGunModel.Marksman(primary, normal, far, c.projectilesPerShot, c.ammo, c.loud, blast) ? GunSpec.SVD : null;
+            if (GunKit.EntryOf(GunSpec.PM) != null && EnemyGunModel.Sidearm(e.slot == WeaponManager.WeaponSlot.Secondary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.PM;
+            return GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.SVD) != null && EnemyGunModel.Marksman(primary, normal, far, c.projectilesPerShot, c.ammo, c.loud, blast) ? GunSpec.SVD : null;
         }
         // An enemy with our Dragunov: the game itself doesn't count it as a sniper's rifle, so he would see less far than before (Sight).
         public static bool Marksman(Actor a, Weapon w) { var e = w != null ? w.weaponEntry : null; return e != null && ReferenceEquals(e, GunKit.EntryOf(GunSpec.SVD)) && Carries(a); }
         // had: the game's gun he would have carried.
         public static void Give(Actor a, Weapon w, GunSpec gun, Entry had)
         {
-            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = 0; }
+            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = sidearms = 0; }
             bool far = gun == GunSpec.SVD;
             try
             {
+                if (gun == GunSpec.PM) { var p = EnemyGunModel.PickSidearm(sidearms); GunKit.DressEnemy(w, p); if (sidearms++ < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + p + " for the " + had.name); return; }
                 var b = far ? EnemyGunModel.PickMarksman(marksmen) : EnemyGunModel.Pick(given); GunKit.DressEnemy(w, b); if (far) Marksmans(w, had);
                 if ((far ? marksmen++ : given++) < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + b + (far ? " for the " + had.name + ", fires from " + w.configuration.effectiveRange.ToString("0") + " m, a shot every " + w.configuration.cooldown.ToString("0.0") + " s" : ""));
             }
