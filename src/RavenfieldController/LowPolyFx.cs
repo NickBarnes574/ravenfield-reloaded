@@ -342,8 +342,11 @@ namespace RavenfieldController
                 {
                     case K.Damage:
                         // A moving vehicle leaves more smoke, or its trail falls apart into single balls.
-                        float go = t.Since > dt && dt > 0f ? Mathf.Min(2f, (a - t.Last).magnitude / dt / 7f) : 0f; t.Last = a;
-                        FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, Bad(t.Owner as Vehicle), dt * (1f + go), ref t.C1); break;
+                        var hurt = t.Owner as Vehicle; var fly = t.Since > dt && dt > 0f ? Vector3.ClampMagnitude((a - t.Last) / dt, 60f) : Vector3.zero; t.Last = a;
+                        float go = Mathf.Min(2.5f, fly.magnitude / 7f), bad = Bad(hurt), fire = hurt != null && !hurt.burning && !hurt.dead ? FxRecipes.EngineFire(bad) : 0f;
+                        FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, bad, dt * (1f + go), ref t.C1, fly.x, fly.y, fly.z);
+                        if (fire > 0f) FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * FxRecipes.FireSize(fire), dt * (1f + go * .6f), ref t.C2, fly.x, fly.y, fly.z);
+                        break;
                     case K.Burn:
                     case K.Wreck:
                         FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * (t.Kind == K.Wreck ? 1f : .8f), dt, ref t.C1);

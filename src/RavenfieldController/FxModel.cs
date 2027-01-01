@@ -14,14 +14,14 @@ using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Exhaust }
+    internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Fume, Exhaust }
     internal enum FxShape { Puff, Shard, Streak, Ring, Spike }
     // What went off (Nick, 29 Dec: every explosion its own character). Big = a mushroom cloud.
     internal enum BlastKind { Shell, Frag, Rocket, Charge, Fuel, Big, Missile }
 
     internal static class FxPaint
     {
-        public const int Steps = 32, Ramps = 16, Cell = 8, Width = Steps * Cell, Height = Ramps * Cell;
+        public const int Steps = 32, Ramps = 17, Cell = 8, Width = Steps * Cell, Height = Ramps * Cell;
 
         // Ramp keys: at, r, g, b, glow 0..1 (glow = shines by itself instead of taking light).
         static readonly float[][][] keys =
@@ -41,6 +41,7 @@ namespace RavenfieldController
             /* Flash   */ new[] { K(0f, 1f, .98f, .86f, 1f), K(1f, 1f, .84f, .45f, 1f) },
             /* Ember   */ new[] { K(0f, 1f, .86f, .46f, 1f), K(.6f, 1f, .44f, .10f, 1f), K(1f, .45f, .10f, .04f, .7f) },
             /* Debris  */ new[] { K(0f, .13f, .12f, .11f, 0f), K(1f, .20f, .18f, .16f, 0f) },
+            /* Fume: smoke of a burning vehicle, from the fire's glow through black to light grey as it thins out */ new[] { K(0f, .95f, .38f, .09f, .75f), K(.07f, .34f, .16f, .09f, .35f), K(.14f, .10f, .095f, .09f, 0f), K(.38f, .20f, .195f, .19f, 0f), K(.60f, .40f, .395f, .39f, 0f), K(.80f, .62f, .62f, .62f, 0f), K(1f, .80f, .80f, .81f, 0f) },
             /* Exhaust */ new[] { K(0f, 1f, .62f, .22f, 1f), K(.10f, .74f, .62f, .52f, .25f), K(.25f, .70f, .70f, .70f, 0f), K(1f, .82f, .82f, .83f, 0f) },
         };
         static float[] K(float at, float r, float g, float b, float glow) { return new[] { at, r, g, b, glow }; }
@@ -48,7 +49,7 @@ namespace RavenfieldController
         static float[][] Signal(float r, float g, float b) { return new[] { K(0f, r, g, b, .22f), K(1f, r + (1f - r) * .14f, g + (1f - g) * .14f, b + (1f - b) * .14f, .16f) }; }
 
         // Where faces that look up are ahead of faces that look down along the ramp: tops cool first.
-        public static float TopLead(Ramp r) { return r == Ramp.Blast ? .26f : r == Ramp.Soot ? .20f : r == Ramp.Flame ? .10f : 0f; }
+        public static float TopLead(Ramp r) { return r == Ramp.Blast ? .26f : r == Ramp.Soot ? .20f : r == Ramp.Flame ? .10f : r == Ramp.Fume ? .05f : 0f; }
 
         // tone 0..1 = this face's own small difference, down 0 (looks up) .. 1 (looks down). Out: r, g, b, glow.
         public static void At(Ramp ramp, float step, float tone, float down, float[] into)
@@ -498,7 +499,7 @@ namespace RavenfieldController
         static int Due(FxSim q, ref float carry, float rate, float dt) { carry += rate * dt * (q.Count > q.P.Length * .65f ? .5f : 1f); int n = (int)carry; carry -= n; return Math.Min(n, 6); }
 
         // Flames of a burning thing s metres wide: pointed licks that get smaller and redder as they climb.
-        public static void Flames(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
+        public static void Flames(FxSim q, float x, float y, float z, float s, float dt, ref float carry, float vx = 0f, float vy = 0f, float vz = 0f)
         {
             for (int i = Due(q, ref carry, 22f, dt); i > 0; i--)
             {
@@ -506,39 +507,46 @@ namespace RavenfieldController
                 var p = Base(q, x + (float)Math.Cos(a) * d, y + q.R(-.05f, .15f) * s, z + (float)Math.Sin(a) * d);
                 float mid = 1f - d / (s * .42f);
                 p.Vy = s * q.R(.5f, .9f) + .4f; p.Rise = (s * 1.25f + .8f) * (.7f + .6f * mid); p.Drag = 3f; p.Wind = .35f;
-                p.Vx = -(float)Math.Cos(a) * d * .7f; p.Vz = -(float)Math.Sin(a) * d * .7f;
+                p.Vx = -(float)Math.Cos(a) * d * .7f + vx * .85f; p.Vz = -(float)Math.Sin(a) * d * .7f + vz * .85f; p.Vy += vy * .85f;      // on a moving vehicle it streams back
                 p.Ramp = Ramp.Flame; p.Step0 = (1f - mid) * .3f; p.Step1 = 1f; p.Size = s * q.R(.17f, .30f) * (.75f + .4f * mid); p.Grow = .1f; p.Hold = .12f; p.Life = q.R(.55f, 1f) * (float)Math.Sqrt(.6f + s * .4f); p.StepTime = p.Life;
                 q.Add(p);
             }
         }
 
-        // The tall black column over a fire (the title picture). Glows from below where it starts.
+        // The tall black column over a fire (the title picture). Glows from below where it starts, thins out to grey.
         public static void FireSmoke(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
         {
             for (int i = Due(q, ref carry, 10f, dt); i > 0; i--)
             {
                 var p = Base(q, x + q.N() * s * .16f, y + s * .75f, z + q.N() * s * .16f);
                 p.Vy = 2.2f + s * .5f; p.Rise = 1.9f + s * .35f; p.Drag = 1.2f; p.Wind = 1f; p.Vx = q.N() * s * .8f; p.Vz = q.N() * s * .8f;
-                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; Climb(ref p, q.R(7.6f, 8.2f), s * q.R(.95f, 1.6f));
+                p.Ramp = Ramp.Fume; p.Step0 = 0f; p.Step1 = .88f; Climb(ref p, q.R(9.4f, 10.2f), s * q.R(.95f, 1.6f));
                 q.Add(p);
             }
         }
 
-        // A damaged vehicle: grey, then black.
-        // bad: 0 = just started to smoke (half its health gone), 1 = about to blow up. Narrow at the foot, wider and wider as it
-        // climbs, like a real column (Nick, 29 Dec, on the first one: "from larger smoke to smaller smoke ... like a burning
-        // popcorn bag"); the worse the damage, the darker, taller and wider.
-        public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float bad, float dt, ref float carry)
+        // A damaged vehicle. bad: 0 = just started to smoke (half its health gone), 1 = about to blow up. Narrow at the foot, wider
+        // and wider as it climbs, like a real column (Nick, 29 Dec). Light grey for minor damage, darker with every hit, and always
+        // dark near the engine and lighter the further it drifts (Nick, 1 Jan). (vx, vy, vz): how fast the vehicle moves.
+        public static float SmokeTone(float bad) { return .74f - .60f * (float)Math.Pow(Math.Max(0f, Math.Min(1f, bad)), .8); }
+        public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float bad, float dt, ref float carry, float vx = 0f, float vy = 0f, float vz = 0f)
         {
+            float fire = EngineFire(bad), lift = .8f * FireSize(fire);
             for (int i = Due(q, ref carry, 9f + 4f * bad, dt); i > 0; i--)
             {
-                var p = Base(q, x + q.N() * .08f * s, y, z + q.N() * .08f * s);
-                p.Vy = 2.4f + 1.4f * bad; p.Rise = 2.1f + 1.5f * bad; p.Drag = .8f; p.Vx = q.N() * .22f * s; p.Vz = q.N() * .22f * s;
-                bool black = q.R(0f, 1f) < bad * 1.6f - .15f; p.Ramp = black ? Ramp.Soot : Ramp.Grey; p.Step0 = black ? q.R(.30f, .5f) : q.R(0f, .3f); p.Step1 = 1f;
-                Climb(ref p, q.R(4.8f, 5.2f) + 2.6f * bad, s * q.R(.75f, 1.15f) * (.85f + .85f * bad));
+                var p = Base(q, x + q.N() * .08f * s - vx * .12f * lift, y + lift * s, z + q.N() * .08f * s - vz * .12f * lift);      // above and behind the flames, so they show
+                p.Vy = 2.4f + 1.4f * bad + vy * .25f; p.Rise = 2.1f + 1.5f * bad; p.Drag = .8f; p.Vx = q.N() * .22f * s + vx * .25f; p.Vz = q.N() * .22f * s + vz * .25f;
+                p.Ramp = Ramp.Fume; p.Step0 = fire > 0f ? q.R(.02f, .14f) : SmokeTone(bad) + q.R(-.05f, .05f); p.Step1 = 1f - .10f * bad;
+                Climb(ref p, (q.R(4.8f, 5.2f) + 2.6f * bad) * 1.3f, s * q.R(.75f, 1.15f) * (.85f + .85f * bad));
+                if (vx * vx + vy * vy + vz * vz > 9f) { p.Life *= q.R(.72f, 1.1f); p.StepTime = p.Life; p.Hold = .86f; p.Sinks = false; }      // a trail has nothing behind it that would hide the old ones: it breaks up into pale tufts instead of ending in a point
                 q.Add(p);
             }
         }
+        // The engine burns when the vehicle has less than a sixth of its health left: 0 = no fire, 1 = about to blow up.
+        public static float FireSize(float fire) { return fire <= 0f ? 0f : .62f + .38f * fire; }      // of the vehicle's smoke size
+        public const float FireFrom = .67f;
+        public static float EngineFire(float bad) { return bad < FireFrom ? 0f : Math.Min(1f, .4f + .6f * (bad - FireFrom) / (1f - FireFrom)); }
+
         // Grows all the way up. All live about as long, so the top stays closed, and the oldest stop climbing and shrink inside
         // the full-grown ones that overtake them: the column ends in its largest lumps, never in a point.
         static void Climb(ref Puff p, float life, float size) { p.Life = life; p.StepTime = life; p.Size = size; p.Grow = life * 1.5f; p.Hold = .80f; p.Sinks = true; }

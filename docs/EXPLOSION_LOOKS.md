@@ -78,3 +78,12 @@ helicopter's missile (5 m) than for its rockets (8 m). Now `WeaponKind` decides,
 - Small 70 mm rockets (xsXdPjujUVc, iZk26QqHQ_s): a short flash, then a small grey-black puff. -> Rocket stays as it was
 - 0.85.20.431: a single bomb (range 17 m) was drawn at 5.8 m, smaller than a missile. It is a mushroom cloud of at least 8 m now.
   A bomber drops ten a second, so one in about 0.8 s and 30 m is a mushroom and the rest are 6.4 m ground bursts.
+
+## Smoke and fire of damaged vehicles (1 Jan 2027, 0.85.20.440)
+Nick: "minor damage should be light grey, and then as it gets lower vehicle health it gets darker", "the gradual transition from dark smoke to light
+smoke as it begins dissipating", "as it gets really low in health, an engine fire", "having the smoke last slightly longer".
+- One ramp, `Fume`: the fire's glow, black, grey, light grey. The damage decides where a puff starts (`SmokeTone`), its age takes it to the light end.
+- Seen in an Osprey's engine fire on the ground (MpNQeqPxWhg): flames at the engine, dark brown smoke right above, pale grey where it drifts off; a
+  ship's funnel (2Iocv-gPpow): black at the mouth, thinning to grey; a refinery fire (rwForm_VypE): black and dense while it is close.
+- Engine fire below a sixth of the health (`EngineFire`); on a moving vehicle it streams back, the smoke starts behind it. Smoke lives 30 % longer.
+- Burning vehicles and wrecks use the same colors. Smoke of explosions is unchanged.
