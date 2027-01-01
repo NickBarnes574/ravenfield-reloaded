@@ -13,7 +13,7 @@ namespace RavenfieldController
         const float FieldOfView = 26f;
         static readonly Vector3 Home = new Vector3(400f, 9000f, 0f);
         static StageLight light; const float OnStage = 0.36f, InLists = 0.9f;      // 0.8 turned black into bare metal on the dark stage; the small pictures in the lists need more
-        static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown; static GunBuild shownBuild;
+        static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown; static GunBuild shownBuild; static bool shownOpen;
         static Vector3 look, lookWanted; static float far = 2f, farWanted = 2f, yaw = -28f, pitch = 8f, yawWanted = -28f, pitchWanted = 8f, zoom = 1f, room; static bool whole = true;
 
         static void Ensure()
@@ -26,11 +26,12 @@ namespace RavenfieldController
             light = cam.gameObject.AddComponent<StageLight>(); light.Studio(OnStage);
         }
 
-        static void Put(GunBuild b)
+        // open: a cylinder swung out, to see what is in it.
+        static void Put(GunBuild b, bool open = false)
         {
-            string s = b.Gun.Id + ":" + b; if (s == shown && gun != null) return;
+            string s = b.Gun.Id + ":" + b + (open ? " open" : ""); if (s == shown && gun != null) return;
             if (gun != null) { gun.SetActive(false); UnityEngine.Object.Destroy(gun); }
-            gun = GunKit.Show(b, turn, Layer); shown = s; shownBuild = b.Copy();
+            gun = GunKit.Show(b, turn, Layer, true, open); shownOpen = open; shown = s; shownBuild = b.Copy();
         }
 
         // Where to look for a slot, how close, and from which side.
@@ -38,9 +39,10 @@ namespace RavenfieldController
         {
             float end = b.Part(GunSlot.Barrel).Length; whole = slot == null;
             if (b.Gun.Close) { Small(b, slot); return; }
+            if (b.Gun.Drum && slot == GunSlot.Magazine) { lookWanted = new Vector3(0f, 0f, -0.15f); farWanted = 1.05f; yawWanted = 135f; pitchWanted = 16f; return; }      // swung open, from behind on the left
             switch (slot)
             {
-                case GunSlot.Sight: lookWanted = new Vector3(b.SightX, 0.045f, b.Gun.Rocket != null ? b.Gun.SightAt - 0.06f : -0.08f); farWanted = 1.0f; yawWanted = -35f; pitchWanted = 14f; break;
+                case GunSlot.Sight: lookWanted = new Vector3(b.SightX, b.Gun.Drum ? 0.09f : 0.045f, b.Gun.Rocket != null ? b.Gun.SightAt - 0.06f : -0.08f); farWanted = 1.0f; yawWanted = -35f; pitchWanted = 14f; break;
                 case GunSlot.Muzzle: lookWanted = new Vector3(0f, 0f, b.Reach - 0.08f); farWanted = 1.0f; yawWanted = -42f; pitchWanted = 6f; break;
                 case GunSlot.Barrel: lookWanted = new Vector3(0f, 0f, end * 0.6f); farWanted = 1.4f; yawWanted = -22f; pitchWanted = 6f; break;
                 case GunSlot.Under: lookWanted = new Vector3(0f, -0.06f, 0.16f); farWanted = 1.15f; yawWanted = -30f; pitchWanted = -6f; break;
@@ -70,7 +72,7 @@ namespace RavenfieldController
         }
         public static void Close() { if (cam != null) cam.enabled = false; }
 
-        public static void Set(GunBuild b, GunSlot? slot, bool turnTo) { Ensure(); Put(b); float y = yawWanted, p = pitchWanted; Aim(b, slot); if (!turnTo) { yawWanted = y; pitchWanted = p; } else zoom = 1f; }
+        public static void Set(GunBuild b, GunSlot? slot, bool turnTo) { Ensure(); Put(b, b.Gun.Drum && slot == GunSlot.Magazine); float y = yawWanted, p = pitchWanted; Aim(b, slot); if (!turnTo) { yawWanted = y; pitchWanted = p; } else zoom = 1f; }
         public static void Turn(float dx, float dy) { yawWanted += dx; pitchWanted = Mathf.Clamp(pitchWanted + dy, -70f, 80f); }
         public static void Zoom(float d) { zoom = Mathf.Clamp(zoom * Mathf.Exp(-d), 0.45f, 1.5f); }
 
@@ -105,7 +107,7 @@ namespace RavenfieldController
             string s = b.Gun.Id + ":" + b; Sprite picture; pictures.TryGetValue(b.Gun.Id, out picture); string of; if (picture != null && pictured.TryGetValue(b.Gun.Id, out of) && of == s) return picture;
             if (!MatchPreviewRig.Usable) return picture;
             const int W = 768, H = 384; Ensure();
-            bool was = cam.enabled; string before = shown; var kept = shownBuild; var target = cam.targetTexture; var pos = cam.transform.localPosition; var rot = cam.transform.localRotation; var back = cam.backgroundColor;
+            bool was = cam.enabled; string before = shown; var kept = shownBuild; bool keptOpen = shownOpen; var target = cam.targetTexture; var pos = cam.transform.localPosition; var rot = cam.transform.localRotation; var back = cam.backgroundColor;
             var tmp = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var active = RenderTexture.active;
             Texture2D t = null;
             try
@@ -118,7 +120,7 @@ namespace RavenfieldController
             finally
             {
                 light.Level(OnStage); RenderTexture.active = active; cam.targetTexture = target; cam.backgroundColor = back; cam.transform.localPosition = pos; cam.transform.localRotation = rot; cam.enabled = was;
-                RenderTexture.ReleaseTemporary(tmp); if (before != null && before != s) Put(kept);
+                RenderTexture.ReleaseTemporary(tmp); if (before != null && before != s) Put(kept, keptOpen);
             }
             if (picture != null) { UnityEngine.Object.Destroy(picture.texture); UnityEngine.Object.Destroy(picture); }
             pictured[b.Gun.Id] = s; return pictures[b.Gun.Id] = Kit.Sprite(t);

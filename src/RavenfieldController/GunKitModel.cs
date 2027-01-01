@@ -61,7 +61,7 @@ namespace RavenfieldController
     {
         public const string Rail = "rail", FrontPost = "AR-15 front sight", M14 = "M14", Thread = "5.56 thread", Stanag = "STANAG magazine well", BufferTube = "buffer tube", M4Barrel = "M4 barrel", M249Parts = "M249", OwnPaint = "paint of its own";
         // What pistols have, the same on every one of them (Nick, 1 Jan 2027: "pistol attachments ... will be different than rifle attachments").
-        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240", M16Parts = "M16", SvdParts = "SVD", RpdParts = "RPD", PmParts = "Makarov";
+        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240", M16Parts = "M16", SvdParts = "SVD", RpdParts = "RPD", PmParts = "Makarov", M32Parts = "M32";
         public const string Russian = "Russian side rail";                         // the rail on the left of the AK, the SVD and the RPD, and the small things made for all of them
         public string Id, Name, Model, Setting;                                    // Model: the pieces only this gun has
         public string Also;                                                        // another gun's model file, for the pieces both have alike
@@ -111,6 +111,8 @@ namespace RavenfieldController
         public float RightUp;                                                      // how far the right hand is lifted from where the animations have it, metres
         public bool Thrown { get { return Rocket != null && Rocket.Thrown; } }
         public bool Front { get { return Rocket != null && Rocket.Front; } }
+        public bool Drum { get { return Rocket != null && Rocket.Drum; } }
+        public float GripDown;                                                     // how much lower the left hand is on a grip below than on the bare handguard, metres
         public string RocketFrom;                                                  // the game's launcher whose rocket ours is a copy of, where its own fires a shell
         public bool PushArm;                                                       // its left hand is so far out that the shoulder has to come along
         public float LeftAside;                                                    // how far right the left hand moves from where the animations have it, metres
@@ -120,7 +122,7 @@ namespace RavenfieldController
         public bool OwnColors;                                                     // its model file has a list of colors of its own; shared parts on it keep theirs
         public KeyValuePair<string, string>[] Ready;                               // builds that come with it
 
-        public string SlotName(GunSlot s) { return StockWord != null && s == GunSlot.Stock ? StockWord : SideWord != null && s == GunSlot.Side ? SideWord : Pistol && s == GunSlot.Stock ? "Frame" : Pistol && s == GunSlot.Side ? "Rail" : Pump && s == GunSlot.Magazine ? "Spare shells" : Rocket != null && s == GunSlot.Magazine ? "Rocket" : GunKitModel.SlotNames[(int)s]; }
+        public string SlotName(GunSlot s) { return StockWord != null && s == GunSlot.Stock ? StockWord : SideWord != null && s == GunSlot.Side ? SideWord : Pistol && s == GunSlot.Stock ? "Frame" : Pistol && s == GunSlot.Side ? "Rail" : Pump && s == GunSlot.Magazine ? "Spare shells" : Rocket != null && s == GunSlot.Magazine ? Drum ? "Grenades" : "Rocket" : GunKitModel.SlotNames[(int)s]; }
         public bool Takes(GunPart p) { return p != null && (p.Mount == null || Array.IndexOf(Mounts, p.Mount) >= 0) && (Not == null || Array.IndexOf(Not, p.Id) < 0) && !((Pump || Rocket != null || OwnColors) && p.Slot == GunSlot.MagazineColor && p.Id != "own"); }
         // OwnFirst: its own parts before those any rail takes.
         public List<GunPart> Parts(GunSlot s) { var l = GunKitModel.For(s).Where(Takes); return (OwnFirst ? l.OrderBy(p => p.Mount == Rail || p.Mount == PistolSlide ? 1 : 0) : l).ToList(); }
@@ -580,7 +582,36 @@ namespace RavenfieldController
                 Pair("The officer's", "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmwood,black,own"),
             },
         };
-        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240, M16, SVD, RPD, PM };
+        // Thirteenth of the queue, from our own ideas (Nick, 1 Jan 2027: "That sounds great"). Six 40 mm rounds in a cylinder that turns on with every shot. It stands in for the
+        // THUMPER, the game's launcher for one such round, and has its grenades and its sound; the hands are the PATRIOT's. The reload is our own (DrumLoad): barrel, cylinder and
+        // sight swing out on the tube above, and one round goes in for each you fired.
+        public static readonly GunSpec M32 = new GunSpec
+        {
+            Id = "m32", Name = "M32", Model = "m32", Also = "m4", Setting = "GunM32", Prefab = "Thumper", Carrier = "AR-15", SecondPrefab = "AR-15 GL", RocketFrom = "Thumper", Always = true, OwnFirst = true, NoSightSteps = true,
+            Mounts = new[] { Rail, BufferTube, M32Parts, OwnPaint }, Not = new[] { "bipod", "launcher", "m320", "m26", "holomag", "specter", "combat", "scope", "art", "m3a", "mk5", "atacr" },
+            Plain = "m2a1,m32muzzle,m32,vgrip,none,m32hedp,light,own,own", QuietMuzzle = null, Painted = new[] { "coyote" },
+            Top = 0.066f, SightAt = 0.002f, SecondEnd = 0.184f, Magazine = "AR-15 Magazine", Pull = "", SeatY = -0.185f, SeatZ = 0.066f, BoreAtAim = -0.0093f, FrontIron = new string[0],      // the trigger under the finger, and the grip in the hand
+            LeftUp = 0.029f, GripDown = 0.022f, PushArm = true, RestX = 0.030f, RestY = -0.060f, RestZ = 0.060f,
+            Rails = new Dictionary<string, GunRails> { { "m32", M32Rails() }, { "m32short", M32Rails() } },
+            Rocket = new GunRocket { Direct = 350f, Blast = 180f, BlastRange = 7f, Zero = 100f, Kill = 4f, End = 9f, Drum = true },
+            Shots = new GunShots
+            {
+                Damage = 350f, Balance = 400f, Push = 500f, Speed = 76f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 120f, Auto = false, Reach = 200f,
+                Rounds = 6, Spare = 18, Resupply = 6, Reload = 5.57f, Raise = 1.1f, Kick = 1.8f, KickRandom = 0.15f, Snap = 0.25f, SnapTime = 0.5f, SnapSpeed = 5f,
+                Spread = 0.003f, Gain = 0.004f, MaxHip = 0.025f, MaxAim = 0.010f, Stay = 0.3f, Calm = 0.6f,
+            },
+            Ready = new[]
+            {
+                Pair("Standard", "m32:m2a1,m32muzzle,m32,vgrip,none,m32hedp,light,own,own"),
+                Pair("Against soldiers", "m32:m2a1,m32muzzle,m32,vgrip,laser,m32he,light,own,own"),
+                Pair("House clearer", "m32:holo,m32muzzle,m32short,agrip,both,m32he,light,black,own"),
+                Pair("Smoke screen", "m32:micro,m32muzzle,m32short,none,none,m32smoke,light,own,own"),
+                Pair("Steady", "m32:m2a1,m32muzzle,m32,vgrip,light,m32hedp,precision,olive,own"),
+            },
+        };
+        // The same on both barrels. Below: a grip where the left hand is, 60 mm ahead of where it holds the M4.
+        static GunRails M32Rails() { return new GunRails { UnderOut = 0.040f, SideOut = 0.036f, End = 0.184f, HandBack = -0.060f }; }
+        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240, M16, SVD, RPD, PM, M32 };
     }
 
     // One piece of a build: its name in the gun's or the shared model file, where it goes (metres), how far it is turned around the bore.
@@ -615,6 +646,8 @@ namespace RavenfieldController
         public float Kill, End;                                                    // soldiers: dead up to Kill, hurt up to End metres from it; 0 = as every rocket (BlastModel)
         public bool Front;                                                         // goes in from the front, with our own reload (FrontLoad)
         public float Ahead;                                                        // how far it sticks out of the muzzle, metres
+        public bool Drum;                                                          // several, in a cylinder that swings out to load (DrumLoad)
+        public string From;                                                        // the game's round it is a copy of, by name; null = the launcher's first (GunSpec.RocketFrom)
         public bool Thrown;                                                        // one shot a tube: a reload throws it away and takes up the next (TubeSwap)
         // How far up it has to leave to come down on the line of sight there, degrees. fall: what pulls it down, m/s2.
         public static float Rise(float speed, float fall, float metres) { return speed <= 0f ? 0f : (float)(0.5 * Math.Asin(Math.Min(1.0, fall * metres / (speed * speed))) * 180.0 / Math.PI); }
@@ -654,6 +687,65 @@ namespace RavenfieldController
         public static float Reaching(float u) { return Math.Min(Part(u, 0f, Away), 1f - Part(u, Back, Held)); }      // how much the arm comes from Shoulder
         public static bool Seen(float u) { return u >= Away; }
         public static bool In(float u) { return u >= In2; }
+    }
+
+    // The reload of a launcher with a cylinder (M32): its front half turns up to the left around the tube on top, the empty cases slide out and fall, the left hand puts in
+    // a round for each of them while the cylinder turns on, and it closes. Made with docs/weapons/source/drumload.py, which draws it: the same numbers. t = seconds, n = rounds
+    // to load, fired = chambers that are empty. Chamber i is behind the barrel after i shots. Metres: "of the eye" = right, up, ahead; "of the gun" = its own axes.
+    internal static class DrumLoad
+    {
+        public const int Chambers = 6;
+        public const float Down = 0.048f, Base = -0.151f, Axis = 0.046f, Opens = -84f;      // the chambers' circle below the bore, their rear end, the tube it swings on above the bore, and how far, degrees
+        public const float Open0 = 0.10f, Open1 = 0.60f, Let = 0.38f, First = 1.00f, Each = 0.62f, Hold = 0.56f, Close = 0.32f, Done = 0.85f;      // it opens, the hand lets go, the first round comes; each round; after the last: the hand back on the grip, it closes, all done
+        const float Come = 0.42f, Push0 = 0.48f, Push1 = 0.74f, Stop = 0.125f, Slot = 210f;      // parts of a round's time: there, pushed in; how far behind its chamber it stops first; where on the circle it goes in, degrees
+        static readonly V3 LoadAt = new V3(0.010f, 0.030f, 0.150f), LoadWay = new V3(0.20f, 0.34f, 0.91f), From = new V3(-0.17f, -0.33f, -0.12f), Off = new V3(-0.05f, -0.03f, -0.05f);      // where the gun goes to load (of the eye), where it points, from where a round comes, how the hand leaves the last one
+        static readonly V3 Held = new V3(0f, -0.022f, 0.085f); const float Carried = -0.008f, Pushed = 0.072f;      // where in the game's left hand a round lies, of the M4 it holds; its base from there, carried and pushed
+        static float Part(float u, float a, float b) { float x = Math.Min(1f, Math.Max(0f, (u - a) / (b - a))); return x * x * (3f - 2f * x); }
+        public static float Last(int n) { return First + Each * n; }
+        public static float Seconds(int n) { return Last(n) + Done; }
+        // 0 = closed, 1 = swung out; and the gun held as always, or up to load.
+        public static float Opened(float t, int n) { return Part(t, Open0, Open1) * (1f - Part(t, Last(n) + Close, Seconds(n) - 0.12f)); }
+        public static float Up(float t, int n) { return Part(t, 0f, Open1) * (1f - Part(t, Last(n) + 0.10f, Seconds(n))); }
+        public static V3 Gun(float t, int n) { float s = t > First && t < Last(n) ? (t - First) / Each % 1f : 0f; return LoadAt * Up(t, n) + new V3(0f, 0.004f, 0.010f) * (Part(s, Push0, Push1) * (1f - Part(s, Push1, 1f))); }      // gives a little with each push
+        public static V3 Way(float t, int n) { float k = Up(t, n); return (new V3(0f, 0f, 1f) * (1f - k) + LoadWay.Unit * k).Unit; }
+        // How far the cylinder is turned, degrees: 60 for each shot. Loading, the chamber whose turn it is stands at Slot.
+        public static float Turn(float t, int n, int fired)
+        {
+            float a = 60f * fired, last = Last(n); int first = fired - n; float d = ((120f + 60f * first - a + 180f) % 360f + 360f) % 360f - 180f;      // the shorter way
+            if (t < First + Each) return a + d * Part(t, Open1, First + 0.15f);
+            if (t >= last) return 120f + 60f * (fired - 1) - 60f * Part(t, last, last + Close);
+            int j = Math.Min(n - 1, (int)((t - First) / Each)); return 120f + 60f * (first + j) - 60f * (1f - Part((t - First) / Each - j, 0f, 0.30f));
+        }
+        // Where a chamber's rear end is, of the closed gun.
+        public static V3 Chamber(int i, float turn) { double a = (90 - 60 * i + turn) * Math.PI / 180; return new V3(Down * (float)Math.Cos(a), -Down + Down * (float)Math.Sin(a), Base); }
+        public static V3 In { get { return Chamber(0, Slot - 90f); } }              // the place a round goes in
+        // The round on its way in: how far behind that place, and how far off still (of the eye). s = 0..1 of its time.
+        public static float Behind(float s) { return Stop * (1f - Part(s, Push0, Push1)); }
+        public static V3 Away(float s) { return From * (1f - Part(s, 0f, Come)); }
+        // From the hand on the M4 to the base of the round it holds, of the gun.
+        public static V3 InHand(float s) { return Held + new V3(0f, 0f, Carried + (Pushed - Carried) * Part(s, Come, Push1)); }
+        // What you see of a chamber: an empty case or a round in it, a round on its way in, a case on its way out, or nothing. The cases fall one after the other.
+        public enum Sees { Nothing, Case, Round, Coming, Falling }
+        public static Sees Look(float t, int n, int fired, int i)
+        {
+            if (i >= fired) return Sees.Round; if (t < Out) return Sees.Case; int j = i - (fired - n); float s = (t - First) / Each - j;
+            return j >= 0 && s >= Push1 ? Sees.Round : j >= 0 && s >= 0f ? Sees.Coming : Fall(t, n, fired, i) < Gone ? Sees.Falling : Sees.Nothing;
+        }
+        const float Out = Open1 - 0.05f, Gone = 0.55f;
+        public static float Fall(float t, int n, int fired, int i) { return Math.Max(0f, t - Out - 0.03f * ((i - (fired - n) + Chambers) % Chambers)); }      // seconds since this one began to slide
+        public static float Slid(float u) { return Math.Min(0.13f, 2.2f * u * u * u + 0.25f * u); }
+        public static float Dropped(float u) { float x = Math.Max(0f, u - 0.16f); return 4.9f * x * x; }
+        // The left hand: on the grip, on a round, or between the two. Round = how far it is from the grip to the round, S = that round's time; Next = how far on to the next one; Left = off the last one.
+        public struct Hand { public float Round, S, Next; public V3 Left; }
+        public static Hand HandAt(float t, int n)
+        {
+            var h = new Hand { Round = 1f }; float last = Last(n);
+            if (t < First) { h.Round = Part(t, Let, First); return h; }
+            if (t >= last) { h.S = 1f; h.Left = Off; h.Round = 1f - Part(t, last, last + Hold); return h; }
+            float k = (t - First) / Each; int j = Math.Min(n - 1, (int)k); h.S = k - j; float off = Part(h.S, Push1, 1f); if (j < n - 1) h.Next = off; else h.Left = Off * off; return h;
+        }
+        public static int Home(float t, int n) { return Math.Max(0, Math.Min(n, (int)Math.Floor((t - First) / Each - Push1) + 1)); }      // how many are in by now
+        public static bool Goes(int spare, int missing, out int n) { n = spare < 0 ? missing : Math.Min(missing, spare); return n > 0; }      // below zero: ammunition without end
     }
 
     // The game's conditions for a soldier's rocket, in the order that matters (AiActorController.AiFire), for the log.
@@ -717,6 +809,13 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Sight, Id = "at4irons", Name = "AT4 iron sights", Mount = GunSpec.At4Parts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = 0.014f, Raise = -0.05f, Text = "A small ring and a post between two others, set for 200 meters. They fold into the tube under a red dot." },
             new GunPart { Slot = GunSlot.Sight, Id = "pgo", Name = "PGO-7 scope", Mount = GunSpec.RpgParts, Zoom = new[] { 2.7f }, Back = 0.077f, Line = 0.020f, Scope = true, Text = "The RPG's own scope, always 2.7 times. The numbers down the middle are hundreds of meters for the standard rocket, the marks beside them help to lead a moving vehicle." },
             new GunPart { Slot = GunSlot.Sight, Id = "rpgirons", Name = "RPG iron sights", Mount = GunSpec.RpgParts, Zoom = new[] { 1.5f }, BuiltIn = true, OnBore = true, Line = 0.002f, Raise = -0.1f, Text = "A notch and a post on top of the tube, set for 200 meters. They lie down under any other sight." },
+            new GunPart { Slot = GunSlot.Sight, Id = "m2a1", Name = "M2A1 reflex sight", Mount = GunSpec.M32Parts, Zoom = new[] { 1.5f }, Back = 0.076f, Line = 0.056f, Text = "Made for this gun. The dot is for 100 meters, the lines above and below it for 50 and 150, the small dots between them for 75 and 125." },
+            new GunPart { Slot = GunSlot.Muzzle, Id = "m32muzzle", Name = "Open muzzle", Mount = GunSpec.M32Parts, Text = "As it comes." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "m32", Name = "300 mm barrel", Mount = GunSpec.M32Parts, Length = 0.300f, Text = "The Marines' M32." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "m32short", Name = "200 mm barrel", Mount = GunSpec.M32Parts, Length = 0.200f, Raise = -0.15f, Hip = 0.9f, Aim = 1.3f, Text = "The M32A1. Shorter and quicker to raise, scatters a little more." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "m32hedp", Name = "M433, dual purpose", Mount = GunSpec.M32Parts, Text = "Gold nose. A charge against light vehicles, and fragments for soldiers up to four meters around it." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "m32he", Name = "M406, fragments", Mount = GunSpec.M32Parts, Rocket = new GunRocket { Direct = 120f, Blast = 180f, BlastRange = 9f, Zero = 100f, Kill = 6f, End = 12f, Drum = true }, Text = "Against soldiers in the open: deadly up to six meters. Does little to a vehicle." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "m32smoke", Name = "M713, smoke", Mount = GunSpec.M32Parts, Rocket = new GunRocket { Direct = 20f, Zero = 100f, Drum = true, From = "Thumper Smoke Grenade" }, Text = "White nose. No blast: each round puts up a cloud of smoke where it lands." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "rpgmuzzle", Name = "Open tube", Mount = GunSpec.RpgParts, Text = "As it comes." },
             new GunPart { Slot = GunSlot.Barrel, Id = "rpg7", Name = "40 mm tube", Mount = GunSpec.RpgParts, Text = "Load it again as often as you have rockets." },
             new GunPart { Slot = GunSlot.Magazine, Id = "pg7", Name = "PG-7V, standard", Mount = GunSpec.RpgParts, Text = "The one everybody knows, against vehicles. Three of them for a tank, two for an APC or a helicopter." },
@@ -1128,7 +1227,7 @@ namespace RavenfieldController
         // Something hangs on its rails.
         bool Railed { get { return this[GunSlot.Under] != GunKitModel.None && !Part(GunSlot.Under).BuiltIn || this[GunSlot.Side] != GunKitModel.None && Part(GunSlot.Side).Guard == null; } }
         // How far the left hand moves up and back from where the borrowed animations have it, metres.
-        public float LeftUp { get { return Gun.LeftUp + Part(GunSlot.Side).HandUp + (Railed && this[GunSlot.Under] == GunKitModel.None ? 0f : Rails.HandUp); } }
+        public float LeftUp { get { return Gun.LeftUp - (this[GunSlot.Under] != GunKitModel.None ? Gun.GripDown : 0f) + Part(GunSlot.Side).HandUp + (Railed && this[GunSlot.Under] == GunKitModel.None ? 0f : Rails.HandUp); } }
         public float LeftBack { get { return Rails.HandBack + (Railed ? Gun.RailedBack : 0f); } }
         // Where the gun is held while you don't aim, from where the animation has it: right, up and forward, metres.
         public float RestX { get { return Gun.RestX; } }
@@ -1160,7 +1259,7 @@ namespace RavenfieldController
         public List<GunPlace> Pieces(bool prone)
         {
             var l = new List<GunPlace>(); Action<string> own = n => l.Add(new GunPlace { Name = n });
-            own("body"); if (!Gun.Pistol) own("grip"); var r = Rails; own("barrel_" + (r.Barrel ?? this[GunSlot.Barrel])); own("stock_" + this[GunSlot.Stock]);
+            own("body"); if (!Gun.Pistol) own("grip"); var r = Rails; own("barrel_" + (r.Barrel ?? this[GunSlot.Barrel])); if (Gun.Drum) { own(Frame); l.Add(new GunPlace { Name = Drum, Y = -DrumLoad.Down }); } own("stock_" + this[GunSlot.Stock]);
             string sight = this[GunSlot.Sight], under = this[GunSlot.Under], side = this[GunSlot.Side]; string railsPiece = r.Railed ?? Gun.RailsPiece, guard = Part(GunSlot.Side).Guard ?? r.Guard ?? Gun.GuardPiece, rearUp = r.RearUp ?? Gun.RearUp, rearDown = r.RearDown ?? Gun.RearDown;
             var optic = Part(GunSlot.Sight); bool ownSight = optic.BuiltIn, railed = Railed;
             if (!ownSight) { l.Add(new GunPlace { Name = "sight_" + sight, X = Gun.SightX, Y = Gun.Top, Z = Gun.SightAt - optic.Back, Rides = Gun.Pistol }); if (optic.Magnifier) l.Add(new GunPlace { Name = Magnifier, X = Gun.SightX + GunKitModel.HingeX, Y = Gun.Top + GunKitModel.HingeY, Z = Gun.SightAt - optic.Back + GunKitModel.HingeZ }); if (Gun.TopPiece != null && optic.Mount == GunSpec.Rail) own(Gun.TopPiece); }
@@ -1178,7 +1277,9 @@ namespace RavenfieldController
             if (HasLight) { float s = LightLeft ? -1f : 1f; l.Add(new GunPlace { Name = lamps + "light", X = s * r.SideOut, Y = -Gun.SideDown, Z = LightLeft ? Math.Max(LightAt, Math.Min(r.End - LightFoot, SightEnd + LightRear)) : LightAt, Turn = -s * 90f, Rides = Gun.Pump }); }
             return l;
         }
-        public const string Magnifier = "moving_magnifier";
+        public const string Magnifier = "moving_magnifier", Frame = "frame_m32", Drum = "drum_m32", Empty = "case_m32";
+        // A gun with a cylinder: what stays in the right hand when the rest swings out.
+        public static bool Stays(string piece) { return piece == "body" || piece == "grip" || piece == "handle" || piece.StartsWith("stock_"); }
         // A launcher's rocket in flight; null = it fires bullets.
         public string Flight { get { return Gun.Rocket != null ? "rocket_" + this[GunSlot.Magazine] : null; } }
         // The piece that moves with the charging handle or is the slide; under a sight of its own a slide has no cover plate.
