@@ -463,7 +463,8 @@ namespace RavenfieldController
         {
             var g = b.Gun.Shots; var c = w.configuration; if (g == null) return;
             var like = b.Gun.RocketFrom != null ? Of(b.Gun.RocketFrom) : null; if (like == null && b.Gun.RocketFrom != null) throw new Exception("no " + b.Gun.RocketFrom + " to take the rocket from");
-            c.projectilePrefab = Round(b, like != null ? Shell(like, b.Rocket.From) : c.projectilePrefab); if (b.Gun.Drum) { c.casingParticles = new ParticleSystem[0]; c.dropAmmoWhenReloading = false; }      // the empty ones stay in the cylinder w.OnProjectilePrefabChanged(); c.projectilesPerShot = g.Pellets; w.displayName = b.Gun.Name;
+            c.projectilePrefab = Round(b, like != null ? Shell(like, b.Rocket.From) : c.projectilePrefab); if (b.Gun.Drum) { c.casingParticles = new ParticleSystem[0]; c.dropAmmoWhenReloading = false; }      // the empty ones stay in the cylinder
+            w.OnProjectilePrefabChanged(); c.projectilesPerShot = g.Pellets; w.displayName = b.Gun.Name;
             Repeats(w, g.Auto); c.cooldown = 60f / g.Rpm; c.effectiveRange = g.Reach; c.ammo = w.ammo = g.Rounds; c.spareAmmo = w.spareAmmo = g.Spare; c.resupplyNumber = g.Resupply; c.reloadTime = g.Reload; c.unholsterTime = g.Raise;
             c.kickback = g.Kick; c.randomKick = g.KickRandom; c.snapMagnitude = g.Snap; c.snapDuration = g.SnapTime; c.snapFrequency = g.SnapSpeed; c.rattleMagnitude = 0f;
             c.spread = g.Spread; c.followupSpreadGain = g.Gain; c.followupMaxSpreadHip = g.MaxHip; c.followupMaxSpreadAim = g.MaxAim; c.followupSpreadStayTime = g.Stay; c.followupSpreadDissipateTime = g.Calm;
