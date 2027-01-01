@@ -27,7 +27,9 @@ Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc."
 
 These are our choices and meant to be tuned. The round is a plain bullet; the game's mounted gun fires small shells that burst.
 
-Mountain Base has gun places only on the enemy's side today, so what stands there is the DShK. A base of the player's side gets the M2 as soon as a map has a place for that team.
+**The enemy's side.** The machine gun places at Mountain Base's enemy posts get the DShK.
+
+**Your side.** From map plugin 0.17.5 Mountain Base puts an M2 at the place where your squad lands, 14 to 30 m from the start, looking at the nearest enemy place (`StartGunModel.cs` and `StartGuns.cs` in the map plugin). Three more places there are kept for guns with the ids `mk19`, `tow` and `m167`. They stay empty until a spec with that id is in `MountSpec.All`; the map asks `Mounts.Named(id)` and needs no change. The enemy can't take your gun before you have used it.
 
 **Guards.** The game's soldiers only go to emplacements at its own flags, and our maps have none. `MountCrews` sends the nearest alert guard within 25 m, one per gun, if there is somebody 15 to 450 m away within 80 degrees of its front (Nick, 16 Dec: one guard at a time, once alert). He leaves after 25 s without such a target; the next one goes 40 s later.
 
@@ -68,7 +70,7 @@ What is not there yet:
 - **Anti-air and anti-tank places.** `Make` needs a `MountedStabilizedTurret`, and `Dress` measures the gunner against the game's machine gun (`GameGripZ`, the names `StandTarget`, `Camera Aim`). The game's other two emplacements have not been measured. If one is another kind of weapon, build on the machine gun's prefab instead of `m.Slot`'s.
 - **Several barrels** (ZU-23-2, M167): one muzzle and one `barrel` piece so far.
 - **Guards at anti-air guns:** `MountCrews` only looks for people on foot and in vehicles near the ground, by distance and direction.
-- **Two guns in the same slot and side** (Mk 19 beside the M2): `MountSpec.For` takes the first. A map would have to say which.
+- **Two guns in the same slot and side** (Mk 19 beside the M2): `MountSpec.For` takes the first in `All`, so keep the M2 before the Mk 19. A map that wants a certain one calls `Mounts.Named(id)`.
 - **On vehicles:** the game's jeep carries the same gun, so `Dress(..., stand: false)` is meant for it. Not used or tried yet.
 
 ## Status
