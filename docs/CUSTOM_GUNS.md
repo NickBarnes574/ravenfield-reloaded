@@ -113,6 +113,8 @@ The marks are real mils at every zoom: 1 mil is 10 cm at 100 m and 1 m at 1000 m
 
 Status 0.85.20.262: Built, Automated-test verified. Untested in game. `GUNLAB=17,18,19`.
 
+0.85.20.402 (Nick, 1 Jan 2027, desktop: "some of the scopes have graphical issues"): background showed between the glass and its rim. On the SpecterDR, the ACOG and the magnifier the glass had fewer sides than the rim; on the M3A, Mark 5HD and ATACR it was smaller than the rim all the way around. The glass now starts on the very corners of its rim: give a new scope's glass the same number of sides and the same first radius, then run `python3 tools/scope_leaks.py assets/weapons/attachments.bin` (all numbers 0, up to 2 on the magnifier). Model check only, untested in game.
+
 ## Red dots, holographic sight, magnifier
 
 Nick, 30 Dec 2026: "Can you also give the same treatment you did to the sniper scopes to the other optics as well?"
