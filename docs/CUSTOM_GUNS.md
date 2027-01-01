@@ -433,7 +433,10 @@ The rifle itself:
 
 Model: `scar.py`, `expsc.py`, then `fixfaces.py`; pictures `picssc.py`, `sheetsc.py`; the code came in with `sc_apply.py`. 12,600 to 14,500 triangles for a whole gun. No new colors. Shapes from photos, no logos.
 
-Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=102,103,104,105,106`. To check there: the log's "places of our own in the weapon list: SCAR-H" and the lab's line "the SCAR-H's place" (not hidden, yours true, one with this name and number), that it shows in the loadout's list with its picture under ASSAULT and is still chosen after a restart, that no soldier of the game carries one; then the gun: both hands on it, post in the ring and the 10 round magazine (103), the long scope (104), the launcher clear of the magazine and the laser beside its sight (105), the silencer at night (106), the magazine in the hand while loading, how far it climbs in full auto, and the outside view.
+Status: ran in the gun lab with 0.85.20.510 (docs/weapons/tests/scar-0.85.20.510.txt in the project files): its place in the list, both restarts, hands, reload, sights, launcher, silencer and outside view are right. `GUNLAB=102,103,104,105,106`.
+
+- Changed since, UNTESTED IN GAME: the Mark 5HD covered a third of the screen's width from the hip (104). On every gun but the M107, which already makes room for it (`RestsForScope`), it and the ATACR are now held 70 mm further away and 20 mm lower while you don't aim (`RestZ`, `RestY`). In a render with the game's arms it covers about a fifth.
+- As meant: the PEQ-15 and the flashlight keep their own colors under every paint and on every gun, so the box stays tan on the black one (106). The bipod hangs below the handguard, behind the rifle and the left arm as seen from your eye, so only others see it (104). The lab's "not seen: Reloaded grip" is right: from the hip the grip is below the picture.
 
 ## The Saiga-12
 

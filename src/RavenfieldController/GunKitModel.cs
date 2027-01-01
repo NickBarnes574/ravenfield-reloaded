@@ -89,6 +89,7 @@ namespace RavenfieldController
         public bool OwnFirst;                                                      // its own parts come first in the lists
         public bool Always;                                                        // you can take it whatever the army brings
         public float LeftUp;                                                       // how far the left hand is lifted from where the borrowed animations have it, metres
+        public bool RestsForScope;                                                 // those already make room for a long scope: the sight's own (GunPart.RestY, RestZ) don't come on top
         public float RestX, RestY, RestZ;                                          // a big gun is held lower and further away while you don't aim, metres
         public float FingerBack, FingerUp;                                         // where the right hand's trigger finger lies on the game's body, metres; for GunPart.HandTilt
         public float LoadFront;                                                    // how far its magazine goes in ahead of where the animations under it put theirs, metres: the left hand follows while it loads
@@ -272,7 +273,7 @@ namespace RavenfieldController
         {
             Id = "m107", Name = "Barrett M107", Model = "m107", Setting = "GunSlDefender", Prefab = "sniper", Carrier = "AR-15", SecondPrefab = "AR-15 GL", Always = true, Fifty = true,
             Mounts = new[] { Rail, M107Parts }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "laser", "light", "both", "left", "right" }, Plain = "mk5,m107brake,m107,none,none,m107mag,m107stock,black,own",
-            Top = 0.042f, SightAt = 0.012f, SecondEnd = 0f, Legs = true, LeftUp = 0.032f, RestX = 0.020f, RestY = -0.070f, RestZ = 0.040f,
+            Top = 0.042f, SightAt = 0.012f, SecondEnd = 0f, Legs = true, LeftUp = 0.032f, RestX = 0.020f, RestY = -0.070f, RestZ = 0.040f, RestsForScope = true,
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.149f, SeatZ = 0.053f, BoreAtAim = -0.0223f, FrontIron = new string[0],      // trigger 170 mm behind the receiver's front and 108 below the bore, under the finger
             RearUp = "rear_up", RearDown = "rear_down", QuietMuzzle = "m107silencer", Rear = 0.583f, CamoFrom = -0.585f,
             Rails = new Dictionary<string, GunRails> { { "m107", new GunRails { UnderOut = 0.033f, SideOut = 0.028f, End = 0.385f } }, { "m107short", new GunRails { UnderOut = 0.033f, SideOut = 0.028f, End = 0.385f } } },
@@ -932,8 +933,8 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Sight, Id = "scope", Name = "Variable scope", Zoom = new[] { 1.5f, 2f, 3f, 4.5f, 6f }, Mount = GunSpec.Rail, Back = 0.084f, Line = 0.037f, Scope = true, Raise = 0.2f, Text = "Low zoom for close by, up to six times for medium range. A lit ring and dot." },
             new GunPart { Slot = GunSlot.Sight, Id = "art", Name = "ART sniper scope", Zoom = new[] { 3f, 4.5f, 6f, 9f }, Mount = GunSpec.Rail, Back = 0.056f, Line = 0.030f, Scope = true, Raise = 0.25f, Text = "The Army's sniper scope of the M21, three to nine times. A plain cross with heavy posts." },
             new GunPart { Slot = GunSlot.Sight, Id = "m3a", Name = "M3A 10× sniper scope", Zoom = new[] { 10f }, Mount = GunSpec.Rail, Back = 0.060f, Line = 0.036f, Scope = true, Raise = 0.2f, Text = "The Army's fixed scope of the M24. Always ten times, with dots to judge distance and drop. Light for its zoom." },
-            new GunPart { Slot = GunSlot.Sight, Id = "mk5", Name = "Mark 5HD long range scope", Zoom = new[] { 5f, 8f, 12f, 18f, 25f }, Mount = GunSpec.Rail, Back = 0.070f, Line = 0.040f, Scope = true, Raise = 0.35f, Text = "Five to 25 times. Numbered marks for drop and wind. Slow to raise." },
-            new GunPart { Slot = GunSlot.Sight, Id = "atacr", Name = "ATACR extreme range scope", Zoom = new[] { 7f, 12f, 20f, 28f, 35f }, Mount = GunSpec.Rail, Back = 0.074f, Line = 0.041f, Scope = true, Raise = 0.45f, Text = "Seven to 35 times, for the farthest shots there are. The heaviest sight, and hard to use up close." },
+            new GunPart { Slot = GunSlot.Sight, Id = "mk5", Name = "Mark 5HD long range scope", Zoom = new[] { 5f, 8f, 12f, 18f, 25f }, Mount = GunSpec.Rail, Back = 0.070f, Line = 0.040f, Scope = true, RestY = -0.020f, RestZ = 0.070f, Raise = 0.35f, Text = "Five to 25 times. Numbered marks for drop and wind. Slow to raise." },
+            new GunPart { Slot = GunSlot.Sight, Id = "atacr", Name = "ATACR extreme range scope", Zoom = new[] { 7f, 12f, 20f, 28f, 35f }, Mount = GunSpec.Rail, Back = 0.074f, Line = 0.041f, Scope = true, RestY = -0.020f, RestZ = 0.070f, Raise = 0.45f, Text = "Seven to 35 times, for the farthest shots there are. The heaviest sight, and hard to use up close." },
             new GunPart { Slot = GunSlot.Sight, Id = "m14irons", Name = "M14 iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.M14, BuiltIn = true, Line = -0.007f, Raise = -0.1f, Text = "The rifle's own sights, without a scope mount in the way." },
             new GunPart { Slot = GunSlot.Sight, Id = "m249irons", Name = "M249 iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.M249Parts, BuiltIn = true, Line = 0.017f, Raise = -0.1f, Text = "The gun's own sights: a ring at the back, a post in front. It folds down under any other sight." },
             new GunPart { Slot = GunSlot.Sight, Id = "m240irons", Name = "M240 iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.M240Parts, BuiltIn = true, Line = 0.014f, Raise = -0.1f, Text = "The gun's own sights: a small ring on a high base, a post far in front. It folds down under any other sight." },
@@ -1472,8 +1473,8 @@ namespace RavenfieldController
         public float LeftBack { get { return Rails.HandBack + (Railed ? Gun.RailedBack : 0f); } }
         // Where the gun is held while you don't aim, from where the animation has it: right, up and forward, metres.
         public float RestX { get { return Gun.RestX; } }
-        public float RestY { get { return Gun.RestY + Part(GunSlot.Sight).RestY; } }
-        public float RestZ { get { return Gun.RestZ + Part(GunSlot.Sight).RestZ; } }
+        public float RestY { get { return Gun.RestY + (Gun.RestsForScope ? 0f : Part(GunSlot.Sight).RestY); } }
+        public float RestZ { get { return Gun.RestZ + (Gun.RestsForScope ? 0f : Part(GunSlot.Sight).RestZ); } }
         // How far its rear end lies behind the gun's zero, metres.
         public float Rear { get { return Part(GunSlot.Stock).Rear > 0f ? Part(GunSlot.Stock).Rear : Gun.Rear; } }
 
