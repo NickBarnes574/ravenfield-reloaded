@@ -67,7 +67,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov and the THUMPER our own M32, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov and the THUMPER our own M32, with parts you choose, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps). Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -91,7 +91,7 @@ namespace RavenfieldController
         // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
-            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name;
+            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name; if (Grenades.Called(name)) return GrenadeSpec.M67.Name;
             if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }

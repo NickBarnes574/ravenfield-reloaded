@@ -480,3 +480,33 @@ Nick, 30 Dec 2026: "I want to create our own good looking binoculars that match 
 - Zoom steps, colors and the 4,000 m are our choices.
 
 Status 0.85.20.270: Built, Automated-test verified. Untested in game.
+
+## The hand grenades
+
+From the weapon list of 1 Jan 2027 (suggested by Claude, approved by Nick): an M67 for your side and an RGD-5 for the enemy, in place of the game's frag grenade.
+
+| File | What |
+| --- | --- |
+| `assets/weapons/grenades.bin`, `assets/art/m67.png` | body, lever and pin of both (our own shapes, about 2,000 triangles each, colors of their own) and the picture for the lists |
+| `Grenades.cs` | our models on the game's grenade, in the hand, on soldiers and in flight; our numbers; the lever that flies off |
+| `GrenadeModel.cs` | who gets which, numbers, how the model sits in the hand (pure, `tests/GrenadeTests.cs`) |
+| `EmptyTubes.Toss` | the falling lever, shared with the empty launchers |
+
+- The game's grenade is still underneath: slot, hands, throw, sounds and explosion picture. Its left hand pulls our pin, because the pin hangs on the game's own. In flight there is no pin and no lever.
+- You carry the M67 on every map, whichever side you play. Soldiers get ours on our own maps only, like the enemy's guns: your side the M67, the enemy the RGD-5. Smoke grenades stay the game's.
+- Saved choices and presets keep working: the item keeps its real name, the lists say M67.
+- Off with `Game.CustomGuns`, and in co-op, like our guns.
+
+| | M67 | RGD-5 | the game's |
+| --- | --- | --- | --- |
+| Fuse | 4 s | 3.5 s | 3.5 s |
+| Damage in the middle | 200 | 170 | 200 |
+| Deadly for a fresh soldier to | 6 m | 4.5 m | 6 m |
+| Harmless from | 15 m | 12 m | 12 m |
+| Carried | 1 + 2 | 1 + 2 | 1 + 2 |
+
+Our choices, after the real ones: the M67 is the heavier one, deadly to 5 m with a 4 to 5.5 s fuse; the RGD-5 is deadly to 3 m with 3.2 to 4.2 s (Wikipedia, "M67 grenade" and "RGD-5"). How far you throw is the game's for both.
+
+To check in the game (`GUNLAB=grenades`): the grenade in the hand and the pin coming out with the left hand, the lever flying off and lying down, the color in the sun, a soldier 5 m from the blast dead and one at 9 m alive, the RGD-5 in a soldier's hand, the M67 on the loadout screen and in the lists. On one of our maps: the log names who got which (`[Grenades]`).
+
+Status: Built, Automated-test verified. Untested in game.

@@ -363,7 +363,7 @@ namespace RavenfieldController
                 }
                 if (sb.name != null)
                 {
-                    string t = e != null ? SpawnModel.WithCount(e.name, sb.kind == Kind.Grenade ? GrenadeCount(e) : 1) : "Nothing";
+                    string t = e != null ? SpawnModel.WithCount(GunKit.Called(e.name), sb.kind == Kind.Grenade ? GrenadeCount(e) : 1) : "Nothing";
                     if (sb.name.text != t) sb.name.text = t;
                 }
                 if (sb.caption != null)
