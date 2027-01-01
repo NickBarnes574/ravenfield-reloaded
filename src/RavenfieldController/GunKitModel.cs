@@ -603,6 +603,9 @@ namespace RavenfieldController
     internal static class RocketWait
     {
         public const string Calm = "waits, the crew hasn't noticed anyone yet", Empty = "loading", Blind = "no clear view", Settling = "still aiming", Running = "running", Free = "may fire";
+        // A soldier who runs looks where he goes and never gets his sight on the vehicle. So he walks while he has a shot, unless he has fallen this far behind his leader.
+        public const float LeftBehind = 40f;
+        public static bool Walks(bool may, bool loaded, bool sees, bool flees, float behind) { return may && loaded && sees && !flees && behind < LeftBehind; }
         public static string Why(bool may, bool loaded, bool sees, bool settled, bool running) { return !may ? Calm : !loaded ? Empty : !sees ? Blind : !settled ? Settling : running ? Running : Free; }
     }
 

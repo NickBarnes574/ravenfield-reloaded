@@ -560,6 +560,16 @@ namespace RavenfieldController
             }
         }
 
+        // A soldier of the squad with one of our launchers up and a vehicle in view that he may fire at.
+        static bool HasShot(AiActorController ai, bool flees)
+        {
+            var me = ai.actor; var w = me != null ? me.activeWeapon : null; Fitted f;
+            if (w == null || mates.Count == 0 || !mates.TryGetValue(w, out f) || f.B.Gun.Rocket == null || !ai.HasSpottedTarget()) return false;
+            var t = ai.target; if (t.dead || !t.IsSeated()) return false;
+            var leader = ai.squad != null ? ai.squad.Leader() : null; float behind = leader != null && leader.actor != null ? Vector3.Distance(me.Position(), leader.actor.Position()) : 0f;
+            return RocketWait.Walks(ai.squad == null || ai.squad.MayEngageTarget(t), w.ammo > 0 && !w.reloading, ActorManager.ActorsCanSeeEachOther(me, t), flees, behind);
+        }
+
         // An enemy's gun (EnemyGuns): one mesh for each distance, and our numbers. Nothing on it ever changes, so nothing is kept of it.
         internal static void DressEnemy(Weapon w, GunBuild b)
         {
@@ -1111,6 +1121,8 @@ namespace RavenfieldController
 
             // Three rounds a pull (BurstModel). The game sees an automatic that can't fire any more until the trigger is let go.
             static readonly System.Reflection.MethodInfo endLoop = AccessTools.Method(typeof(Weapon), "StopFireLoop");
+            [HarmonyPostfix, HarmonyPatch(typeof(AiActorController), "UpdateSprintFlag")]
+            static void WalkToAim(AiActorController __instance, bool ___isFleeing, ref bool __result) { if (__result && HasShot(__instance, ___isFleeing)) __result = false; }
             [HarmonyPostfix, HarmonyPatch(typeof(Weapon), "CanFire")]
             static void Limit(Weapon __instance, ref bool __result)
             {
