@@ -2,7 +2,7 @@
 // The looks are in SkyModel.cs; this file puts them into the game. Maps that aren't ours stay as they are.
 //   - TimeOfDay sets sun, moon and sky color at the start and again after night vision, always from its own two atmospheres. They are
 //     filled in before it starts, so night vision and the reflections follow by themselves.
-//   - Clouds, stars, sun and moon are drawn for each camera right after the sky, without depth and without fog, scaled to just inside what
+//   - Clouds, stars, sun and moon are drawn by whichever camera draws the sky, right after it, without depth and without fog, scaled to just inside what
 //     that camera can see. Mountains hide them, they never hide anything.
 //   - Fog takes the color of the sky in the direction you look, so far mountains melt into it.
 //   - Low light needs shadows from further away than the game's 80 m. Changing the quality level puts that back, so Tick sets it again.
@@ -104,12 +104,17 @@ namespace RavenfieldController
         // ---------- every frame ----------
         static void Draw(Camera c)
         {
-            if (look == null || c == null || c.orthographic || c.clearFlags != CameraClearFlags.Skybox || c.farClipPlane < 500f) return;
+            if (look == null || c == null || c.orthographic || c.farClipPlane < 500f) return;
             try
             {
-                var at = c.transform.position; var size = Vector3.one * (c.farClipPlane * 0.95f); float turn = (Time.time - began) * Drift;
-                for (int i = 0; i < layers.Count; i++) Graphics.DrawMesh(layers[i].Mesh, Matrix4x4.TRS(at, layers[i].Drifts ? Quaternion.Euler(0f, turn, 0f) : Quaternion.identity, size), layers[i].Mat, 0, c, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
+                bool sky = c.clearFlags == CameraClearFlags.Skybox; if (!sky && c.clearFlags != CameraClearFlags.Depth) return;      // a plain background: pictures and maps
                 if (!NightVision.isEnabled) { var f = c.transform.forward; RenderSettings.fogColor = C(look.HazeAt(f.x, f.z)); }
+                if (!sky || c.cullingMask == 0) return;
+                // In play the game draws the sky with a camera of its own ("Background Camera", which sees only layer 19) and the world
+                // over it with one that clears nothing but the depth. So: whichever camera draws the sky gets the clouds, on a layer it sees.
+                int layer = 0; while ((c.cullingMask & 1 << layer) == 0) layer++;
+                var at = c.transform.position; var size = Vector3.one * (c.farClipPlane * 0.95f); float turn = (Time.time - began) * Drift;
+                for (int i = 0; i < layers.Count; i++) Graphics.DrawMesh(layers[i].Mesh, Matrix4x4.TRS(at, layers[i].Drifts ? Quaternion.Euler(0f, turn, 0f) : Quaternion.identity, size), layers[i].Mat, layer, c, 0, null, ShadowCastingMode.Off, false, null, LightProbeUsage.Off);
             }
             catch (Exception e) { Fail("drawing", e); }
         }
