@@ -111,13 +111,15 @@ public class GunLab : BaseUnityPlugin
             "m17:m17irons,m17muzzle,m17,none,none,m17mag,m17tan,own,own", "m17:pistoldot,m17muzzle,m17,none,pistollight,m17mag,m17tan,own,own", "m17:pistoldot,pistolsilencer,m17,none,pistollaser,m17long,m17black,night,black", "m17:m17irons,pistolsilencer,m17,none,pistollight,m17mag,m17black,black,black",
             "javelin:top", "javelin:direct",
             "ak:akirons,akbrake,ak,none,none,ak30,aksolid,black,own", "ak:kobra,akbrake,akwood,none,none,akrust,akwood,black,own", "ak:akirons,akbooster,aksu,none,none,akrust,akfold,black,own", "ak:kobra,pbs4,aksublack,akgrip,akboth,ak30,akfold,black,own",
-            "ak:pso,akbrake,akwood,none,none,akrust,akwood,black,own", "ak:kashtan,akbrake,ak,akgrip,aklaser,ak45,aksolid,olive,own", "ak:holo,aksilencer,ak,vgrip,both,ak30,akfold,black,own" };        // 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
+            "ak:pso,akbrake,akwood,none,none,akrust,akwood,black,own", "ak:kashtan,akbrake,ak,akgrip,aklaser,ak45,aksolid,olive,own", "ak:holo,aksilencer,ak,vgrip,both,ak30,akfold,black,own",
+            "m107:mk5,m107brake,m107,none,none,m107mag,m107stock,black,own", "m107:m107irons,m107round,m107short,none,none,m107five,m107stock,tan,own", "m107:holo,m107silencer,m107,none,none,m107mag,m107leg,woodland,gun" };        // 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
         var dmr = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "DMR");
         var hmg = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Machine Gun");
         var rk = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AK");
+        var defender = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "sniper");
         var pistol = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "S-IND7");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
@@ -130,7 +132,7 @@ public class GunLab : BaseUnityPlugin
             W("--- " + (i + 1) + ": " + builds[i]);
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
-            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
             try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
             yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
             var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }

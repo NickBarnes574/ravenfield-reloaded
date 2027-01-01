@@ -109,24 +109,40 @@ The enemy (`EnemyGuns.cs`, rules in `EnemyGunModel`): on our own maps only (`Own
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=34,35,36,37,38,39,40`. To check there: both hands on each, notch and post in line when aiming, the Kobra's dot inside its window, both scopes, the magazine and the bolt while reloading, nothing of the old rifle left over, silencers, light and laser. On our own map: enemies with the AK near, at 15 m and far, their shots and flash at the muzzle, a picked up or dropped one, the log's "[Guns] enemy" lines, and the frame time next to the build before.
 
+## The Barrett M107
+
+Nick, 1 Jan 2027: "Next weapon I'm thinking a barrett 50 cal". Nick on the pictures: "Looks great".
+
+- In the lists it stands in for the game's sniper rifle, the SL-DEFENDER (prefab `sniper`), and has its shot. Not its hands: they hold a short rifle with a bolt behind the grip. Like the M21 and M249 it borrows the PATRIOT's. `Always`: you can take it with any army.
+- `Fifty`: the SL-DEFENDER's second sound is a bolt worked by hand, 0.8 s after the shot. This gun loads itself, so it keeps the PATRIOT's mechanism instead. Squadmates who carry it sound like it too.
+- Seat from the game's hand mesh: `SeatY` -0.149, `SeatZ` 0.053. Trigger and grip lie lower under the bore than on any other of our guns, so the gun sits higher over the hands. Two things follow:
+  - `LeftUp` lifts the left hand 32 mm to the underside of the receiver, in front of the magazine (`GunKit.Lift`: shoulder, elbow and hand stay joined). It lets go for the reload.
+  - `RestX`, `RestY`, `RestZ` hold the gun lower and further away while you don't aim, or the scope would cover the middle of the screen.
+- Its rail is only on top, as on the real one. `GunSpec.Not` leaves out everything that hangs below or at the side, so those slots don't show. All rail sights fit; it comes with the Mark 5HD.
+- Its own parts have the mount `M107`: arrowhead brake, round brake, silencer, 29 and 20 inch barrels, 10 and 5 round magazines, standard butt, butt with a rear leg, folding iron sights. Its bipod is part of it (`Legs`).
+- `GunShots.Hard`: the round goes through a soldier and has the game's armor rating HeavyArms. It harms jeeps (1000 health, 7 hits), quads, planes, helicopters (14 to 17) and light boats, not the APC, the tank or the attack boat.
+- Model: `m107.py`, `exp107.py`, then `fixfaces.py`. About 16,000 triangles with the Mark 5HD on it, the most of our guns. No new colors.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=41,42,43`. To check there: the trigger finger and the left hand under the receiver (not beside it, no stretched arm), the left hand during the reload and when it comes back, how much of the screen the gun takes from the hip, iron sights in line, the bipod lying down, one shot sound without a bolt sound after it, the silencer, hits on a soldier and a jeep, and the outside view.
+
 ## Our guns' own numbers
 
 Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); the enemy on our own maps has the AK's. Every other soldier carries the game's own.
 
-| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 |
-|---|---|---|---|---|---|---|---|
-| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 |
-| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 |
-| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m |
-| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 |
-| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute |
-| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 |
-| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s |
-| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s |
-| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 |
-| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 |
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 |
+|---|---|---|---|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 |
 
-Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
+Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
 
