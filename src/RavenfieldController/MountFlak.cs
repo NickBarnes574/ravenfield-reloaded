@@ -46,7 +46,7 @@ namespace RavenfieldController
             var eye = Mounts.Find(tip, "Camera Parent"); if (eye == null) throw new Exception("no camera on the emplacement"); eye.SetParent(sight, true); eye.localRotation = Quaternion.identity; eye.localPosition = new Vector3(0f, b.EyeY, m.EyeZ);
 
             w.clampX.enabled = m.Aside < 180f; w.clampX.min = -m.Aside; w.clampX.max = m.Aside; w.clampY.enabled = true; w.clampY.min = -m.Up; w.clampY.max = m.Down;
-            Numbers(m, w); Sound(m, w); root.gameObject.AddComponent<MountedFlak>();
+            Numbers(m, w); Cases.On(m.Id, w); Sound(m, w); root.gameObject.AddComponent<MountedFlak>();
         }
 
         // From one corner to the other, in the space of another part: the game's pieces lie on their backs.

@@ -14,6 +14,7 @@ static class MountTests
     public static int Run(string src)
     {
         failed = n = 0;
+        foreach (var m in MountSpec.All) T((CaseModel.For(m.Id) == null) == (m.Rocket != null || m.Tube != null), m.Id + " has empty cases of its own");
         foreach (var m in MountSpec.All) if (m.Flak != null) Flak(m, Path.Combine(src, "../../assets/weapons/" + m.Model + ".bin")); else if (m.Tube == null) Gun(m, Path.Combine(src, "../../assets/weapons/" + m.Model + ".bin")); else Launcher(m, Path.Combine(src, "../../assets/weapons/" + m.Model + ".bin"));
         TubeReloads(); FlakReloads(); Places(); Reloads(); Crews(); Launchers(src);
         Console.WriteLine("mounts: " + (n - failed) + "/" + n); return failed;

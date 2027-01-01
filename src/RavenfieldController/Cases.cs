@@ -9,9 +9,9 @@ namespace RavenfieldController
     {
         static readonly Dictionary<CaseSpec, Mesh> meshes = new Dictionary<CaseSpec, Mesh>(); static Material paint;
 
-        public static void On(GunSpec gun, Weapon w)
+        public static void On(string gun, Weapon w)
         {
-            var c = CaseModel.For(gun.Id); var all = w.configuration.casingParticles; if (c == null || all == null) return;
+            var c = CaseModel.For(gun); var all = w.configuration.casingParticles; if (c == null || all == null) return;
             foreach (var q in all)
             {
                 var r = q != null ? q.GetComponent<ParticleSystemRenderer>() : null; if (r == null) continue;

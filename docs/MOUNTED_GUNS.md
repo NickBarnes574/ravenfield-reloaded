@@ -109,7 +109,7 @@ Both do about 330 a second if every shell bursts at the target; the game's does 
 - **Barrels:** each ZU barrel has its own muzzle and flash and runs back 30 mm; the Vulcan's bundle turns while it fires.
 - **Reload** (`FlakReload`): the ZU's two boxes come off and full ones go on, the gunner's left hand helps. The Vulcan only waits.
 - **Sound:** the loop of the machine gun beside the tank's gun, slowed to the ZU's rate, and of the helicopter's minigun for the Vulcan.
-- **Guards** go to one for an aircraft up to 700 m away or somebody in a ground vehicle up to 450 m away, never for a man on foot. The helicopter that picks you up at the end can't be shot down (the game's rule), others can.
+- **Guards** go to one for an aircraft up to 700 m away or somebody in a ground vehicle up to 450 m away, never for a man on foot, so a ZU stays empty as long as you walk. The log says who was sent to which gun and for whom, or once why it stays empty. People the game's soldiers ignore don't count: your squad on the flight in, and the crew of the helicopter that picks you up. The helicopter that picks you up at the end can't be shot down (the game's rule), others can.
 - **Places:** the enemy's anti-air places on Mountain Base get the ZU. The Vulcan stands where your squad lands from map plugin 0.17.5.
 - No empty cases fall out: the game's emplacement has none.
 

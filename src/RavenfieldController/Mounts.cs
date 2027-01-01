@@ -114,7 +114,7 @@ namespace RavenfieldController
         // ---------- the numbers ----------
         static void Numbers(MountSpec m, Weapon w)
         {
-            var g = m.Shots; var c = w.configuration; if (m.Rocket != null) Launches(m, w); else Bullets(m, w);
+            var g = m.Shots; var c = w.configuration; if (m.Rocket != null) Launches(m, w); else { Bullets(m, w); Cases.On(m.Id, w); }
             c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.ammo = g.Rounds; c.spareAmmo = g.Spare; c.reloadTime = g.Reload; c.effectiveRange = g.Reach; c.aimFov = m.AimFov;
             c.heatGainPerShot = m.HeatShot; c.heatDrainRate = m.HeatLost;
             if (w.reloadAudio == null) Clatter(w);
@@ -223,7 +223,7 @@ namespace RavenfieldController
     // so at its own flags, and our maps have none. The game walks, sits, aims and fires; we only send him and hold him there, as at a garrison's gun (ImGarrisons).
     internal static class MountCrews
     {
-        sealed class Post { public Vehicle Gun; public MountSpec M; public AiActorController Ai; public float Useful, Next, Sent; public bool Sat; }
+        sealed class Post { public Vehicle Gun; public MountSpec M; public AiActorController Ai; public float Useful, Next, Sent; public bool Sat; public string For, Told; }
         static readonly List<Post> posts = new List<Post>(); static object match; static float next; static bool off;
 
         public static void Tick()
@@ -252,17 +252,23 @@ namespace RavenfieldController
                     if (lost) { Free(p); p.Next = Time.time + MountCrew.Again; }
                     continue;
                 }
-                if (!useful || Time.time < p.Next || p.Gun.burning || p.Gun.ownerTeam >= 0 && p.Gun.ownerTeam != team || p.Gun.seats[0].IsOccupied() || p.Gun.AllSeatsReserved()) continue;
+                if (Time.time < p.Next || p.Gun.burning || p.Gun.ownerTeam >= 0 && p.Gun.ownerTeam != team || p.Gun.seats[0].IsOccupied() || p.Gun.AllSeatsReserved()) continue;
                 var near = new List<AiActorController>();
                 foreach (var a in ActorManager.instance.actors)
                 {
                     if (a == null || a.dead || a.team != team || !a.aiControlled || a.IsSeated() || a.fallenOver || posts.Any(x => x.Ai != null && x.Ai.actor == a)) continue;
                     var ai = a.controller as AiActorController; if (ai != null && !ai.HasTargetVehicle() && (a.Position() - p.Gun.transform.position).sqrMagnitude < MountCrew.Near * MountCrew.Near) near.Add(ai);
                 }
-                int i = MountCrew.Pick(near.Select(x => Vector3.Distance(x.actor.Position(), p.Gun.transform.position)).ToList(), near.Select(x => x.IsAlert()).ToList()); if (i < 0) continue;
-                p.Ai = near[i]; p.Sat = false; p.Sent = Time.time; p.Ai.GotoAndEnterVehicle(p.Gun);
+                int i = MountCrew.Pick(near.Select(x => Vector3.Distance(x.actor.Position(), p.Gun.transform.position)).ToList(), near.Select(x => x.IsAlert()).ToList());
+                if (!useful) { if (i >= 0) Tell(p, "stays empty, an alert guard is beside it but there is nobody it is for" + (p.M != null && p.M.Flak != null ? " (aircraft to " + MountCrew.FlakFarthest + " m, ground vehicles to " + MountCrew.Farthest + " m, nobody on foot)" : p.M != null && p.M.Tube != null ? " (ground vehicles to " + (p.M.Side == MountSide.Theirs ? MountCrew.TubeTheirs : MountCrew.TubeFarthest) + " m, nobody on foot)" : " within its turn and " + MountCrew.Farthest + " m")); continue; }
+                if (i < 0) { Tell(p, "stays empty: " + p.For + ", but of " + near.Count + " guards within " + MountCrew.Near + " m none is alert"); continue; }
+                p.Ai = near[i]; p.Sat = false; p.Sent = Time.time; p.Ai.GotoAndEnterVehicle(p.Gun); p.Told = null; Plugin.Log.LogInfo("[Mounts] " + p.Ai.actor.name + " sent to the " + p.Gun.name + ": " + p.For);
             }
         }
+        // Once for each reason, not every second. The distance in it changes, so only the kind of reason counts.
+        static void Tell(Post p, string why) { string kind = why.Substring(0, 13); if (p.Told == kind) return; p.Told = kind; Plugin.Log.LogInfo("[Mounts] " + p.Gun.name + " at " + p.Gun.transform.position.ToString("0") + " " + why); }
+
+        // Somebody the gun is for. Who is ignored by the game's soldiers (your squad on the flight in, the crew of the helicopter that picks you up) doesn't count: nobody would fire at him.
         static bool Useful(Post p, int team)
         {
             var gun = p.Gun;
@@ -270,7 +276,7 @@ namespace RavenfieldController
             {
                 if (a == null || a.dead || a.team == team || a.team < 0 || a.isIgnored) continue;
                 var to = a.Position() - gun.transform.position; float d = to.magnitude; to.y = 0f;
-                var on = a.IsSeated() ? a.seat.vehicle : null; bool rides = on != null && !on.dead && !on.isTurret, flies = on is Helicopter || on is Airplane; if (MountCrew.Useful(p.M, d, Vector3.Angle(gun.transform.forward, to), rides && !flies, rides && flies)) return true;
+                var on = a.IsSeated() ? a.seat.vehicle : null; bool rides = on != null && !on.dead && !on.isTurret, flies = on is Helicopter || on is Airplane; if (MountCrew.Useful(p.M, d, Vector3.Angle(gun.transform.forward, to), rides && !flies, rides && flies)) { p.For = (rides ? on.name : "somebody on foot") + " " + d.ToString("0") + " m away"; return true; }
             }
             return false;
         }

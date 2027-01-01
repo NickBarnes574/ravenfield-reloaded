@@ -47,8 +47,6 @@ public class GunLab : BaseUnityPlugin
     static readonly FieldInfo lookDirection = AccessTools.Field(typeof(MountedStabilizedTurret), "lookDirection");
     static void Turn(MountedStabilizedTurret w, float yaw, float pitch) { w.bearingTransform.localEulerAngles = new Vector3(0f, yaw, 0f); w.pitchTransform.localEulerAngles = new Vector3(pitch, 0f, 0f); lookDirection.SetValue(w, w.pitchTransform.rotation); }
     static void TurnTo(MountedStabilizedTurret w, Vector3 from, Vector3 to, float low) { var d = Quaternion.Inverse(w.bearingTransform.parent.rotation) * (to - from); Turn(w, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg + low); }
-    // Taken out of the game's lists and switched off, not destroyed: soldiers and guns still hold on to it.
-    static void Away(Vehicle v) { if (v == null) return; if (!v.dead) ActorManager.DropVehicle(v); v.gameObject.SetActive(false); }
 
     // Where the mounted guns are tried out: near the start, level, nothing within 4 m (the start itself is a flagpole), and a level place for the jeep with a free way
     // to it, 0.9 m wide, and free sight from the cameras. Once for all guns of a run.
@@ -112,7 +110,7 @@ public class GunLab : BaseUnityPlugin
         foreach (var r in gun.GetComponentsInChildren<MeshRenderer>(true)) if (r.enabled && !r.name.StartsWith("Reloaded")) { var f = r.GetComponent<MeshFilter>(); if (f != null && f.sharedMesh != null) W("  LEFT OF THE GAME'S: " + r.name); }
         // A launcher's sights are set for one distance: lower for a jeep that stands nearer.
         var rocket = AccessTools.Field(specs, "Rocket").GetValue(spec); float low = 0f; if (rocket != null) { var rise = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunRocket"), "Rise"); float v = c.projectilePrefab.GetComponent<Projectile>().configuration.speed, zero = (float)AccessTools.Field(rocket.GetType(), "Zero").GetValue(rocket); low = (float)rise.Invoke(null, new object[] { v, 9.81f, zero }) - (float)rise.Invoke(null, new object[] { v, 9.81f, Vector3.Distance(from, jeep.transform.position) }); W("launcher, aims " + low.ToString("0.00") + " degrees lower; sound " + w.audioMode + " " + w.fireClips.Length); }
-        Action point = () => TurnTo(w, c.muzzles[0].position, jeep.transform.position + Vector3.up * .8f, low);
+        Action point = () => { if (jeep != null) TurnTo(w, c.muzzles[0].position, jeep.transform.position + Vector3.up * .8f, low); };
         point(); yield return null; yield return Shot(id + "-e-gunner"); aim = true; float t; for (t = 0f; t < 1.2f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-f-aiming");
         float had = jeep.health; int first = w.ammo; if (first == 1) StartCoroutine(Flight(w, jeep)); fire = true;      // a launcher: no picture while the missile flies, the long frame would push it off its line
         for (t = 0f; t < (first == 1 ? .1f : .5f); t += Time.deltaTime) { point(); yield return null; } if (first == 1) fire = false; else yield return Shot(id + "-g-firing");
@@ -121,8 +119,22 @@ public class GunLab : BaseUnityPlugin
         aim = false; fire = true; yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, 0f), "-h-firing-outside"); for (t = 0f; t < 16f && !w.reloading; t += Time.deltaTime) yield return null; fire = false; W("belt empty after " + t.ToString("0.0") + " s more, heat " + w.heat.ToString("0.00") + ", too hot " + w.isOverheating + ", reloading " + w.reloading);
         int k = 0; t = 0f; foreach (float share in new[] { .05f, .13f, .22f, .3f, .38f, .47f, .56f, .66f, .73f, .87f, .97f }) { while (t < share * c.reloadTime) { yield return null; t += Time.deltaTime; } k++; yield return Shot(id + "-i-reload-" + k.ToString("00")); yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, -.1f), "-j-reload-" + k.ToString("00")); }
         for (; t < 12f && w.reloading; t += Time.deltaTime) yield return null; W("loaded after " + t.ToString("0.0") + " s, ammo " + w.ammo + "/" + w.spareAmmo); float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms"); if (flak) yield return Flak(id, gun, w, side, from + look * new Vector3(0f, 90f, 220f)); me.LeaveSeat(false); yield return new WaitForSeconds(.5f);
-        var mate = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.aiControlled && !x.dead); if (mate == null) W("no soldier"); else { W(mate.name + " in: " + mate.EnterSeat(gun.seats[0], true)); yield return new WaitForSeconds(1.5f); foreach (var v in new[] { new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(1.9f, 1.8f, -1.6f), new Vector3(0f, 2.2f, -2.4f) }) { if (!mate.IsSeated()) { W("  he had got off, put back in: " + mate.EnterSeat(gun.seats[0], true)); yield return new WaitForSeconds(.5f); } yield return side(v, new Vector3(0f, 1.05f, -.3f), v.x < 0f ? "-k-soldier-left" : v.x > 0f ? "-l-soldier-right" : "-m-soldier-behind"); } W("hands off the grips: " + Hands(mate, gun.seats[0])); }
-        if (mate != null && mate.IsSeated()) mate.LeaveSeat(false); yield return null; Destroy(o.gameObject); Away(jeep); Away(gun);      // the next gun takes this place
+        var mate = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.aiControlled && !x.dead); if (mate == null) W("no soldier"); else yield return Gunner(id, mate, gun.seats[0], side);
+        Destroy(o.gameObject); Remove(jeep); Remove(gun);
+    }
+    // A soldier at the gun. His squad's next order takes anybody off a gun it has not claimed (Squad.IssueMovePathSegment), so he takes no orders meanwhile, as the guards on our maps (MountCrews).
+    IEnumerator Gunner(string id, Actor mate, Seat seat, Func<Vector3, Vector3, string, IEnumerator> side)
+    {
+        var ai = mate.controller as AiActorController; if (mate.IsSeated()) mate.LeaveSeat(false); bool safe = mate.isInvulnerable; mate.isInvulnerable = true; if (ai != null) { ai.CancelPath(true); ai.OverrideDefaultMovement(); }
+        W(mate.name + " (team " + mate.team + ", " + (ai != null && ai.squad != null && ai.squad.HasPlayerLeader() ? "your squad" : "not your squad") + ") in: " + mate.EnterSeat(seat, true)); yield return new WaitForSeconds(1.5f);
+        yield return side(new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(0f, 1f, -.3f), "-k-soldier-left"); yield return side(new Vector3(1.9f, 1.8f, -1.6f), new Vector3(0f, 1.1f, -.4f), "-l-soldier-right"); yield return side(new Vector3(0f, 2.2f, -2.4f), new Vector3(0f, 1.1f, -.2f), "-m-soldier-behind");
+        if (seat.occupant == mate) W("hands off the grips: " + Hands(mate, seat)); else W("HE IS NOT ON THE GUN: dead " + mate.dead + ", seated " + mate.IsSeated() + ", fallen " + mate.fallenOver);
+        if (ai != null) ai.ReleaseDefaultMovementOverride(); if (mate.IsSeated()) mate.LeaveSeat(false); mate.isInvulnerable = safe; yield return null;
+    }
+    // The game keeps a list of its vehicles and trips over one that is simply destroyed. One that was shot to pieces is gone by itself after 24 s.
+    static void Remove(Vehicle v)
+    {
+        if (v == null) return; foreach (var s in v.seats) if (s != null && s.IsOccupied()) s.occupant.LeaveSeat(false); if (ActorManager.instance.vehicles.Contains(v)) ActorManager.DropVehicle(v); Destroy(v.gameObject);
     }
     // An anti-air gun: raised as far as it goes, then three seconds at a helicopter that hangs in the air 240 m away.
     IEnumerator Flak(string id, Vehicle gun, MountedStabilizedTurret w, Func<Vector3, Vector3, string, IEnumerator> side, Vector3 at)
@@ -131,7 +143,7 @@ public class GunLab : BaseUnityPlugin
         var heli = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.TransportHelicopter], at, gun.transform.rotation * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>(); var body = heli.GetComponent<Rigidbody>(); if (body != null) body.isKinematic = true; yield return null;
         Action point = () => TurnTo(w, w.pitchTransform.position, heli.transform.position, 0f);
         float had = heli.health; int first = w.ammo; aim = fire = true; for (t = 0f; t < 1f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-p-at-helicopter"); W("  shells in the air: " + FindObjectsOfType<ProximityFuzeProjectile>().Length); float sum = 0f; int frames = 0;
-        for (; t < 3f && !heli.dead; t += Time.deltaTime) { point(); yield return null; sum += Time.unscaledDeltaTime; frames++; } fire = aim = false; W("helicopter " + had + " to " + heli.health + " after " + (first - w.ammo) + " rounds, dead " + heli.dead + (frames > 0 ? ", frame " + (sum / frames * 1000f).ToString("0.0") + " ms" : "")); Away(heli);
+        for (; t < 3f && !heli.dead; t += Time.deltaTime) { point(); yield return null; sum += Time.unscaledDeltaTime; frames++; } fire = aim = false; W("helicopter " + had + " to " + heli.health + " after " + (first - w.ammo) + " rounds, dead " + heli.dead + (frames > 0 ? ", frame " + (sum / frames * 1000f).ToString("0.0") + " ms" : "")); Remove(heli);
     }
     IEnumerator Side(Camera o, Vector3 p, Vector3 to, string n) { o.transform.position = p; o.transform.LookAt(to); o.enabled = true; yield return null; yield return Shot(n); o.enabled = false; }
     static string Hands(Actor a, Seat s) { var an = a.animator; if (an == null || !an.isHuman) return "unknown"; return Vector3.Distance(an.GetBoneTransform(HumanBodyBones.LeftHand).position, s.handTargetL.position).ToString("0.00") + " and " + Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightHand).position, s.handTargetR.position).ToString("0.00") + " m"; }

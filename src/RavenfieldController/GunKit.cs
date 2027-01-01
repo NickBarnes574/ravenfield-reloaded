@@ -353,7 +353,7 @@ namespace RavenfieldController
             var mag = Child(body, gun.Magazine) ?? Child(w.transform, gun.Magazine); if (gun.Drum) Chambers(f, layer); else if (gun.Rocket != null) f.Loaded = new[] { Hang("mag_" + b[GunSlot.Magazine], b, hold, layer).transform }; else if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer, gun.PartScale), layer); else if (gun.Pump) Hang("mag_" + b[GunSlot.Magazine], b, hold, layer);
             var handle = pull != null ? Hang(b.Handle, b, slide, layer).transform : null;
             if (gun.Pump && pull != null) Pump(f, body, pull, rest(gun.Pull), handle, hold, layer);
-            Cases.On(gun, w);
+            Cases.On(gun.Id, w);
             if (b.Launcher) Second(f, e, original, hold, layer);
 
             // The end of the barrel: our part, and the point the game fires from.
