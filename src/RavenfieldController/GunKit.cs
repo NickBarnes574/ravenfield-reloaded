@@ -67,7 +67,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD and the THUMPER our own M32, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov and the THUMPER our own M32, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -316,10 +316,10 @@ namespace RavenfieldController
         internal static Quaternion InHandTurn { get { return SeatTurn; } }
 
         static Vector3 Seat(GunSpec g) { return new Vector3(0f, g.SeatY, g.SeatZ); }
-        static Transform Holder(GunSpec g, Transform on, Vector3 rest, int layer)
+        static Transform Holder(GunSpec g, Transform on, Vector3 rest, int layer, float scale = 1f)
         {
             var h = new GameObject("Reloaded parts") { layer = layer }.transform;
-            h.SetParent(on, false); Sit(h, g, rest);
+            h.SetParent(on, false); Sit(h, g, rest); if (scale != 1f) { h.localPosition /= scale; h.localScale /= scale; }
             return h;
         }
 
@@ -343,12 +343,12 @@ namespace RavenfieldController
             var hold = Holder(gun, body, Vector3.zero, layer);
             if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
             foreach (var n in gun.Loose) { var t = Child(w.transform, n); if (t != null) Bare(t); }
-            var pull = Child(body, gun.Pull); var slide = pull != null ? Holder(gun, pull, rest(gun.Pull), layer) : hold;
+            var pull = Child(body, gun.Pull); var slide = pull != null ? Holder(gun, pull, rest(gun.Pull), layer, gun.PartScale) : hold;
 
             var front = hold; if (gun.Drum) front = f.Swing = Swinging(hold, layer);
             foreach (var p in b.Pieces(false)) { var g = Hang(p, b, p.Rides ? slide : GunBuild.Stays(p.Name) ? hold : front, layer); if (p.Name == GunBuild.Drum) f.Drum = g.transform; if (p.Name == b.Folding(false)) f.Up = g; if (p.Name == GunBuild.Magnifier) f.Magnifier = g.transform; }
             if (f.Up != null) { f.Down = Hang(b.Pieces(true).First(p => p.Name == b.Folding(true)), b, hold, layer); f.Down.SetActive(false); }
-            var mag = Child(body, gun.Magazine) ?? Child(w.transform, gun.Magazine); if (gun.Drum) Chambers(f, layer); else if (gun.Rocket != null) f.Loaded = new[] { Hang("mag_" + b[GunSlot.Magazine], b, hold, layer).transform }; else if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer), layer); else if (gun.Pump) Hang("mag_" + b[GunSlot.Magazine], b, hold, layer);
+            var mag = Child(body, gun.Magazine) ?? Child(w.transform, gun.Magazine); if (gun.Drum) Chambers(f, layer); else if (gun.Rocket != null) f.Loaded = new[] { Hang("mag_" + b[GunSlot.Magazine], b, hold, layer).transform }; else if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer, gun.PartScale), layer); else if (gun.Pump) Hang("mag_" + b[GunSlot.Magazine], b, hold, layer);
             var handle = pull != null ? Hang(b.Handle, b, slide, layer).transform : null;
             if (gun.Pump && pull != null) Pump(f, body, pull, rest(gun.Pull), handle, hold, layer);
             if (b.Launcher) Second(f, e, original, hold, layer);
@@ -596,12 +596,12 @@ namespace RavenfieldController
         {
             var held = w.thirdPersonTransform; if (held == null) return; if (b.Gun.Borrows) { var real = Heard(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }
             Bare(held); float reach = w.configuration.effectiveRange; Own(w, b, false); w.configuration.effectiveRange = reach;      // he opens fire from as far as with the game's, no further
-            var made = new GameObject("Reloaded gun") { layer = held.gameObject.layer }.transform; made.SetParent(held, false); made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
+            var made = new GameObject("Reloaded gun") { layer = held.gameObject.layer }.transform; made.SetParent(held, false); Sit(made, b.Gun, Vector3.zero, true);
             var lods = new LOD[EnemyGunModel.Levels]; float near = Mathf.Max(0.1f, QualitySettings.lodBias);      // the game multiplies sizes with this; our distances shouldn't move with it
             for (int i = 0; i < lods.Length; i++)
             {
                 var go = new GameObject("Reloaded gun " + i) { layer = held.gameObject.layer }; go.transform.SetParent(made, false); go.AddComponent<MeshFilter>().sharedMesh = Whole(b, i);
-                var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = PlainPaint; lods[i] = new LOD(i < EnemyGunModel.Ends.Length ? Mathf.Min(0.9f - 0.1f * i, EnemyGunModel.Ends[i] * near) : 0f, new Renderer[] { r });
+                var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = b.Gun.OwnColors ? Paint(b.Gun, "own", false) : PlainPaint; lods[i] = new LOD(i < EnemyGunModel.Ends.Length ? Mathf.Min(0.9f - 0.1f * i, EnemyGunModel.Ends[i] * near) : 0f, new Renderer[] { r });
             }
             var group = made.gameObject.AddComponent<LODGroup>(); group.SetLODs(lods); group.RecalculateBounds();      // works for each camera by itself, so a scope brings the detail back
             var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
@@ -644,7 +644,8 @@ namespace RavenfieldController
             if (picture == null && !p.BuiltIn && carries != null)
             {
                 // The game's pistol and its RK-44 have no sight to borrow these from. Same axes as on its rifle, the mark as far ahead.
-                if (g.Pistol) from = rest;
+                if (g.Pistol && g.PartScale != 1f) { carries = new GameObject("Reloaded sight base").transform; carries.SetParent(pull, false); carries.localPosition = -rest / g.PartScale; carries.localScale = Vector3.one / g.PartScale; }      // in metres, from the body's zero
+                else if (g.Pistol) from = rest;
                 else if (g.BodyScale != 1f || g.SightX != 0f) { carries = new GameObject("Reloaded sight base").transform; carries.SetParent(body, false); carries.localPosition = new Vector3(g.SightX / g.BodyScale, 0f, 0f); carries.localScale = Vector3.one / g.BodyScale; }      // in metres, on the line of sight
                 picture = new GameObject("Reloaded sight mark") { layer = layer }.transform; picture.SetParent(carries, false); picture.localPosition = new Vector3(0f, MarkAhead, 0f); picture.localRotation = SeatTurn;
                 picture.gameObject.AddComponent<MeshFilter>(); var lit = picture.gameObject.AddComponent<MeshRenderer>(); lit.shadowCastingMode = ShadowCastingMode.Off; lit.receiveShadows = false;
