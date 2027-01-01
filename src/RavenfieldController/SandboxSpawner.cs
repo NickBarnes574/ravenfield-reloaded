@@ -46,6 +46,7 @@ namespace RavenfieldController
                 c.Coop = CoopBridge.Active;
                 var mode = GameModeBase.activeGameMode;
                 c.Battle = mode is BattleMode;
+                c.SpecOps = mode is SpecOpsMode;
                 var p = GameManager.GameParameters();
                 c.ModeName = p != null && p.gameMode != null ? p.gameMode.name : "";
                 var a = LocalPlayer.actor;
@@ -56,12 +57,8 @@ namespace RavenfieldController
             return c;
         }
 
-        public static string Unavailable() => TourReason ?? VehicleSpawnModel.Unavailable(RewardContext(Context()));
+        public static string Unavailable() => TourReason ?? VehicleSpawnModel.Unavailable(Context());
 
-        // SO-02c vehicle drop reward (Spec Ops): the same placement, limits and native creation, only the Battle-mode
-        // gate is lifted, and only while So02Rewards plans and spawns its one vehicle (set in a try/finally there).
-        internal static bool RewardDrop;
-        static SpawnContext RewardContext(SpawnContext c) { if (RewardDrop && c != null) c.Battle = true; return c; }
         internal static string TourReason;   // capture tour fixture only (display): shows an unavailable state
 
         static HashSet<GameObject> turretOnly;   // per scene (Reset clears it): content only reloads in the menu
@@ -296,15 +293,20 @@ namespace RavenfieldController
             return plan;
         }
 
-        // Aircraft and boats: only at the map's own spawners of that kind whose spawn point the player's team holds.
+        // SpecOpsMode.InitiaizeSpawnPoints gives every spawn point to the defenders and switches off every spawner that
+        // isn't a transport, so in Spec Ops neither the owner nor the enabled flag says whether a site can be used.
+        static bool AnySite => GameModeBase.activeGameMode is SpecOpsMode;
+
+        // Aircraft and boats: only at the map's own spawners of that kind whose spawn point the player's team holds
+        // (Spec Ops: whoever holds it).
         static void PlanSite(SpawnPlan plan, Vehicle v)
         {
-            int team = LocalPlayer.actor.team; var me = LocalPlayer.actor.Position();
+            int team = LocalPlayer.actor.team; bool any = AnySite; var me = LocalPlayer.actor.Position();
             var all = UnityEngine.Object.FindObjectsOfType<VehicleSpawner>();
             var sites = new List<VehicleSpawner>(); var probes = new List<SiteProbe>();
             foreach (var s in all)
             {
-                if (s == null || !s.isActiveAndEnabled) continue;
+                if (s == null || !(any ? s.gameObject.activeInHierarchy : s.isActiveAndEnabled)) continue;
                 bool fits = plan.Kind == SpawnKind.Plane
                     ? s.typeToSpawn == VehicleSpawner.VehicleSpawnType.AttackPlane || s.typeToSpawn == VehicleSpawner.VehicleSpawnType.BomberPlane
                     : VehicleSpawner.TypeIsWatercraft(s.typeToSpawn);
@@ -318,14 +320,14 @@ namespace RavenfieldController
                     Name = s.spawnPoint != null ? SquadOrders.FlagName(s.spawnPoint) : "",
                 });
             }
-            int i = VehicleSpawnModel.PickSite(plan.Kind, probes, out var why);
+            int i = VehicleSpawnModel.PickSite(plan.Kind, probes, any, out var why);
             if (i < 0) { plan.Reason = why; return; }
             var site = sites[i];
             plan.Ok = true; plan.Site = site;
             plan.Rotation = site.transform.rotation;
             plan.Position = site.transform.position + site.transform.localToWorldMatrix.MultiplyVector(v.spawnPositionOffset);   // as VehicleSpawner.SpawnVehicle
             plan.Distance = probes[i].Distance;
-            plan.Where = VehicleSpawnModel.SiteWhere(plan.Kind, probes[i].Name, plan.Distance);
+            plan.Where = VehicleSpawnModel.SiteWhere(plan.Kind, probes[i].Name, plan.Distance, probes[i].Friendly);
         }
 
         // Re-measures the planned spot right before creating anything. null = still good.
@@ -339,7 +341,7 @@ namespace RavenfieldController
             var v = plan.Prefab.GetComponent<Vehicle>();
             if (plan.Site != null)
             {
-                if (plan.Site.spawnPoint == null || plan.Site.spawnPoint.owner != LocalPlayer.actor.team) return "That spawn is no longer your team's";
+                if (!AnySite && (plan.Site.spawnPoint == null || plan.Site.spawnPoint.owner != LocalPlayer.actor.team)) return "That spawn is no longer your team's";
                 if (Physics.CheckSphere(plan.Site.transform.position, v.CalculateAvoidanceRadius(), ActorVehicleMask, QueryTriggerInteraction.Ignore)) return "That spawn is occupied right now";
                 return null;
             }
@@ -404,7 +406,7 @@ namespace RavenfieldController
             var sb = new System.Text.StringBuilder();
             var c = Context();
             sb.AppendLine("UX-V01c spawn probe, Reloaded " + Plugin.Version + ", " + DateTime.Now.ToString("u"));
-            sb.AppendLine("context: in match " + c.InMatch + ", co-op " + c.Coop + ", battle " + c.Battle + " (" + c.ModeName + "), alive " + c.Alive + ", on foot " + c.OnFoot + " -> " + (VehicleSpawnModel.Unavailable(c) ?? "available"));
+            sb.AppendLine("context: in match " + c.InMatch + ", co-op " + c.Coop + ", battle " + c.Battle + ", spec ops " + c.SpecOps + " (" + c.ModeName + "), alive " + c.Alive + ", on foot " + c.OnFoot + " -> " + (VehicleSpawnModel.Unavailable(c) ?? "available"));
             sb.AppendLine("limits: " + LimitsLine());
             if (LocalPlayer.actor != null) sb.AppendLine("player at " + LocalPlayer.actor.Position().ToString("F1") + ", facing " + Facing().ToString("F2") + ", team " + LocalPlayer.actor.team);
             int ok = 0, n = 0; var notOk = new Dictionary<string, int>();

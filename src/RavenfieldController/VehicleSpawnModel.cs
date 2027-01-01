@@ -8,10 +8,11 @@ namespace RavenfieldController
 {
     internal enum SpawnKind { Ground, Helicopter, Plane, Boat, Turret }
 
-    // Who may spawn right now (Nick's V01c brief: single-player Battle, alive, on foot; truthful reasons elsewhere).
+    // Who may spawn right now (Nick's V01c brief: single-player Battle, alive, on foot; truthful reasons elsewhere.
+    // Nick 1 Jan 2027: Spec Ops too, for now, so that he can test things more easily).
     internal class SpawnContext
     {
-        public bool InMatch, Coop, Battle, Alive, OnFoot;
+        public bool InMatch, Coop, Battle, SpecOps, Alive, OnFoot;
         public string ModeName = "";
     }
 
@@ -55,7 +56,7 @@ namespace RavenfieldController
         {
             if (c == null || !c.InMatch) return "Start a match to spawn vehicles";
             if (c.Coop) return "Not available in co-op yet";
-            if (!c.Battle) return "Only in Battle for now" + (string.IsNullOrEmpty(c.ModeName) ? "" : " (this is " + c.ModeName + ")");
+            if (!c.Battle && !c.SpecOps) return "Only in Battle and Spec Ops for now" + (string.IsNullOrEmpty(c.ModeName) ? "" : " (this is " + c.ModeName + ")");
             if (!c.Alive) return "Deploy first: you spawn vehicles while alive";
             if (!c.OnFoot) return "Leave your vehicle first";
             return null;
@@ -132,8 +133,9 @@ namespace RavenfieldController
         }
 
         // ---------- map spawner sites (aircraft, boats) ----------
-        // Index of the nearest friendly, unblocked site; -1 and a reason when there is none.
-        public static int PickSite(SpawnKind k, IList<SiteProbe> sites, out string reason)
+        // Index of the nearest friendly, unblocked site; -1 and a reason when there is none. anyTeam: Spec Ops gives every
+        // point on the map to the defenders, so there the nearest free site counts whoever holds it.
+        public static int PickSite(SpawnKind k, IList<SiteProbe> sites, bool anyTeam, out string reason)
         {
             string place = k == SpawnKind.Plane ? "airfield" : "boat spawn";
             reason = null;
@@ -142,11 +144,12 @@ namespace RavenfieldController
             for (int i = 0; i < sites.Count; i++)
             {
                 var s = sites[i];
-                if (!s.Friendly || s.Blocked) continue;
+                if ((!s.Friendly && !anyTeam) || s.Blocked) continue;
                 if (best < 0 || s.Distance < sites[best].Distance) best = i;
             }
             if (best >= 0) return best;
-            if (!sites.Any(s => s.Friendly)) reason = "Your team holds no " + place + " right now";
+            if (anyTeam) reason = "Every " + place + " on this map is occupied right now";
+            else if (!sites.Any(s => s.Friendly)) reason = "Your team holds no " + place + " right now";
             else reason = "Every " + place + " of your team is occupied right now";
             return -1;
         }
@@ -164,9 +167,9 @@ namespace RavenfieldController
 
         public static string NearbyWhere(float angleDeg, float distance) => Direction(angleDeg) + ", " + Metres(distance);
 
-        public static string SiteWhere(SpawnKind k, string siteName, float distance)
+        public static string SiteWhere(SpawnKind k, string siteName, float distance, bool friendly)
         {
-            string what = k == SpawnKind.Plane ? "Your team's airfield" : "Your team's boat spawn";
+            string what = (friendly ? "Your team's " : "Enemy ") + (k == SpawnKind.Plane ? "airfield" : "boat spawn");
             return what + (string.IsNullOrEmpty(siteName) ? "" : " at " + siteName) + ", " + Metres(distance);
         }
 

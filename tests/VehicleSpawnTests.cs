@@ -21,7 +21,9 @@ static class VehicleSpawnTests
         Eq(null, VehicleSpawnModel.Unavailable(Ok()), "solo Battle, alive, on foot");
         var c = Ok(); c.InMatch = false; Eq("Start a match to spawn vehicles", VehicleSpawnModel.Unavailable(c), "menu");
         c = Ok(); c.Coop = true; c.Battle = false; Eq("Not available in co-op yet", VehicleSpawnModel.Unavailable(c), "co-op wins over mode");
-        c = Ok(); c.Battle = false; c.ModeName = "Point Match"; Eq("Only in Battle for now (this is Point Match)", VehicleSpawnModel.Unavailable(c), "other mode");
+        c = Ok(); c.Battle = false; c.ModeName = "Point Match"; Eq("Only in Battle and Spec Ops for now (this is Point Match)", VehicleSpawnModel.Unavailable(c), "other mode");
+        c = Ok(); c.Battle = false; c.SpecOps = true; Eq(null, VehicleSpawnModel.Unavailable(c), "solo Spec Ops");
+        c.Coop = true; Eq("Not available in co-op yet", VehicleSpawnModel.Unavailable(c), "co-op Spec Ops");
         c = Ok(); c.Alive = false; c.OnFoot = false; Eq("Deploy first: you spawn vehicles while alive", VehicleSpawnModel.Unavailable(c), "dead");
         c = Ok(); c.OnFoot = false; Eq("Leave your vehicle first", VehicleSpawnModel.Unavailable(c), "seated");
         Eq("Start a match to spawn vehicles", VehicleSpawnModel.Unavailable(null), "no context");
@@ -81,7 +83,7 @@ static class VehicleSpawnTests
 
         // map spawner sites
         string why;
-        Eq(-1, VehicleSpawnModel.PickSite(SpawnKind.Plane, new List<SiteProbe>(), out why), "no airfield");
+        Eq(-1, VehicleSpawnModel.PickSite(SpawnKind.Plane, new List<SiteProbe>(), false, out why), "no airfield");
         Eq("This map has no airfield", why, "no airfield reason");
         var sites = new List<SiteProbe>
         {
@@ -90,11 +92,18 @@ static class VehicleSpawnTests
             new SiteProbe { Friendly = true, Distance = 300 },
             new SiteProbe { Friendly = true, Distance = 200 },
         };
-        Eq(3, VehicleSpawnModel.PickSite(SpawnKind.Plane, sites, out why), "nearest friendly unblocked");
-        Eq(-1, VehicleSpawnModel.PickSite(SpawnKind.Boat, new List<SiteProbe> { new SiteProbe { Friendly = false } }, out why), "enemy only");
+        Eq(3, VehicleSpawnModel.PickSite(SpawnKind.Plane, sites, false, out why), "nearest friendly unblocked");
+        Eq(-1, VehicleSpawnModel.PickSite(SpawnKind.Boat, new List<SiteProbe> { new SiteProbe { Friendly = false } }, false, out why), "enemy only");
         Eq("Your team holds no boat spawn right now", why, "enemy only reason");
-        Eq(-1, VehicleSpawnModel.PickSite(SpawnKind.Plane, new List<SiteProbe> { new SiteProbe { Friendly = true, Blocked = true } }, out why), "all blocked");
+        Eq(-1, VehicleSpawnModel.PickSite(SpawnKind.Plane, new List<SiteProbe> { new SiteProbe { Friendly = true, Blocked = true } }, false, out why), "all blocked");
         Eq("Every airfield of your team is occupied right now", why, "blocked reason");
+
+        // Spec Ops: the defenders hold every point, so the owner doesn't count
+        var held = new List<SiteProbe> { new SiteProbe { Blocked = true, Distance = 10 }, new SiteProbe { Distance = 90 }, new SiteProbe { Distance = 70 } };
+        Eq(2, VehicleSpawnModel.PickSite(SpawnKind.Plane, held, true, out why), "Spec Ops: nearest free site of the defenders");
+        Eq(-1, VehicleSpawnModel.PickSite(SpawnKind.Boat, new List<SiteProbe> { new SiteProbe { Blocked = true } }, true, out why), "Spec Ops: all blocked");
+        Eq("Every boat spawn on this map is occupied right now", why, "Spec Ops blocked reason");
+        Eq("Enemy airfield at Airbase, 70 m", VehicleSpawnModel.SiteWhere(SpawnKind.Plane, "Airbase", 70f, false), "Spec Ops airfield where");
 
         // words
         Eq("In front of you", VehicleSpawnModel.Direction(-25), "front");
@@ -102,8 +111,8 @@ static class VehicleSpawnTests
         Eq("To your left", VehicleSpawnModel.Direction(-120), "left");
         Eq("Behind you", VehicleSpawnModel.Direction(-180), "behind");
         Eq("In front of you, 18 m", VehicleSpawnModel.NearbyWhere(0, 17.6f), "nearby where");
-        Eq("Your team's airfield at Airbase, 240 m", VehicleSpawnModel.SiteWhere(SpawnKind.Plane, "Airbase", 240.2f), "airfield where");
-        Eq("Your team's boat spawn, 85 m", VehicleSpawnModel.SiteWhere(SpawnKind.Boat, "", 85f), "boat where, unnamed");
+        Eq("Your team's airfield at Airbase, 240 m", VehicleSpawnModel.SiteWhere(SpawnKind.Plane, "Airbase", 240.2f, true), "airfield where");
+        Eq("Your team's boat spawn, 85 m", VehicleSpawnModel.SiteWhere(SpawnKind.Boat, "", 85f, true), "boat where, unnamed");
 
         Console.WriteLine("VehicleSpawn: " + run + " checks, " + failed + " failed");
         return failed;

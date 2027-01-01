@@ -141,7 +141,7 @@ namespace RavenfieldController
             if (plan.Ok)
             {
                 where.text = plan.Where; where.color = Theme.TextPrimary;
-                whereNote.text = plan.Site != null ? "At an existing " + (plan.Kind == SpawnKind.Plane ? "airfield" : "boat") + " spawn of your team" : "Checked: ground, slope, water, room, soldiers and vehicles";
+                whereNote.text = plan.Site != null ? "At one of the map's own " + (plan.Kind == SpawnKind.Plane ? "airfield" : "boat") + " spawns" : "Checked: ground, slope, water, room, soldiers and vehicles";
             }
             else
             {
