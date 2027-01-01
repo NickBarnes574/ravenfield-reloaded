@@ -39,6 +39,7 @@ namespace RavenfieldController
         public string[] Away = new string[0];                                      // parts of other slots it can't sit beside, whichever comes first: those go back to the plain gun's
         public float HandUp;                                                       // side parts: how far the left hand moves up for it, metres. Magazines: the same while you load it, on a gun with GunSpec.LoadFront
         public int Spare;                                                          // more spare rounds to carry
+        public float HandTilt;                                                     // stocks: one that runs over the right hand turns it around the trigger finger, its back end down, degrees
         public float Rear;                                                         // stocks: where it ends behind the gun's zero, metres, if not where the gun says (GunSpec.Rear)
         public bool BuiltIn;                                                       // sights: part of the gun itself, nothing goes on the rail. Under the barrel: it has a place of its own there and needs no rail
         public string Short { get { return Slot == GunSlot.Sight ? GunKitModel.ZoomText(Zoom) : ""; } }
@@ -78,6 +79,7 @@ namespace RavenfieldController
         public bool Always;                                                        // you can take it whatever the army brings
         public float LeftUp;                                                       // how far the left hand is lifted from where the borrowed animations have it, metres
         public float RestX, RestY, RestZ;                                          // a big gun is held lower and further away while you don't aim, metres
+        public float FingerBack, FingerUp;                                         // where the right hand's trigger finger lies on the game's body, metres; for GunPart.HandTilt
         public float LoadFront;                                                    // how far its magazine goes in ahead of where the animations under it put theirs, metres: the left hand follows while it loads
         public bool Small;                                                         // no bigger than a pistol: the customize screen looks from as close
         // A pump gun: its forend, with all that hangs on it, rides on the Pull; the magazine is a tube of its own and rounds go in one at a time, from the game's
@@ -307,7 +309,7 @@ namespace RavenfieldController
             Id = "skorpion", Name = "Skorpion", Model = "skorpion", Setting = "GunSkorpion", Prefab = "Beretta", Carrier = "Beretta", SecondPrefab = "Beretta", Always = true, OwnFirst = true, NoSightSteps = true, Small = true,
             Mounts = new[] { Rail, SkParts }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "laser", "light", "both", "left", "right", "holomag", "scope", "art", "m3a", "mk5", "atacr" }, Plain = "skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own",
             Top = 0.041f, SightAt = -0.066f, SecondEnd = 0f, StageUp = -0.012f, StageFront = 0.078f,      // its trigger 78 mm further back than the M4's and 12 higher
-            Magazine = "Magazine", Pull = "Slide", SeatY = -0.150f, SeatZ = 0.073f, BoreAtAim = -0.0280f, LoadFront = 0.109f, FrontIron = new string[0],
+            Magazine = "Magazine", Pull = "Slide", SeatY = -0.150f, SeatZ = 0.073f, BoreAtAim = -0.0280f, LoadFront = 0.109f, FingerBack = 0.045f, FingerUp = 0.022f, FrontIron = new string[0],
             TopPiece = "top_rail", RearUp = "rear_up", RearDown = "rear_down", QuietMuzzle = "sksilencer", Rear = 0.270f, CamoFrom = -0.53f,
             Rails = new Dictionary<string, GunRails> { { "skorpion", new GunRails { UnderOut = 0.022f, SideOut = 0.018f, End = -0.046f } } },
             Shots = new GunShots
@@ -602,8 +604,8 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Stock, Id = "mp5cap", Name = "Back plate", Mount = GunSpec.Mp5Parts, Recoil = 1.25f, Aim = 1.15f, Raise = -0.15f, Text = "No stock at all. The quickest to raise, and it kicks the most." },
             new GunPart { Slot = GunSlot.Stock, Id = "skfold", Name = "Folded, wooden grip", Mount = GunSpec.SkParts, Text = "The wire stock lies over the top of the gun. The size of a pistol." },
             new GunPart { Slot = GunSlot.Stock, Id = "skfoldblack", Name = "Folded, black grip", Mount = GunSpec.SkParts, Text = "The wire stock lies over the top of the gun. The size of a pistol. With a black plastic grip." },
-            new GunPart { Slot = GunSlot.Stock, Id = "skout", Name = "Folded out, wooden grip", Mount = GunSpec.SkParts, Recoil = 0.75f, Aim = 0.85f, Raise = 0.08f, Rear = 0.517f, Text = "The wire stock against your shoulder. Steadier, and a little slower." },
-            new GunPart { Slot = GunSlot.Stock, Id = "skoutblack", Name = "Folded out, black grip", Mount = GunSpec.SkParts, Recoil = 0.75f, Aim = 0.85f, Raise = 0.08f, Rear = 0.517f, Text = "The wire stock against your shoulder. Steadier, and a little slower. With a black plastic grip." },
+            new GunPart { Slot = GunSlot.Stock, Id = "skout", Name = "Folded out, wooden grip", Mount = GunSpec.SkParts, Recoil = 0.75f, Aim = 0.85f, Raise = 0.08f, Rear = 0.517f, HandTilt = 8f, Text = "The wire stock against your shoulder. Steadier, and a little slower." },
+            new GunPart { Slot = GunSlot.Stock, Id = "skoutblack", Name = "Folded out, black grip", Mount = GunSpec.SkParts, Recoil = 0.75f, Aim = 0.85f, Raise = 0.08f, Rear = 0.517f, HandTilt = 8f, Text = "The wire stock against your shoulder. Steadier, and a little slower. With a black plastic grip." },
             new GunPart { Slot = GunSlot.Stock, Id = "sknone", Name = "No stock, wooden grip", Mount = GunSpec.SkParts, Recoil = 1.05f, Raise = -0.05f, Text = "The stock taken off. The quickest to raise." },
             new GunPart { Slot = GunSlot.Stock, Id = "sknoneblack", Name = "No stock, black grip", Mount = GunSpec.SkParts, Recoil = 1.05f, Raise = -0.05f, Text = "The stock taken off. The quickest to raise. With a black plastic grip." },
             new GunPart { Slot = GunSlot.Stock, Id = "m590stock", Name = "Standard stock", Mount = GunSpec.MossParts, Text = "The plain black stock with a thick rubber pad." },
