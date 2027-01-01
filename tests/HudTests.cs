@@ -33,6 +33,7 @@ static class HudTests
         Eq("True", HudModel.MagEmpty(new HudFacts { Mag = 0 }).ToString(), "empty");
 
         Eq("Auto", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true }), "auto");
+        Eq("Burst", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Burst = 3 }), "burst"); Eq("Semi", HudModel.ModeText(new HudFacts { MagSize = 30, Burst = 3 }), "burst gun set to semi");
         Eq("Semi", HudModel.ModeText(new HudFacts { MagSize = 10 }), "semi");
         Eq("", HudModel.ModeText(new HudFacts { MagSize = 1 }), "single shot: no mode");
         Eq("Auto", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Weapon = "RK-5C", Sight = "RK-5C" }), "sight named after the weapon is skipped");

@@ -264,6 +264,7 @@ namespace RavenfieldController
                 f.Mag = w.ammo; f.Spare = w.spareAmmo; f.InfiniteSpare = w.HasInfiniteSpareAmmo();
                 f.MagSize = w.configuration != null ? w.configuration.ammo : 0;
                 f.Auto = w.configuration != null && w.configuration.auto;
+                f.Burst = GunKit.BurstSize(w);
                 f.Silenced = Silencers.IsSilenced(w);
                 var sightOwner = w.useParentWeaponSightModes && w.parentWeapon != null ? w.parentWeapon : w;
                 f.Sight = sightOwner.GetSightModeIndex() >= 0 ? sightOwner.GetSightMode().name : null;
