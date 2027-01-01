@@ -14,7 +14,7 @@ namespace RavenfieldController
 
     internal static class BlastModel
     {
-        public const float Health = 100f, Most = 150f, Push = 250f;
+        public const float Health = 100f, Most = 150f, Push = 250f, RocketKill = 4f;
         const float LeastRange = 2.5f, LeastShell = 5f, LeastDamage = 50f;      // below these it is a small or a harmless round
 
         // kind = FxRecipes.WeaponKind; flies = ShotPathModel.KindOf says it is a real rocket, not a tank shell made as one.
@@ -23,7 +23,7 @@ namespace RavenfieldController
             if (damage < LeastDamage || range < LeastRange) return new BlastReach();
             if (kind == BlastKind.Missile) return new BlastReach(7f, 13f);
             if (kind == BlastKind.Big) return new BlastReach(12f, 22f);
-            if (kind == BlastKind.Rocket && flies) return new BlastReach(4f, 9f);
+            if (kind == BlastKind.Rocket && flies) return new BlastReach(RocketKill, 9f);
             if (kind != BlastKind.Rocket && kind != BlastKind.Shell && kind != BlastKind.Frag) return new BlastReach();
             // Autocannons and flak fire many rounds a second and keep the game's numbers.
             if (range < LeastShell || auto && cooldown < .5f) return new BlastReach();

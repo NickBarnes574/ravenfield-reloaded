@@ -45,6 +45,7 @@ namespace RavenfieldController
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
             public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public Vector3[] MarkAt; public Color[] MarkLit; public Vector2 PaneHalf; public bool Window; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
             public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift; public Binoculars.Arm Right; public Quaternion RightUpper, RightFore; public bool NextUp; public float Swap; public Transform[] Loaded; public Transform Pull, Bolt, ShellOf, ShellOurs; public Vector3 PullRest; public Renderer ShellLook;      // a pump gun (Pumped)
+            public Transform[] Bones; public Vector3[] RestAt; public Quaternion[] RestTurn, WasTurn; public bool Loads; public float Since, U, Mix;      // a rocket from the front (Loading)
                 // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public GameObject Scope; public ScopeZoom Zoom; public ScopeView View; public float ZoomTo; public string ZoomName;
@@ -64,7 +65,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1 and the DAGGER our own AT4, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1 the DAGGER our own AT4 and the SLAM-R our own RPG-7, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -306,7 +307,7 @@ namespace RavenfieldController
         }
 
         // On the game's piece, in our own size whatever size that has.
-        static void Sit(Transform t, GunSpec g, Vector3 rest) { t.localPosition = Seat(g) / g.BodyScale - rest; t.localRotation = SeatTurn; t.localScale = Vector3.one / g.BodyScale; }
+        static void Sit(Transform t, GunSpec g, Vector3 rest, bool outside = false) { t.localPosition = (outside && g.Outside != null ? new Vector3(g.Outside[0], g.Outside[1], g.Outside[2]) : Seat(g)) / g.BodyScale - rest; t.localRotation = SeatTurn; t.localScale = Vector3.one / g.BodyScale; }
 
         static void Bare(Transform body, params string[] keep)
         {
@@ -338,11 +339,13 @@ namespace RavenfieldController
             f.Muzzle = Hang(MuzzlePlace(b, b[GunSlot.Muzzle]), b, hold, layer);
             var point = w.configuration.muzzles != null && w.configuration.muzzles.Length > 0 ? w.configuration.muzzles[0] : null;
             if (point != null && point.IsChildOf(body)) point.position = hold.TransformPoint(new Vector3(0f, 0f, b.Reach));
+            var behind = point != null && gun.Rocket != null && gun.BodyScale == 1f ? Child(point, "Backblast") : null; if (behind != null) behind.localPosition = new Vector3(0f, 0f, -gun.Rear);      // the smoke comes out of our end, not the game's
 
             Sight(f, body, pull, rest(gun.Pull), layer);
             Numbers(f);
             Extras(f, hold);
             Copy(f, e, a);
+            if (gun.Front) Front(f, original);
             if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) f.Left = Arm(w.transform, ".L");
             if (gun.RightUp != 0f) f.Right = Arm(w.transform, ".R");
             if (gun.Rocket != null && gun.Rocket.Thrown) { w.reloadAudio = null; f.Pace = 1f; }      // the sound of a rocket going in
@@ -437,7 +440,8 @@ namespace RavenfieldController
         static void Own(Weapon w, GunBuild b, bool tell = true)
         {
             var g = b.Gun.Shots; var c = w.configuration; if (g == null) return;
-            c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = g.Pellets; w.displayName = b.Gun.Name;
+            var like = b.Gun.RocketFrom != null ? Of(b.Gun.RocketFrom) : null; if (like == null && b.Gun.RocketFrom != null) throw new Exception("no " + b.Gun.RocketFrom + " to take the rocket from");
+            c.projectilePrefab = Round(b, like != null ? like.prefab.GetComponent<Weapon>().configuration.projectilePrefab : c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = g.Pellets; w.displayName = b.Gun.Name;
             Repeats(w, g.Auto); c.cooldown = 60f / g.Rpm; c.effectiveRange = g.Reach; c.ammo = w.ammo = g.Rounds; c.spareAmmo = w.spareAmmo = g.Spare; c.resupplyNumber = g.Resupply; c.reloadTime = g.Reload; c.unholsterTime = g.Raise;
             c.kickback = g.Kick; c.randomKick = g.KickRandom; c.snapMagnitude = g.Snap; c.snapDuration = g.SnapTime; c.snapFrequency = g.SnapSpeed; c.rattleMagnitude = 0f;
             c.spread = g.Spread; c.followupSpreadGain = g.Gain; c.followupMaxSpreadHip = g.MaxHip; c.followupMaxSpreadAim = g.MaxAim; c.followupSpreadStayTime = g.Stay; c.followupSpreadDissipateTime = g.Calm;
@@ -456,7 +460,7 @@ namespace RavenfieldController
             if (rounds.TryGetValue(key, out go) && go != null) return go;
             go = CopyRound(from, b.Gun.Name);
             var c = go.GetComponent<Projectile>().configuration;
-            c.damage = g.Damage; c.balanceDamage = g.Balance; c.impactForce = g.Push; c.speed = speed; c.dropoffEnd = g.Far; c.lifetime = 6f;
+            c.damage = b.Direct; c.balanceDamage = g.Balance; c.impactForce = g.Push; c.speed = speed; c.dropoffEnd = g.Far; c.lifetime = 6f;
             if (g.Hard) { var p = go.GetComponent<Projectile>(); p.autoAssignArmorDamage = false; p.armorDamage = Vehicle.ArmorRating.HeavyArms; c.piercing = true; }
             if (b.Gun.Rocket != null) { Flying(go, b); c.lifetime = 15f; return rounds[key] = go; }
             c.damageDropOff = new AnimationCurve(Straight(0f, 1f, 0f, 0f), Straight(g.Full / g.Far, 1f, 0f, (g.Least - 1f) / (1f - g.Full / g.Far)), Straight(1f, g.Least, (g.Least - 1f) / (1f - g.Full / g.Far), 0f));
@@ -467,12 +471,19 @@ namespace RavenfieldController
         {
             var p = go.GetComponent<ExplodingProjectile>(); var f = go.GetComponent<MeshFilter>(); var r = go.GetComponent<MeshRenderer>(); if (p == null || f == null || r == null) throw new Exception("another kind of rocket: " + go.name);
             f.sharedMesh = Piece(b.Gun, new GunPlace { Name = b.Flight }, false); r.sharedMaterials = new[] { Paint(b.Gun, "own", false) };
-            p.explosionConfiguration.damage = b.Gun.Rocket.Blast; p.explosionConfiguration.damageRange = b.Gun.Rocket.BlastRange;
+            p.explosionConfiguration.damage = b.Rocket.Blast; p.explosionConfiguration.damageRange = b.Rocket.BlastRange;
+            if (b.Gun.Front) p.configuration.gravityMultiplier = 1f;      // its scope has marks for this (ScopeModel.Pgo)
         }
         internal static GameObject CopyRound(GameObject from, string name)
         {
             if (store == null) { var s = new GameObject("Reloaded rounds"); s.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(s); store = s.transform; }      // off, so the copy itself never flies
             var go = UnityEngine.Object.Instantiate(from, store); go.name = from.name + " (" + name + ")"; return go;
+        }
+        // How far one of our rockets reaches against soldiers, where it says so itself (Blasts).
+        internal static bool ReachOf(Weapon w, out BlastReach r)
+        {
+            Fitted f; r = new BlastReach(); if (w == null || !guns.TryGetValue(w, out f) && !mates.TryGetValue(w, out f) || f.B.Rocket == null || f.B.Rocket.Kill <= 0f) return false;
+            r = new BlastReach(f.B.Rocket.Kill, f.B.Rocket.End); return true;
         }
         static Keyframe Straight(float x, float y, float before, float after) { return new Keyframe(x, y, before, after); }
 
@@ -521,7 +532,7 @@ namespace RavenfieldController
             var b = build.Copy(); if (b.Second != GunSecond.None) b.Fit(GunSlot.Under, GunKitModel.None); var held = w.thirdPersonTransform; if (held == null) return;
             foreach (var x in mates.Keys.Where(x => x == null).ToList()) mates.Remove(x);
             if (b.Gun.Heavy || b.Gun.Fifty) { var real = EntryOf(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }      // a machine gun should sound like one, and so should a .50
-            Bare(held); Own(w, b); var made = Show(b, held, held.gameObject.layer, false).transform; Sit(made, b.Gun, Vector3.zero);
+            Bare(held); Own(w, b); var made = Show(b, held, held.gameObject.layer, false).transform; Sit(made, b.Gun, Vector3.zero, true);
             var f = new Fitted { W = w, B = b, Body = held, Quiet = b.Stats().Quiet }; var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null; if (end == null) return;
             var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
             Numbers(f); mates[w] = f; w.FindRenderers(true);
@@ -561,7 +572,7 @@ namespace RavenfieldController
             var hand = a.controller.TpWeaponParent(); var root = alive.transform; while (root != null && root.parent != hand) root = root.parent;
             var held = root != null ? Child(root, w.thirdPersonTransform.name) : null; if (held == null) return;
             Bare(held);
-            var made = Show(b, held, held.gameObject.layer, false).transform; Sit(made, b.Gun, Vector3.zero);
+            var made = Show(b, held, held.gameObject.layer, false).transform; Sit(made, b.Gun, Vector3.zero, true);
             if (f.Loaded != null) f.Loaded = f.Loaded.Concat(new[] { Child(made, "Reloaded mag_" + b[GunSlot.Magazine]) }).ToArray();
             f.UpOutside = b.Folding(false) != null ? Child(made, "Reloaded " + b.Folding(false)) : null; var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null;
             if (f.UpOutside != null) { f.DownOutside = Hang(b.Pieces(true).First(p => p.Name == b.Folding(true)), b, made, held.gameObject.layer).transform; f.DownOutside.gameObject.SetActive(false); }
@@ -586,7 +597,7 @@ namespace RavenfieldController
                 picture.gameObject.AddComponent<MeshFilter>(); var lit = picture.gameObject.AddComponent<MeshRenderer>(); lit.shadowCastingMode = ShadowCastingMode.Off; lit.receiveShadows = false;
                 glass = new GameObject("Reloaded sight pane") { layer = layer }.transform; glass.SetParent(carries, false); glass.localRotation = SeatTurn; glass.gameObject.AddComponent<MeshFilter>();      // only the place; what you see of it is made below
             }
-            f.Shift = new Vector3(-g.BoreAside - g.SightX, -g.BoreAtAim - f.B.Line, 0f);
+            f.Shift = new Vector3(-g.BoreAside - f.B.SightX, -g.BoreAtAim - f.B.Line, g.AimFront);
             if (picture != null && glass != null)
             {
                 bool small = p.Id == "pistoldot", kobra = p.Id == "kobra", window = small || kobra || p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro" || p.Id == "mp5dot";
@@ -780,7 +791,8 @@ namespace RavenfieldController
                 w.transform.localPosition = f.Shift * up + new Vector3(f.B.RestX, f.B.RestY, f.B.RestZ) * (1f - up) + (turnTo > 0f ? AltShift(f) * turnTo : Vector3.zero);
                 if (turnTo > 0f || f.AltMoved) { w.transform.localRotation = Quaternion.Slerp(Quaternion.identity, AltTurn, turnTo); f.AltMoved = turnTo > 0f; }
                 Load(f); if (f.Loaded != null) Launcher(f, f == held);
-                if (f.Left != null && f == held) Lift(f, w.reloading && !f.B.Gun.Thrown); if (f.B.Gun.RightUp != 0f && f.Right != null && f == held) Bring(f.Right, f.Body.forward * f.B.Gun.RightUp, Quaternion.identity, ref f.RightUpper, ref f.RightFore); if (f.Pull != null && f == held) Pumped(f, w.reloading); if (f.Right != null && f == held) Tilt(f);
+                if (f.Left != null && f == held) Lift(f, w.reloading && !f.B.Gun.Thrown && f.Bones == null); if (f.B.Gun.RightUp != 0f && f.Right != null && f == held) Bring(f.Right, f.Body.forward * f.B.Gun.RightUp, Quaternion.identity, ref f.RightUpper, ref f.RightFore); if (f.Pull != null && f == held) Pumped(f, w.reloading); if (f.Right != null && f == held) Tilt(f);
+                if (f.Bones != null) Loading(f, f == held);
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;
 
                 if (f.View != null) f.View.Raised = Mathf.Max(f.Aim, f.AltAim);
@@ -812,10 +824,11 @@ namespace RavenfieldController
         static void Lift(Fitted f, bool away)
         {
             f.Lift = Mathf.MoveTowards(f.Lift, away ? 0f : 1f, Time.deltaTime / LiftSeconds); var a = f.Left;
-            var by = (f.Body.forward * f.B.LeftUp - f.Body.up * f.B.LeftBack) * Mathf.SmoothStep(0f, 1f, f.Lift);      // the body's forward is the gun's up, its up the gun's forward
+            var by = Moved(f) * Mathf.SmoothStep(0f, 1f, f.Lift);
             if (f.Mag != null && f.Lift < 1f) by += Loading(f, a.Hand.position) * Mathf.SmoothStep(0f, 1f, 1f - f.Lift);
             Bring(a, by, Quaternion.identity, ref f.LeftUpper, ref f.LeftFore);
         }
+        static Vector3 Moved(Fitted f) { return f.Body.forward * f.B.LeftUp + f.Body.up * f.B.LeftBack + f.Body.right * f.B.Gun.LeftAside; }      // the body's forward is the gun's up, its up runs back along the gun
         // A hand of the borrowed animations, moved by so much and turned. upper, fore: how the arm was left the last time.
         static void Bring(Binoculars.Arm a, Vector3 by, Quaternion turned, ref Quaternion leftUpper, ref Quaternion leftFore)
         {
@@ -879,7 +892,56 @@ namespace RavenfieldController
                 }
             }
             else { f.Swap = 0f; f.NextUp = false; if (r.Thrown) f.Pace = 1f; }
-            bool full = w.ammo > 0 || f.NextUp; foreach (var x in f.Loaded) if (x != null && x.gameObject.activeSelf != full) x.gameObject.SetActive(full);
+            bool full = w.ammo > 0 || f.NextUp; if (f.Bones != null && f.Mix > 0f && held) return;      // the rocket is in the hand (Loading)
+            foreach (var x in f.Loaded) if (x != null && x.gameObject.activeSelf != full) x.gameObject.SetActive(full);
+        }
+
+        // ---------------------------------------------------------------- the reload of a rocket that goes in from the front (FrontLoad has the moves)
+        // The game's animation under it puts a round in from behind. So for the reload both arms and the gun leave it: everything starts from the prefab's own pose, which
+        // is the one the hands stand still in, and is moved from there. In and out of it the two are mixed for a moment.
+        static void Front(Fitted f, Transform original)
+        {
+            var mine = Child(f.W.transform, "Armature"); var rest = Child(original, "Armature"); var body = Child(original, f.Body.name); f.Left = Arm(f.W.transform, ".L"); f.Right = Arm(f.W.transform, ".R"); if (mine == null || rest == null || f.Left == null || f.Right == null) { Plugin.Log.LogWarning("[Guns] " + f.B.Gun.Name + ": other hands than the game's, its own reload stays"); return; }
+            var a = mine.GetComponentsInChildren<Transform>(true); var b = rest.GetComponentsInChildren<Transform>(true); if (!a.Select(x => x.name).SequenceEqual(b.Select(x => x.name))) { Plugin.Log.LogWarning("[Guns] " + f.B.Gun.Name + ": hands changed, the game's reload stays"); return; }
+            f.Bones = new[] { f.Body }.Concat(a).ToArray(); b = new[] { body }.Concat(b).ToArray(); f.RestAt = b.Select(x => x.localPosition).ToArray(); f.RestTurn = b.Select(x => x.localRotation).ToArray(); f.WasTurn = new Quaternion[b.Length];
+        }
+        static Vector3 V(V3 v) { return new Vector3(v.X, v.Y, v.Z); }
+        static void Loading(Fitted f, bool held)
+        {
+            var w = f.W; bool on = w.reloading && held;
+            if (on && !f.Loads) { f.Since = 0f; var sound = w.reloadAudio; if (sound != null && sound.clip != null) sound.pitch = Mathf.Clamp(sound.clip.length / Mathf.Max(0.3f, w.configuration.reloadTime), 1f, 1.3f); }      // the game's sound is longer than our reload: a little quicker, and its end runs into the next moments
+            f.Loads = on; if (on) { f.Since += Time.deltaTime; f.U = Mathf.Clamp01(f.Since / Mathf.Max(0.3f, w.configuration.reloadTime)); }
+            bool was = f.Mix > 0f; f.Mix = held ? Mathf.MoveTowards(f.Mix, on ? 1f : 0f, Time.deltaTime / FrontLoad.Blend) : 0f;
+            var rocket = f.Loaded[0];
+            if (f.Mix <= 0f) { if (!was) return; rocket.localPosition = Vector3.zero; for (int i = 1; i < f.Bones.Length; i++) f.Bones[i].localPosition = f.RestAt[i]; return; }
+            float u = f.U, mix = Mathf.SmoothStep(0f, 1f, f.Mix); var root = w.transform; var bodyAt = f.Body.localPosition;
+            for (int i = 0; i < f.Bones.Length; i++) { f.WasTurn[i] = f.Bones[i].localRotation; f.Bones[i].localPosition = f.RestAt[i]; f.Bones[i].localRotation = f.RestTurn[i]; }
+
+            // How the hands lie on the gun, in its own axes; then the gun goes where it is loaded and they go with it.
+            var seat = Seat(f.B.Gun); var at = f.Body.TransformPoint(seat); var back = Quaternion.Inverse(f.Body.rotation * SeatTurn);
+            Vector3 left = back * (f.Left.Hand.position + Moved(f) - at), right = back * (f.Right.Hand.position - at); Quaternion leftTurn = back * f.Left.Hand.rotation, rightTurn = back * f.Right.Hand.rotation;
+            at = root.TransformPoint(root.InverseTransformPoint(at) + V(FrontLoad.Gun(u))); var turn = root.rotation * Quaternion.LookRotation(V(FrontLoad.Way(u)));
+            f.Body.rotation = turn * Quaternion.Inverse(SeatTurn); f.Body.position = at - f.Body.rotation * seat;
+            Place(f.Right, at + turn * right, turn * rightTurn, Vector3.zero, 0f);
+
+            // The rocket, and the left hand on it or back on the grip.
+            var ahead = at + turn * new Vector3(0f, 0f, FrontLoad.Ahead(u)) + root.rotation * V(FrontLoad.Below(u)); var across = Quaternion.LookRotation(Vector3.right, Vector3.forward);      // the hand turned from around an upright grip to around the rocket
+            var onRocket = ahead + turn * (V(FrontLoad.Hand(u)) + across * (left - V(FrontLoad.Grip))); float k = FrontLoad.OnRocket(u);
+            Place(f.Left, Vector3.Lerp(at + turn * left, onRocket, k) + root.rotation * V(FrontLoad.Swing(u)), Quaternion.Slerp(turn * leftTurn, turn * across * leftTurn, k), root.TransformPoint(V(FrontLoad.Shoulder)), FrontLoad.Reaching(u));
+
+            for (int i = 0; i < f.Bones.Length; i++) { f.Bones[i].localRotation = Quaternion.Slerp(f.WasTurn[i], f.Bones[i].localRotation, mix); f.Bones[i].localPosition = Vector3.Lerp(i == 0 ? bodyAt : f.RestAt[i], f.Bones[i].localPosition, mix); }
+            rocket.position = f.Body.TransformPoint(seat) + turn * new Vector3(0f, 0f, FrontLoad.Ahead(u)) + root.rotation * V(FrontLoad.Below(u));
+            bool seen = w.ammo > 0 || f.Loads && FrontLoad.Seen(u), home = w.ammo > 0 || f.Loads && FrontLoad.In(u); if (rocket.gameObject.activeSelf != seen) rocket.gameObject.SetActive(seen);
+            for (int i = 1; i < f.Loaded.Length; i++) if (f.Loaded[i] != null && f.Loaded[i].gameObject.activeSelf != home) f.Loaded[i].gameObject.SetActive(home);
+        }
+        // A hand to a place, with its turn. An arm too short brings its shoulder along, out of view; from: another place for the shoulder, by so much.
+        static void Place(Binoculars.Arm a, Vector3 to, Quaternion turn, Vector3 from, float much)
+        {
+            Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position; float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var at = Vector3.Lerp(shoulder, from, much);
+            var way = to - at; float far = way.magnitude; way /= Mathf.Max(0.001f, far); float more = Mathf.Max(0f, far - (upper + fore) * FrontLoad.ArmPart); at += way * more; far = Mathf.Max(0.05f, far - more);
+            float along = (upper * upper - fore * fore + far * far) / (2f * far); var bent = at + way * along + Vector3.ProjectOnPlane(elbow - shoulder, way).normalized * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
+            a.Upper.rotation = Quaternion.FromToRotation(elbow - shoulder, bent - at) * a.Upper.rotation; a.Upper.position = at;
+            a.Fore.rotation = Quaternion.FromToRotation(a.Hand.position - a.Fore.position, to - a.Fore.position) * a.Fore.rotation; a.Hand.position = to; a.Hand.rotation = turn;
         }
 
         static void Laser(Fitted f, bool lit, Camera main)
@@ -917,7 +979,7 @@ namespace RavenfieldController
         // ================================================================ game hooks
         public static class Patches
         {
-            // What you may take: the army's list, and always our machine gun, AK, Barrett, MP5, Skorpion, Mossberg, AT4 and Javelin.
+            // What you may take: the army's list, and always our machine gun, AK, Barrett, MP5, Skorpion, Mossberg, AT4, RPG-7 and Javelin.
             [HarmonyPostfix, HarmonyPatch(typeof(LoadoutUi), "CanUseWeaponEntry")]
             static void May(Entry __0, ref bool __result) { if (!__result && AlwaysYours(__0)) __result = true; }
             [HarmonyPostfix, HarmonyPatch(typeof(WeaponSelectionUi), "ShouldRemovePlayerTeamWeapon")]

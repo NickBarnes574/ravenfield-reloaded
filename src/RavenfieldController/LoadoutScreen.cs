@@ -436,7 +436,7 @@ namespace RavenfieldController
             Action<string, string, string, float> row = (k, x, y, better) => plain(k, Shift(x == y ? null : x, y, better > 0f ? 1 : better < 0f ? -1 : 0));
             Func<GunStats, int> rounds = s => s.Rounds > 0 ? s.Rounds : c.Rounds; Func<GunStats, float> reload = s => c.Reload * s.Reload, raise = s => Mathf.Max(0.3f, c.Raise + s.Raise), speed = s => Mathf.Round(c.Speed * s.Speed);
             Func<float, string, string> num = (v, unit) => v.ToString("0.0#", CultureInfo.InvariantCulture) + unit;
-            if (now.Gun.Rocket != null) { RocketFacts(plain, row, now, a, b); return; }
+            if (now.Gun.Rocket != null) { RocketFacts(plain, row, was, now, a, b); return; }
             plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
             row("Full damage up to", full(a).ToString("0", CultureInfo.InvariantCulture) + " m", full(b).ToString("0", CultureInfo.InvariantCulture) + " m", full(b) - full(a));
             float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet ? SilencerModel.DamageAt(far) : 1f);
@@ -457,11 +457,13 @@ namespace RavenfieldController
         }
 
         // A launcher: what it does to a vehicle and around it, in place of range, bullet speed and spread.
-        static void RocketFacts(Action<string, string> plain, Action<string, string, string, float> row, GunBuild now, GunStats a, GunStats b)
+        static void RocketFacts(Action<string, string> plain, Action<string, string, string, float> row, GunBuild was, GunBuild now, GunStats a, GunStats b)
         {
-            var c = now.Gun.Shots; var r = now.Gun.Rocket; Func<float, string> num = v => v.ToString("0.0#", CultureInfo.InvariantCulture) + " s", whole = v => v.ToString("0", CultureInfo.InvariantCulture); Func<GunStats, float> raise = s => Mathf.Max(0.3f, c.Raise + s.Raise);
-            plain("Direct hit", whole(c.Damage)); plain("Blast", whole(r.Blast) + ", up to " + whole(r.BlastRange) + " m"); plain("Rocket speed", whole(c.Speed) + " m/s"); plain("Sights set for", whole(r.Zero) + " m");
-            plain("Rockets", c.Rounds + " + " + (c.Spare + b.Spare)); plain(r.Thrown ? "Next tube" : "Reload", num(c.Reload * b.Reload));
+            var c = now.Gun.Shots; GunRocket r = now.Gun.Rocket, x = was.Rocket, y = now.Rocket; Func<float, string> num = v => v.ToString("0.0#", CultureInfo.InvariantCulture) + " s", whole = v => v.ToString("0", CultureInfo.InvariantCulture); Func<GunStats, float> raise = s => Mathf.Max(0.3f, c.Raise + s.Raise);
+            Func<GunRocket, float> kill = v => v.Kill > 0f ? v.Kill : BlastModel.RocketKill;
+            row("Direct hit", whole(was.Direct), whole(now.Direct), now.Direct - was.Direct); row("Blast", whole(x.Blast) + ", up to " + whole(x.BlastRange) + " m", whole(y.Blast) + ", up to " + whole(y.BlastRange) + " m", y.Blast * y.BlastRange - x.Blast * x.BlastRange);
+            row("Deadly for soldiers", "up to " + whole(kill(x)) + " m", "up to " + whole(kill(y)) + " m", kill(y) - kill(x)); row("Rocket speed", whole(c.Speed * a.Speed) + " m/s", whole(c.Speed * b.Speed) + " m/s", b.Speed - a.Speed); plain("Sights set for", whole(r.Zero) + " m");
+            row("Rockets", c.Rounds + " + " + (c.Spare + a.Spare), c.Rounds + " + " + (c.Spare + b.Spare), b.Spare - a.Spare); row(r.Thrown ? "Next tube" : "Reload", num(c.Reload * a.Reload), num(c.Reload * b.Reload), a.Reload - b.Reload);
             row("Zoom", M.ZoomText(a.Zoom), M.ZoomText(b.Zoom), b.Zoom[b.Zoom.Length - 1] - a.Zoom[a.Zoom.Length - 1]); row("Time to raise", num(raise(a)), num(raise(b)), raise(a) - raise(b));
         }
 

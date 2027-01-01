@@ -195,6 +195,7 @@ namespace RavenfieldController
             if (id == "holomag") { Ring(p, m, 0f, 0f, soft); return p; }
             if (id == "specter") { Specter(p, w); return p; }
             if (id == "pso") { Pso(p, m, w); return p; }
+            if (id == "pgo") { Pgo(p, m, w); return p; }
             if (id == "kashtan") { Kashtan(p, m, w); return p; }
             bool tree = id == "mk5" || id == "atacr", dots = id == "m3a", ring = id == "scope";
             float end = tree ? 0.62f : dots ? 0.52f : 0.55f, gap = ring ? 0.05f : tree ? 0.022f : 0f;
@@ -318,6 +319,30 @@ namespace RavenfieldController
             }
         }
         public const float Person = 1.7f;
+
+        // The PGO-7 of the RPG: a line for each hundred meters, where the standard rocket comes down at that distance, and marks at the sides to lead
+        // a moving vehicle, ten mils each. The curve at the lower left: a tank stands between it and the line at its distance.
+        static void Pgo(ScopePicture p, float mil, float w)
+        {
+            var shots = GunSpec.RPG7.Shots; float zero = GunSpec.RPG7.Rocket.Zero; p.Line(0f, 0.16f, 0f, 0.62f, w, Black);
+            for (int i = 2; i <= 5; i++)
+            {
+                float y = -PgoDrop(shots.Speed, zero, i * 100f) * mil, half = (i == 2 ? 50f : 22f - 4f * i) * mil; bool top = i == 2;
+                p.Line(-half, y, half, y, w * (top ? 1.3f : 1f), Black); p.Number(i, half + 0.030f, y - 0.013f, 0.030f, w * 0.9f, Black, 0.9f);
+            }
+            p.Line(0f, 0f, 0f, -PgoDrop(shots.Speed, zero, 500f) * mil, w, Black); p.Dot(0f, 0f, Math.Max(0.0045f, w * 1.6f), Lit);
+            foreach (float s in new[] { -1f, 1f }) for (int i = 1; i <= 5; i++) { float x = s * i * 10f * mil; p.Line(x, 0f, x, (i % 5 == 0 ? 0.045f : 0.025f), w, Black); }
+            float x0 = -0.60f, step = 0.058f, y0 = -0.46f, lx = 0f, ly = 0f; p.Line(x0 - 0.02f, y0, x0 + 6 * step + 0.02f, y0, w, Black);
+            for (int i = 0; i <= 36; i++)
+            {
+                float d = 2f + i / 6f, u = x0 + (d - 2f) * step, v = y0 + Tank / d * 10f * mil;      // d: hundreds of meters
+                if (i > 0) p.Line(lx, ly, u, v, w, Black); lx = u; ly = v;
+                if (i % 12 == 0) p.Number((int)Math.Round(d), u, v + 0.036f, 0.030f, w * 0.9f, Black, 0.9f);
+            }
+        }
+        public const float Tank = 2.7f;
+        // How far below the line of sight to hold on, in mils, for a rocket whose sights are set for zero metres.
+        public static float PgoDrop(float speed, float zero, float metres) { return (GunRocket.Rise(speed, 9.81f, metres) - GunRocket.Rise(speed, 9.81f, zero)) * 17.4533f; }
 
         // The 1P78: arrows one below the other, each for a hundred meters more, a lit dot in the top one, and short lines at the sides.
         static void Kashtan(ScopePicture p, float mil, float w)

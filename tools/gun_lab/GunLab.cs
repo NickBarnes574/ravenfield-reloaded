@@ -90,7 +90,7 @@ public class GunLab : BaseUnityPlugin
     IEnumerator At4(int nr, string build, Vector3 from)
     {
         aim = fire = prone = false; W("--- " + nr + ": " + build); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
-        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "SMAW"); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == (build.StartsWith("rpg7:") ? "Carl Gustav" : "SMAW")); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
         var look = Quaternion.identity; var at = from; bool found = false; RaycastHit h;
         foreach (float far in new[] { 200f, 160f, 120f, 240f }) for (int a = 0; a < 360 && !found; a += 5)
         {
@@ -105,7 +105,7 @@ public class GunLab : BaseUnityPlugin
         var c = w.configuration; var hands = ctrl.fpViewModelCamera; W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", reload " + c.reloadTime + ", round " + c.projectilePrefab.name + ", muzzle " + hands.transform.InverseTransformPoint(c.muzzles[0].position).ToString("F3"));
         foreach (var r in w.GetComponentsInChildren<Renderer>(true)) if (r.enabled && r.name.StartsWith("Reloaded") && !r.isVisible) W("  not seen: " + r.name);
         yield return Shot(nr + "-b-hip"); float t = 0f;
-        for (int n = 1; n <= 2; n++)
+        for (int n = 1; n <= (build.Contains("pg7,") ? 3 : 2); n++)
         {
             aim = true; for (t = 0f; t < 1.2f; t += Time.deltaTime) { Aim(ctrl, tank); yield return null; } W("aimed: gun shift " + w.transform.localPosition.ToString("F4") + ", main fov " + ctrl.fpCamera.fieldOfView); yield return Shot(nr + "-c" + n + "-aiming");
             float had = tank.health; fire = true; yield return null; yield return null; fire = false; var m = FindObjectsOfType<Rocket>().FirstOrDefault(x => x.enabled); W("rocket: " + (m != null ? m.name + ", ours " + (m.GetComponent<MeshFilter>().sharedMesh != null ? m.GetComponent<MeshFilter>().sharedMesh.name : "no mesh") : "none")); yield return Shot(nr + "-d" + n + "-fired");
@@ -117,7 +117,7 @@ public class GunLab : BaseUnityPlugin
             }
             Destroy(cam.gameObject); W("flew " + flew.ToString("0.00") + " s, ended " + Vector3.Distance(from, last).ToString("0") + " m out, " + (tank != null ? (last - tank.targetLockPoint.position).ToString("F1") + " from the tank's middle; tank " + had + " to " + tank.health.ToString("0") + ", dead " + tank.dead : "tank gone"));
             if (!w.reloading && w.ammo == 0) w.Reload(); W("reloading " + w.reloading); float s = 0f; int k = 0;
-            foreach (float when in new[] { .2f, .45f, .6f, .74f, .9f, 1.2f, 1.5f, 1.8f, 2.2f, 2.7f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot(nr + "-f" + n + "-next-" + k++.ToString("00")); }
+            foreach (float when in build.StartsWith("rpg7:") ? new[] { .1f, .3f, .55f, 1f, 1.4f, 1.9f, 2.2f, 2.6f, 2.9f, 3.15f, 3.4f, 3.7f, 4f, 4.3f } : new[] { .2f, .45f, .6f, .74f, .9f, 1.2f, 1.5f, 1.8f, 2.2f, 2.7f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot(nr + "-f" + n + "-next-" + k++.ToString("00")); }
             while ((w.reloading || w.ammo == 0) && s < 8f) { yield return null; s += Time.deltaTime; } W("next tube after " + s.ToString("0.00") + " s, ammo " + w.ammo + "/" + w.spareAmmo); yield return Shot(nr + "-g" + n + "-loaded"); if (tank == null || tank.dead) break;
         }
         var drop = GameObject.Find("Reloaded empty tube"); W("empty tube: " + (drop != null ? drop.transform.position.ToString("F2") + ", player " + me.Position().ToString("F2") : "none"));
@@ -158,7 +158,8 @@ public class GunLab : BaseUnityPlugin
             "mp5:mp5dot,mp5silencer,mp5,none,mp5light,mp5dual,mp5in,black,own", "mp5:mp5scope,mp5muzzle,mp5slim,none,none,mp5mag,mp5a2,olive,own", "mp5:holo,mp5silencer,mp5k,vgrip,both,mp5mag,mp5in,tan,gun",
             "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own", "skorpion:skirons,sksilencer,skorpion,none,sklaser,sk30,skoutblack,black,own", "skorpion:micro,skmuzzle,skorpion,none,sklight,sk10,skout,olive,gun",
             "m590:m590ghost,m590muzzle,m590,none,none,m590none,m590stock,black,own", "m590:holo,m590silencer,m590stub,none,both,m590six,m590carbine,tan,own", "m590:micro,m590breacher,m590wood,none,m590laser,m590none,m590walnut,black,own", "m590:m590ghost,m590muzzle,m590,m590bayonet,none,m590six,m590pistol,black,own",
-            "at4:at4irons,at4muzzle,at4,none,none,at4round,at4stock,own,own", "at4:reddot,at4muzzle,at4,none,none,at4round,at4stock,own,own", "at4:holo,at4muzzle,at4,none,none,at4round,at4stock,woodland,own" };        // 57 to 59: the AT4, on the DAGGER. 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
+            "at4:at4irons,at4muzzle,at4,none,none,at4round,at4stock,own,own", "at4:reddot,at4muzzle,at4,none,none,at4round,at4stock,own,own", "at4:holo,at4muzzle,at4,none,none,at4round,at4stock,woodland,own",
+            "rpg7:pgo,rpgmuzzle,rpg7,none,none,pg7,rpgsling,own,own", "rpg7:rpgirons,rpgmuzzle,rpg7,none,none,pg7vr,rpgsling,own,own", "rpg7:holo,rpgmuzzle,rpg7,none,none,og7,rpgsling,own,own", "rpg7:reddot,rpgmuzzle,rpg7,none,none,tbg7,rpgsling,black,own" };        // 60 to 63: the RPG-7, on the SLAM-R. 57 to 59: the AT4, on the DAGGER. 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
@@ -179,7 +180,7 @@ public class GunLab : BaseUnityPlugin
             if (builds[i].StartsWith("javelin:")) { guns.Value = true; yield return Javelin(i + 1, builds[i] == "javelin:top", from); continue; }
             if (ours) build.SetValue(null, parse.Invoke(null, new object[] { builds[i], null }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
-            if (builds[i].StartsWith("at4:")) { yield return At4(i + 1, builds[i], from); continue; }
+            if (builds[i].StartsWith("at4:") || builds[i].StartsWith("rpg7:")) { yield return At4(i + 1, builds[i], from); continue; }
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
             me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("m590:") ? eagle : builds[i].StartsWith("skorpion:") ? automatico : builds[i].StartsWith("mp5:") ? ripcord : builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
