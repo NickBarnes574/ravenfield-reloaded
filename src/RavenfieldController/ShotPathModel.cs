@@ -78,11 +78,11 @@ namespace RavenfieldController
         public static float CoastLift(float gravity, float dt) { return gravity * (1f - CoastFall) * dt; }      // upward speed to give back each frame
         public const float LowDip = .6f;       // the most a shot from the ground goes below its line, in meters
         public const float Slope = .05f;       // how fast the twist opens: about 5 cm per meter flown
-        public const float MaxSlip = .25f;     // sideways speed as a share of the flying speed
+        public const float MaxSlip = .15f;     // sideways speed as a share of the flying speed
         const float CalmFrom = 70f, CalmAt = 12f;      // a homing missile steadies over the last stretch, so a lock still means a hit
 
         // The farthest a rocket gets from its line, in meters. A wire-guided one is steered by hand, so it stays close.
-        public static float Cap(SwayKind k) { return k == SwayKind.Homing ? 5f : k == SwayKind.Rocket ? 3.5f : k == SwayKind.Wire ? 1f : 0f; }
+        public static float Cap(SwayKind k) { return k == SwayKind.Homing ? 2.9f : k == SwayKind.Rocket ? 2f : k == SwayKind.Wire ? .7f : 0f; }
 
         public static float Grow(float flown, float cap)
         {

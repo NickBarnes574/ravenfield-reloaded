@@ -49,11 +49,11 @@ static class ShotPathTests
             p.At(.5f, 100f, out x, out y); sum += (float)Math.Sqrt(x * x + y * y); n++;
             if (i > 0) apart += (float)Math.Sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly)); lx = x; ly = y;
         }
-        Ok(widest < 7f, "never far off the line: " + widest);
+        Ok(widest < 4.2f, "never far off the line: " + widest);
         Ok(lowest > -.65f, "a flat shot from the shoulder stays off the ground: " + lowest);
-        Ok(slip < .5f, "never flies sideways: " + slip);
-        Ok(sum / n > .7f && sum / n < 2f, "a little off at 100 m: " + sum / n);
-        Ok(apart / (n - 1) > .9f, "no two rockets alike: " + apart / (n - 1));
+        Ok(slip < .3f, "never flies sideways: " + slip);
+        Ok(sum / n > .4f && sum / n < 1.2f, "a little off at 100 m: " + sum / n);
+        Ok(apart / (n - 1) > .5f, "no two rockets alike: " + apart / (n - 1));
         float deep = 0f, spread = 0f;
         for (int i = 0; i < 300; i++)
         {
@@ -61,7 +61,7 @@ static class ShotPathTests
             for (float t = .01f; t < 1f; t += .01f) { p.At(t, t * 300f, out x, out y); deep = Math.Min(deep, y); w = Math.Max(w, (float)Math.Sqrt(x * x + y * y)); }
             spread += w / 300f;
         }
-        Ok(deep < -2f, "from the air it may dip: " + deep); Ok(spread > 2.5f && spread < 4.5f, "clearly visible over 300 m: " + spread);
+        Ok(deep < -1.5f, "from the air it may dip: " + deep); Ok(spread > 1.6f && spread < 2.6f, "clearly visible over 300 m: " + spread);
         float sx, sy; new SwayPath(SwayKind.Rocket, 0f, r).At(1f, 50f, out sx, out sy); Ok(sx == 0f && sy == 0f, "no speed, no sway");
 
         // Variety: every kind of stretch turns up about as often, flights change their mind on the way, some stay almost straight
@@ -72,7 +72,7 @@ static class ShotPathTests
             if (p.Calm) { calm++; for (float t = 0f; t < 1.5f; t += .05f) { p.At(t, t * 200f, out x, out y); calmOff = Math.Max(calmOff, (float)Math.Sqrt(x * x + y * y)); } continue; }
             seen[(int)p.Kind(.1f)]++; if (p.Kind(.1f) != p.Kind(1f)) mixed++;
         }
-        Ok(calm > 140 && calm < 260, "about one in five nearly straight: " + calm); Ok(calmOff < 2.2f, "nearly straight: " + calmOff);
+        Ok(calm > 140 && calm < 260, "about one in five nearly straight: " + calm); Ok(calmOff < 1.3f, "nearly straight: " + calmOff);
         foreach (var k in seen) Ok(k > 110 && k < 220, "each kind as often: " + k);
         foreach (bool high in new[] { false, true })
         {
