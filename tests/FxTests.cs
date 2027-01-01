@@ -42,6 +42,17 @@ static class FxTests
             }
             True(top[1] > 1.4f * top[0], "worse damage, larger smoke");
         }
+        // Nick, 1 Jan: light grey for minor damage, darker with the damage, lighter as it drifts off, an engine fire near the end.
+        {
+            var lo = new float[4]; var hi = new float[4]; float before = 9f; bool darker = true, lighter = true;
+            for (float b = 0f; b <= 1.001f; b += .1f)
+            {
+                FxPaint.At(Ramp.Fume, FxRecipes.SmokeTone(b), .5f, .5f, lo); FxPaint.At(Ramp.Fume, 1f - .1f * b, .5f, .5f, hi); darker &= lo[0] < before; before = lo[0]; lighter &= hi[0] > lo[0] + .12f && hi[0] > .6f;
+            }
+            True(darker, "more damage, darker smoke"); True(lighter, "smoke gets lighter as it thins out"); True(before < .15f, "black at the end");
+            FxPaint.At(Ramp.Fume, FxRecipes.SmokeTone(0f), .5f, .5f, lo); True(lo[0] > .5f, "light grey at first: " + lo[0]);
+            True(FxRecipes.EngineFire(.5f) == 0f && FxRecipes.EngineFire(.7f) > .3f && FxRecipes.EngineFire(1f) == 1f, "engine fire only when nearly destroyed");
+        }
         for (int k = 1; k <= 4; k++)
         {
             var m = FxMesh.Lump(k);

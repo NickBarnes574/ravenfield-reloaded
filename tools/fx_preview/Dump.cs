@@ -26,7 +26,7 @@ static class Dump
         }
         foreach (var arg in a[1].Split(','))      // scene@time
         {
-            var p = arg.Split('@'); float until = float.Parse(p[1], C); var q = new FxSim(1200, 5); float c1 = 0, c2 = 0, c3 = 0, c4 = 0; const float dt = 1f / 50f;
+            var p = arg.Split('@'); float until = float.Parse(p[1], C); var q = new FxSim(1200, 5); float c1 = 0, c2 = 0, c3 = 0, c4 = 0; var four = new float[8]; const float dt = 1f / 50f;
             for (float t = 0f; t < until; t += dt)
             {
                 switch (p[0])
@@ -45,6 +45,8 @@ static class Dump
                     case "screen": FxRecipes.Screen(q, Ramp.White, 0, 0, 0, 6f, dt, t, ref c4); break;
                     case "damage": FxRecipes.DamageSmoke(q, 0, 1.4f, 0, 2.4f, .1f, dt, ref c1); break;
                     case "critical": FxRecipes.DamageSmoke(q, 0, 1.4f, 0, 2.4f, .95f, dt, ref c1); break;
+                    case "stages": for (int k = 0; k < 4; k++) { float h = new[] { .45f, .30f, .18f, .05f }[k], b = 1f - 2f * h, f = FxRecipes.EngineFire(b); FxRecipes.DamageSmoke(q, -27f + 18f * k, 2f, 0, 2.4f, b, dt, ref four[k]); if (f > 0f) FxRecipes.Flames(q, -27f + 18f * k, 2f, 0, 2.4f * FxRecipes.FireSize(f), dt, ref four[4 + k]); } break;      // 45, 30, 18 and 5 % health
+                    case "flying": { float sp = 12f, b = .9f; FxRecipes.DamageSmoke(q, -62f + sp * t, 14f, 0, 2.4f, b, dt * 3.3f, ref c1, sp); FxRecipes.Flames(q, -62f + sp * t, 14f, 0, 2.4f * FxRecipes.FireSize(FxRecipes.EngineFire(b)), dt * 2.4f, ref c2, sp); break; }
                     case "trail": FxRecipes.Trail(q, -20f + t * 40f, 2f + t * 2f, 0, .22f); break;
                 }
                 q.Step(dt);
