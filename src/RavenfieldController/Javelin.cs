@@ -24,7 +24,7 @@ namespace RavenfieldController
     internal static class Javelin
     {
         const string Prefab = "Javelin", Body = "Javelin", Outside = "Javelin (remake)_low", File = "javelin";
-        class Tube { public Weapon W; public Transform Launcher; public GameObject Nose; public Binoculars.Arm Right, Left; public Transform[] RightFingers, LeftFingers; public ScopeView View; public float Aim; }
+        class Tube { public Weapon W; public Transform Launcher; public GameObject Nose; public Binoculars.Arm Right, Left; public Vector3 RightFrom, LeftFrom; public Transform[] RightFingers, LeftFingers; public ScopeView View; public float Aim; }
 
         static readonly List<Tube> tubes = new List<Tube>(); static ScopeZoom zoom; static bool top = true, failed;
         static Mesh launcher, nose, missile, outside; static Sprite picture; static readonly GameObject[] rounds = new GameObject[2];
@@ -96,7 +96,7 @@ namespace RavenfieldController
             Hang(launcher, "launcher", t.Launcher, layer); t.Nose = Hang(nose, "nose", t.Launcher, layer); Seat(t, 0f);
             if (c.muzzles != null && c.muzzles.Length > 0 && c.muzzles[0] != null) c.muzzles[0].position = t.Launcher.position + t.Launcher.forward * 0.05f;
             t.Right = Binoculars.Find(w.transform, false); t.Left = Binoculars.Find(w.transform, true);
-            if (t.Right != null && t.Left != null) Fingers(t); else Plugin.Log.LogWarning("[Javelin] these hands are not the game's: its own pose stays");
+            if (t.Right != null && t.Left != null) { t.RightFrom = t.Right.Upper.localPosition; t.LeftFrom = t.Left.Upper.localPosition; Fingers(t); } else Plugin.Log.LogWarning("[Javelin] these hands are not the game's: its own pose stays");
 
             c.projectilePrefab = Round(c.projectilePrefab, true); w.OnProjectilePrefabChanged(); w.displayName = M.Name; if (Picture != null) w.uiSprite = Picture;
             c.ammo = w.ammo = 1; c.spareAmmo = w.spareAmmo = M.Spare; c.resupplyNumber = 1; c.reloadTime = M.Reload; c.unholsterTime = M.Raise; c.kickback = M.Kick; c.randomKick = M.KickRandom; c.snapMagnitude = M.Snap;
@@ -114,7 +114,7 @@ namespace RavenfieldController
 
         // ================================================================ in the hands
         // The difference to the game's launcher, along its own axes and in its own size.
-        static void Seat(Tube t, float aim) { var d = Lying * V(M.Hang(aim)); var s = t.Launcher.parent.localScale; t.Launcher.localPosition = new Vector3(d.x / s.x, d.y / s.y, d.z / s.z); }
+        static void Seat(Tube t, float aim) { var d = Lying * V(M.Hang(aim)); var s = t.Launcher.parent.localScale; t.Launcher.localPosition = new Vector3(d.x / s.x, d.y / s.y, d.z / s.z); t.Launcher.localRotation = Lying * Quaternion.Slerp(Quaternion.Euler(V(M.LowTurn)), Quaternion.identity, M.Smooth(aim)); }
 
         static void Fingers(Tube t)
         {
@@ -127,7 +127,10 @@ namespace RavenfieldController
             var root = t.W.transform; var turn = new Quaternion(M.HandTurn[0], M.HandTurn[1], M.HandTurn[2], M.HandTurn[3]);
             foreach (var a in new[] { t.Right, t.Left })
             {
-                var at = t.Launcher.position + t.Launcher.rotation * V(a.Left ? M.LeftHand : M.RightHand); Binoculars.Stretch(a, root, root.InverseTransformPoint(at)); a.Hand.rotation = t.Launcher.rotation * (a.Left ? Binoculars.Mirror(turn) : turn);
+                var at = t.Launcher.position + t.Launcher.rotation * V(a.Left ? M.LeftHand : M.RightHand);
+                // Too far for the arm: its shoulder comes along, below the view. From its own place every frame, the animations don't move it.
+                a.Upper.localPosition = a.Left ? t.LeftFrom : t.RightFrom; var far = at - a.Upper.position; float more = far.magnitude - (a.A + a.B) * M.ArmPart; if (more > 0f) a.Upper.position += far.normalized * more;
+                Binoculars.Stretch(a, root, root.InverseTransformPoint(at)); a.Hand.rotation = t.Launcher.rotation * (a.Left ? Binoculars.Mirror(turn) : turn);
             }
             if (t.LeftFingers == null) return;
             for (int i = 0; i < t.RightFingers.Length; i++) { var p = t.RightFingers[i].localPosition; var q = t.RightFingers[i].localRotation; t.LeftFingers[i].localPosition = new Vector3(p.x, -p.y, p.z); t.LeftFingers[i].localRotation = new Quaternion(-q.x, q.y, -q.z, q.w); }
@@ -195,7 +198,7 @@ namespace RavenfieldController
                 Say(SightWord.Wide, "WIDE", view == SightWord.Wide); Say(SightWord.Narrow, "NARROW", view == SightWord.Narrow); Say(SightWord.Seek, "SEEK", view == SightWord.Seek); Say(SightWord.Day, "DAY", view == SightWord.Day);
                 Say(SightWord.Missile, "MISSILE", w.ammo > 0); Say(SightWord.Ready, w.ammo > 0 ? "READY" : "EMPTY", w.ammo > 0); Say(SightWord.Top, "TOP", over); Say(SightWord.Direct, "DIRECT", !over); Say(SightWord.State, state, true); Say(SightWord.Range, far, true);
             }
-            var p = new ScopePicture { Soft = 1f / unit }; M.Way(p, over, words[over ? SightWord.Top : SightWord.Direct].preferredWidth / unit);
+            var p = new ScopePicture { Soft = 1f / unit }; M.Plates(p, state.Length > 0 ? words[SightWord.State].preferredWidth / unit : 0f, words[SightWord.Range].preferredWidth / unit); M.Way(p, over, words[over ? SightWord.Top : SightWord.Direct].preferredWidth / unit);
             if (has) { float[] b = See(k.vehicleTarget, cam, unit); if (b != null) M.Box(p, M.Around(b[0], b[1], b[2], b[3], locked ? 1f : ((TimedAction)locking.GetValue(k)).Ratio()), locked); }
             lines.Set(p);
         }

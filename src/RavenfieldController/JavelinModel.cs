@@ -38,14 +38,18 @@ namespace RavenfieldController
 
         // ---- how it is held, metres in the weapon's space: x right, y up, z ahead. Measured on the game's hands and its own two poses of the
         // launcher (docs/weapons/source/clips.py): the game moves its launcher, ours hangs on it with this much between them.
-        public static readonly float[] Low = { 0.0258f, 0.049f, 0.7153f }, Eye = { -0.038f, 0.0014f, 0.6433f };      // carried; the eyepiece at the eye
+        // Carried it is further out, lower and turned a little, so the sight unit takes a corner and not half the view, and the left hand shows (.472 had it right before the eye).
+        public static readonly float[] Low = { 0.2458f, -0.036f, 1.0353f }, LowTurn = { -4f, -14f, -18f }, Eye = { -0.038f, 0.0014f, 0.6433f };      // carried; the eyepiece at the eye
         public static readonly float[] Shoulder = { 0.018f, 0.10f, 0.75f };                                         // on a soldier seen from outside
         public static readonly float[] RightHand = { -0.0888f, -0.2853f, -0.4295f }, LeftHand = { -0.3032f, -0.2853f, -0.4295f }, HandTurn = { 0.7062f, -0.1624f, -0.6882f, -0.0351f };      // on the launcher; the left is the right one in a mirror
-        public static float[] Hang(float aim) { aim = Math.Max(0f, Math.Min(1f, aim)); aim = aim * aim * (3f - 2f * aim); var v = new float[3]; for (int i = 0; i < 3; i++) v[i] = Low[i] + (Eye[i] - Low[i]) * aim; return v; }
+        public static float Smooth(float aim) { aim = Math.Max(0f, Math.Min(1f, aim)); return aim * aim * (3f - 2f * aim); }
+        public const float ArmPart = 0.95f;                                // the arms bend a little: at most this much of their length. What is missing, the shoulder comes forward, out of sight
+        public static float[] Hang(float aim) { aim = Smooth(aim); var v = new float[3]; for (int i = 0; i < 3; i++) v[i] = Low[i] + (Eye[i] - Low[i]) * aim; return v; }
 
         // ---- heat: what the picture of the world is multiplied with, and how bright warm things are on top of what is left of it
-        public const float World = 0.50f, WorldNight = 1.7f, Sky = 0.30f;
-        public const float Body = 0.80f, Engine = 0.34f, Parked = 0.05f, Burning = 0.75f, Shape = 0.55f;
+        // Even a parked vehicle is brighter than the brightest sand or white wall by day: this sight is there to find them (.472 had it dark on bright sand).
+        public const float World = 0.28f, WorldNight = 1.7f, Sky = 0.35f;
+        public const float Body = 0.80f, Engine = 0.50f, Parked = 0.30f, Burning = 0.80f, Shape = 0.55f;
         public static float Warmth(bool empty, bool burning) { return burning ? Burning : empty ? Parked : Engine; }
 
         // ---- the window
@@ -102,13 +106,21 @@ namespace RavenfieldController
             p.Line(x0, t.Y - h, x1, t.Y - h, w, Lit); p.Line(x0, t.Y + h, x1, t.Y + h, w, Lit); p.Line(x0, t.Y - h, x0, t.Y + h, w, Lit); p.Line(x1, t.Y - h, x1, t.Y + h, w, Lit);
         }
 
+        // Dark behind the words, or they are lost on a bright sky by day. state and range: how wide those two are drawn, 0 = not there.
+        public static void Plates(ScopePicture p, float state, float range)
+        {
+            const float a = 0.72f; p.Line(-0.60f, 0.69f, 0.53f, 0.69f, 0.062f, Dark, a); p.Line(-1.24f, -0.612f, -0.90f, -0.612f, 0.11f, Dark, a); p.Line(0.90f, -0.605f, 1.23f, -0.605f, 0.13f, Dark, a);
+            if (state > 0f) p.Line(-state / 2f - 0.03f, Place(SightWord.State).Y, state / 2f + 0.03f, Place(SightWord.State).Y, 0.05f, Dark, a); if (range > 0f) p.Line(-range / 2f - 0.03f, Place(SightWord.Range).Y, range / 2f + 0.03f, Place(SightWord.Range).Y, 0.04f, Dark, a);
+        }
+
+        public const float BoxTop = 0.60f, BoxBottom = -0.46f;              // the box stays between the words
         // The lock box around the target (its middle and half sizes as you see them): comes in from outside while it locks, then sits tight.
         public static float[] Around(float x, float y, float hx, float hy, float progress)
         {
             progress = Math.Max(0f, Math.Min(1f, progress)); float ease = (1f - progress) * (1f - progress), more = 1.12f + 0.75f * ease, room = 0.02f + 0.13f * ease;
             hx = Math.Max(0.05f, hx) * more + room; hy = Math.Max(0.04f, hy) * more + room;
-            const float mx = HalfWide - 0.05f, my = HalfHigh - 0.05f;      // never out of the window
-            float x0 = Math.Max(-mx, x - hx), x1 = Math.Min(mx, x + hx), y0 = Math.Max(-my, y - hy), y1 = Math.Min(my, y + hy);
+            const float mx = HalfWide - 0.05f;      // never out of the window
+            float x0 = Math.Max(-mx, x - hx), x1 = Math.Min(mx, x + hx), y0 = Math.Max(BoxBottom, y - hy), y1 = Math.Min(BoxTop, y + hy);
             if (x1 - x0 < 0.1f) { if (x < 0f) x1 = x0 + 0.1f; else x0 = x1 - 0.1f; } if (y1 - y0 < 0.08f) { if (y < 0f) y1 = y0 + 0.08f; else y0 = y1 - 0.08f; }
             return new[] { x0, y0, x1, y1 };
         }

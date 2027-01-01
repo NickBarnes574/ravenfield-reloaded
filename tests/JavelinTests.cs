@@ -29,10 +29,11 @@ static class JavelinTests
         check(M.State(true, true, false) == "LOCKED" && M.State(true, false, true) == "LOCKING" && M.State(false, false, true) == "NO LOCK" && M.State(false, false, false) == "", "words: the lock");
         check(M.Distance(-1f, true, false) == "--- m" && M.Distance(412.4f, true, true) == "412 m" && M.Distance(80f, true, true).Contains("TOO CLOSE") && M.Distance(80f, false, true) == "80 m" && M.Distance(80f, true, false) == "80 m", "words: the distance");
         check(M.Warmth(false, false) > M.Warmth(true, false) && M.Warmth(true, true) > M.Warmth(false, false) && M.Body > M.Warmth(false, false), "heat: a parked one is dark, a running one brighter, soldiers and fire brightest");
+        check(M.Warmth(true, false) > M.World, "heat: a parked tank is brighter than white sand in the sun");
 
         // Held: no jump on the way to the eye.
         check(M.Hang(0f).SequenceEqual(M.Low) && Near(M.Hang(1f), M.Eye) && Near(M.Hang(5f), M.Eye), "held: low and at the eye");
-        for (int i = 0; i < 100; i++) { var a = M.Hang(i / 100f); var b = M.Hang((i + 1) / 100f); for (int c = 0; c < 3; c++) if (Math.Abs(a[c] - b[c]) > 0.002f) check(false, "held: a jump at " + i); }
+        for (int i = 0; i < 100; i++) { var a = M.Hang(i / 100f); var b = M.Hang((i + 1) / 100f); for (int c = 0; c < 3; c++) if (Math.Abs(a[c] - b[c]) > 0.007f) check(false, "held: a jump at " + i); }
         check(Math.Abs(M.HandTurn.Sum(v => v * v) - 1f) < 0.001f, "held: the hand's turn is one");
 
         // Its screen: everything inside the window, and no word on another.
@@ -48,10 +49,13 @@ static class JavelinTests
         // The housing leaves the window free and covers a screen of 32:9.
         check(M.Housing().Points.All(v => Math.Abs(v.X) > M.HalfWide - M.Corner || Math.Abs(v.Y) > M.HalfHigh - M.Corner), "screen: the window is free"); check(M.Housing().Points.Max(v => v.X) > 1f / ScopeModel.LensHeight * 32f / 9f, "screen: the housing reaches the edge");
 
+        check(new[] { SightWord.Wide, SightWord.Narrow, SightWord.Seek, SightWord.Day }.All(w => boxes[(int)w][1] > M.BoxTop) && boxes.Where((b, i) => i > 3).All(b => b[3] < M.BoxBottom), "box: no word in its reach");
+        var dark = new ScopePicture { Soft = 0.003f }; M.Plates(dark, 0.3f, 0.9f); check(dark.Points.All(v => Math.Abs(v.X) < M.HalfWide && Math.Abs(v.Y) < M.HalfHigh) && Enumerable.Range(0, 8).All(i => dark.Points.Min(v => v.X) < boxes[i][0]), "screen: dark behind the words");
+
         // The lock box.
         foreach (var x in new[] { -3f, -1.3f, 0f, 0.7f, 1.4f }) foreach (var h in new[] { 0.001f, 0.2f, 5f }) for (int i = 0; i <= 10; i++)
         {
-            var b = M.Around(x, x / 2f, h, h / 2f, i / 10f); check(b[0] < b[2] && b[1] < b[3] && b[0] >= -M.HalfWide && b[2] <= M.HalfWide && b[1] >= -M.HalfHigh && b[3] <= M.HalfHigh, "box: in the window, " + x + " " + h + " " + i);
+            var b = M.Around(x, x / 2f, h, h / 2f, i / 10f); check(b[0] < b[2] && b[1] < b[3] && b[0] >= -M.HalfWide && b[2] <= M.HalfWide && b[1] >= M.BoxBottom && b[3] <= M.BoxTop, "box: in the window and between the words, " + x + " " + h + " " + i);
             var p = new ScopePicture { Soft = 0.003f }; M.Box(p, b, i == 10); check(p.Triangles.Count > 0 && p.Triangles.All(t => t < p.Points.Count), "box: drawn");
         }
         var far = M.Around(0f, 0f, 0.2f, 0.1f, 0f); var near = M.Around(0f, 0f, 0.2f, 0.1f, 1f); check(far[2] > near[2] && near[2] > 0.2f && near[2] < 0.26f, "box: closes in and ends right around the target");
@@ -72,7 +76,7 @@ static class JavelinTests
         foreach (var grip in new[] { M.RightHand, M.LeftHand }) check(Enumerable.Range(0, l.Count).Any(i => Math.Abs(l.Pos[i * 3] - grip[0]) < 0.12f && Math.Abs(l.Pos[i * 3 + 1] - grip[1]) < 0.12f && Math.Abs(l.Pos[i * 3 + 2] - grip[2]) < 0.12f), "model: something to hold at the hands");
 
         var dir = Environment.GetEnvironmentVariable("SCOPES_OUT");
-        if (!string.IsNullOrEmpty(dir)) { Save(Path.Combine(dir, "jshadow.tri"), M.Shadow()); Save(Path.Combine(dir, "jhousing.tri"), M.Housing()); Save(Path.Combine(dir, "jmarks.tri"), M.Marks(0.0024f)); var p = new ScopePicture { Soft = 0.0024f }; M.Way(p, true, 0.17f); M.Box(p, M.Around(0.05f, 0f, 0.15f, 0.08f, 0.5f), false); Save(Path.Combine(dir, "jbox.tri"), p); }
+        if (!string.IsNullOrEmpty(dir)) { Save(Path.Combine(dir, "jshadow.tri"), M.Shadow()); Save(Path.Combine(dir, "jhousing.tri"), M.Housing()); Save(Path.Combine(dir, "jmarks.tri"), M.Marks(0.0024f)); var p = new ScopePicture { Soft = 0.0024f }; M.Plates(p, 0.33f, 0.17f); M.Way(p, true, 0.17f); M.Box(p, M.Around(0.02f, 0.1f, 0.6f, 0.6f, 1f), false); Save(Path.Combine(dir, "jbox.tri"), p); }
         Console.WriteLine("JavelinTests: " + run + " checks, " + failed + " failed"); return failed;
     }
     static bool Near(float[] a, float[] b) { return a.Zip(b, (x, y) => Math.Abs(x - y)).Max() < 0.0001f; }
