@@ -296,6 +296,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(OwnPlaces.Patches));       // our guns that don't stand in for one of the game's, in its weapon list
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Binoculars.Patches));     // our own binoculars instead of the squad leader kit
+            harmony.PatchAll(typeof(Stinger.Patches));        // our own Stinger instead of the HYDRA, only its looks
             harmony.PatchAll(typeof(Javelin.Patches));        // our own Javelin instead of the SCALPEL
             harmony.PatchAll(typeof(Gadgets.Patches));        // our own C4 and Claymore
             harmony.PatchAll(typeof(Grenades.Patches));       // our own M67 and RGD-5 instead of the frag grenade
@@ -334,7 +335,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr, silencerErr, scopeErr, binocularErr, javelinErr, gunErr;
+        bool switchErr, silencerErr, scopeErr, binocularErr, javelinErr, stingerErr, gunErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -1005,6 +1006,7 @@ namespace RavenfieldController
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
             try { Binoculars.Tick(); } catch (Exception e) { if (!binocularErr) { binocularErr = true; Logger.LogWarning("Binoculars: " + e); } }
             try { Javelin.Tick(); } catch (Exception e) { if (!javelinErr) { javelinErr = true; Logger.LogWarning("Javelin: " + e); } }
+            try { Stinger.Tick(); } catch (Exception e) { if (!stingerErr) { stingerErr = true; Logger.LogWarning("Stinger: " + e); } }
             try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one

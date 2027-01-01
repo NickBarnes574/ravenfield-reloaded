@@ -531,6 +531,19 @@ Nick, 30 Dec 2026: "Can you also give the same treatment you did to the sniper s
 
 Preview pictures: project files docs/weapons/optics-1. Status 0.85.20.310: Built, Automated-test verified. Untested in game. `GUNLAB=0,2,20,21,22,23`.
 
+## The Stinger
+
+Nick, 1 Jan 2027, on putting our finished model on the game's HYDRA and keeping its lock-on and missile: "Yeah go for it". Nick approved the look.
+
+- Only a skin (`Stinger.cs`, `StingerModel.cs`, `assets/weapons/stinger.bin`, `assets/art/stinger.png`): the mesh of the game's launcher, its name and its picture. Lock, tones, the sight's picture, missile, numbers, reload and which armies have it are the HYDRA's.
+- No parts to choose. The folded antenna, the night sight and the missile of the pictures are in `stinger.py` but not in the game.
+- The HYDRA (prefab `Hydra`) is the SCALPEL's launcher (piece "Javelin", 0.683 of its size) held by two grips at the front. Ours has a pistol grip, so both arms reach for it after the animations (`Javelin.Hold`). Hands worked out outside the game against the HYDRA's arms (`fphy.py`).
+- On soldiers it lies where the AT4 lies. Off with `Game.CustomGuns`, and in co-op: then it is the game's HYDRA.
+
+Model: `stinger.py`, `expsti.py`, then `fixfaces.py`, the picture `sicon.py`. 6,700 triangles.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=stinger`. To check there: both hands on the grips, the view from the hip, the sight and its lock as before, the next one coming up after the shot, how it looks from outside.
+
 ## The Javelin
 
 Nick, 1 Jan 2027: "I'm thinking a javelin". On the pictures of the launcher and its sight: "That's so cool I really like it". Nick approved the look. The numbers, the way it locks and the controls are our choices.

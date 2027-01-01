@@ -92,7 +92,7 @@ namespace RavenfieldController
         // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
-            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name; if (Grenades.Called(name)) return GrenadeSpec.M67.Name; var gadget = Gadgets.Called(name); if (gadget != null) return gadget;
+            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name; if (Stinger.Called(name)) return StingerModel.Name; if (Grenades.Called(name)) return GrenadeSpec.M67.Name; var gadget = Gadgets.Called(name); if (gadget != null) return gadget;
             if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }
