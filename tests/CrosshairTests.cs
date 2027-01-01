@@ -33,6 +33,7 @@ static class CrosshairTests
 
         // Nick 31 Dec: a shot while the gun still comes up must not become its rest.
         True(!M.Calm(0.1f, 5f), "firing"); True(!M.Calm(9f, 0.3f), "just stopped sprinting"); True(!M.Calm(0.1f, 0.3f), "both"); True(M.Calm(9f, 1f), "calm");
+        True(M.Still(0f, 0f, 0.016f), "lies still"); True(!M.Still(0f, 30f / 935f * 0.016f, 0.016f), "turns 30 px a second, as at the end of drawing the M4"); True(!M.Still(0.002f, 0f, 0.016f), "carried");
         True(M.Widest(M.MostOff, 1f) > 50f, "the M4 can open fully looking steeply down"); True(M.Widest(0f, 2f) * 2f + 64f <= M.Room, "twice the size stays inside too");
         var l = new List<CrosshairBox>();
         foreach (K k in Enum.GetValues(typeof(K))) foreach (float s in new[] { 0.667f, 1f, 1.333f, 2f }) foreach (float off in new[] { 0f, 59f, 90f }) foreach (float open in new[] { 0f, 7.3f, M.Widest(off, 1f) })

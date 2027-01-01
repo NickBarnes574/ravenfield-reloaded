@@ -13,9 +13,9 @@ namespace RavenfieldController
         const int Solid = ~(1 << 18 | 1 << 2);      // everything but your own hands and gun, as the gun laser
         static readonly List<CrosshairBox> boxes = new List<CrosshairBox>();
         static readonly HashSet<string> told = new HashSet<string>();
-        static Weapon gun; static CrosshairKind kind; static bool placed, failed, shoots;
+        static Weapon gun; static string key; static CrosshairKind kind; static bool placed, failed, shoots;
         static Vector2 off;                          // from the middle of the screen, 1080p pixels, y down
-        static float open, alpha, steady, away, busyAt = -9f; static int stepped = -1;
+        static float open, alpha, steady, away, still, busyAt = -9f; static Vector3 lastFrom, lastWay; static int stepped = -1;
 
         public static void Draw()
         {
@@ -54,10 +54,11 @@ namespace RavenfieldController
             if (!on) { busyAt = Time.time; if (alpha <= 0f) placed = false; return; }       // fades where it is, as wide as it is; comes back where it belongs
             if (w != gun)
             {
-                gun = w; placed = false; steady = 0f; GunFlash flash; float blast; var e = held.weaponEntry;
+                gun = w; placed = false; steady = 0f; key = (held.weaponEntry != null ? held.weaponEntry.name + " / " : "") + w.name.Replace("(Clone)", "");      // our M4 and M21 are both the game's AR-15 inside
+                GunFlash flash; float blast; var e = held.weaponEntry;
                 shoots = GunFx.Look(w, out flash, out blast); bool scoped = w.configuration.scopeAimObject != null || w.GetAimFov() < 25f;
                 kind = M.KindOf(shoots, flash, w.configuration.auto, e != null && e.distance == WeaponManager.WeaponEntry.Distance.Short, blast, scoped);
-                if (told.Add(w.name)) Plugin.Log.LogInfo("[Crosshair] " + w.name.Replace("(Clone)", "") + ": " + kind);
+                if (told.Add(key)) Plugin.Log.LogInfo("[Crosshair] " + key + ": " + kind);
             }
             var cam = c.fpCamera; float sway = 0f; Vector2 at; float v = a.Velocity().magnitude; bool grounded = c.OnGround() || a.IsSeated();
             if (!shoots) off = Vector2.zero;
@@ -68,9 +69,15 @@ namespace RavenfieldController
                 // was up left it halfway (Nick, 31 Dec).
                 bool ready = held.unholstered && !held.reloading && !w.reloading; float shot = Reticles.SinceShot(w);
                 if (!ready || !grounded || a.stance == Actor.Stance.Prone && v > 0.3f) busyAt = Time.time;
-                Rest rest; if (!rests.TryGetValue(w.name, out rest)) rests[w.name] = rest = new Rest();
+                Rest rest; if (!rests.TryGetValue(key, out rest)) rests[key] = rest = new Rest();
                 var m = Muzzle(w); var hold = cam.transform.rotation * (c.WeaponParent() != null ? c.WeaponParent().localRotation : Quaternion.identity);
-                if (m != null && M.Calm(shot, Time.time - busyAt)) rest.Learn(cam.transform.InverseTransformPoint(m.position), Quaternion.Inverse(hold) * m.forward, kind == CrosshairKind.Launcher, dt);
+                if (m != null)
+                {
+                    // Only a gun that lies still shows its rest: drawing it goes on for a while after the game calls it ready.
+                    Vector3 from = cam.transform.InverseTransformPoint(m.position), way = Quaternion.Inverse(hold) * m.forward;
+                    still = M.Still((from - lastFrom).magnitude, (way - lastWay).magnitude, dt) ? still + dt : 0f; lastFrom = from; lastWay = way;
+                    if (still > M.StillFor && M.Calm(shot, Time.time - busyAt)) rest.Learn(from, way, kind == CrosshairKind.Launcher, dt);
+                }
                 if (Hits(cam.transform.TransformPoint(rest.At), hold * rest.Way, cam, out at))
                 {
                     float x = at.x, y = at.y; M.Keep(ref x, ref y);
@@ -79,9 +86,9 @@ namespace RavenfieldController
                 }
                 if (ready && m != null && kind != CrosshairKind.Launcher && Hits(m.position, m.forward, cam, out at)) sway = (at - off).magnitude;
                 // For tuning from the log, once per gun: its rest, and a barrel that stays away from it.
-                steady = v < 0.1f && shot > 1f && sway < 3f ? steady + dt : 0f; away = sway > 25f ? away + dt : 0f; string n = w.name.Replace("(Clone)", "");
-                if (steady > 1f && told.Add(w.name + " rest")) Plugin.Log.LogInfo("[Crosshair] " + n + " at rest points " + off.x.ToString("0") + ", " + off.y.ToString("0") + " px off the middle, looking " + Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x).ToString("0") + " deg down, spread " + w.GetCurrentSpreadMagnitude().ToString("0.0000"));
-                if (away > 1.5f && told.Add(w.name + " away")) Plugin.Log.LogInfo("[Crosshair] " + n + ": barrel " + sway.ToString("0") + " px from its rest for 1.5 s, last shot " + shot.ToString("0.0") + " s ago, speed " + v.ToString("0.0"));
+                steady = v < 0.1f && shot > 1f && sway < 3f ? steady + dt : 0f; away = sway > 25f ? away + dt : 0f;
+                if (steady > 1f && told.Add(key + " rest")) Plugin.Log.LogInfo("[Crosshair] " + key + " at rest points " + off.x.ToString("0") + ", " + off.y.ToString("0") + " px off the middle, looking " + Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x).ToString("0") + " deg down, spread " + w.GetCurrentSpreadMagnitude().ToString("0.0000"));
+                if (away > 1.5f && told.Add(key + " away")) Plugin.Log.LogInfo("[Crosshair] " + key + ": barrel " + sway.ToString("0") + " px from its rest for 1.5 s, last shot " + shot.ToString("0.0") + " s ago, speed " + v.ToString("0.0"));
             }
             open = M.Open(open, M.OpenFor(M.SpreadPixels(w.GetCurrentSpreadMagnitude(), cam.fieldOfView), sway, a.IsSeated() ? 0f : v, grounded), dt);
         }
