@@ -538,6 +538,7 @@ namespace RavenfieldController
                 p.Vy = 2.4f + 1.4f * bad + vy * .25f; p.Rise = 2.1f + 1.5f * bad; p.Drag = .8f; p.Vx = q.N() * .22f * s + vx * .25f; p.Vz = q.N() * .22f * s + vz * .25f;
                 p.Ramp = Ramp.Fume; p.Step0 = fire > 0f ? q.R(.02f, .14f) : SmokeTone(bad) + q.R(-.05f, .05f); p.Step1 = 1f - .10f * bad;
                 Climb(ref p, (q.R(4.8f, 5.2f) + 2.6f * bad) * 1.3f, s * q.R(.75f, 1.15f) * (.85f + .85f * bad));
+                if (vx * vx + vy * vy + vz * vz > 9f) { p.Life *= q.R(.72f, 1.1f); p.StepTime = p.Life; p.Hold = .86f; p.Sinks = false; }      // a trail has nothing behind it that would hide the old ones: it breaks up into pale tufts instead of ending in a point
                 q.Add(p);
             }
         }
