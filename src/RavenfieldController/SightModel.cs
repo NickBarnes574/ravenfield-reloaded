@@ -27,8 +27,9 @@ namespace RavenfieldController
             else
             {
                 m = who == Viewer.Aircraft ? Aircraft : who == Viewer.Crew ? Crew : who == Viewer.Marksman ? Marksman : Soldier;
-                if (fired) m = calm ? Math.Min(m, CalmShot) : m * Shot;
-                else if (night) m *= Night;
+                if (fired && calm) return Math.Min(m, CalmShot);
+                if (fired) return m * Math.Max(Shot, spotted ? Keep : 1f);      // never both: stacked, a marksman saw 547 m and a helicopter 703 m
+                if (night) m *= Night;
             }
             return spotted ? m * Keep : m;
         }

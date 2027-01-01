@@ -11,7 +11,8 @@ namespace RavenfieldController
     internal static class Sight
     {
         const float LogEvery = 120f;
-        static bool broken; static float nextLog, farthestHeld, farthestSeen; static int held;
+        static bool broken; static float nextLog, farthestHeld; static int held;
+        static readonly float[] far = new float[4]; static readonly string[] how = new string[4];     // per M.Viewer: the farthest person seen
 
         static M.Viewer Who(Actor a)
         {
@@ -31,8 +32,9 @@ namespace RavenfieldController
         static void Note()
         {
             if (Time.time < nextLog && nextLog - Time.time <= LogEvery) return;       // a new match may start the clock again
-            if (held > 0 || farthestSeen > 0f) Plugin.Log.LogInfo("[Sight] farthest person seen " + farthestSeen.ToString("0") + " m, " + held + " looks held back, up to " + farthestHeld.ToString("0") + " m");
-            nextLog = Time.time + LogEvery; held = 0; farthestHeld = farthestSeen = 0f;
+            string seen = ""; for (int i = 0; i < far.Length; i++) if (far[i] > 0f) seen += (seen == "" ? "" : ", ") + (M.Viewer)i + " " + far[i].ToString("0") + " m (" + how[i] + ")";
+            if (held > 0 || seen != "") Plugin.Log.LogInfo("[Sight] farthest person seen: " + (seen == "" ? "nobody" : seen) + "; " + held + " looks held back, up to " + farthestHeld.ToString("0") + " m");
+            nextLog = Time.time + LogEvery; held = 0; farthestHeld = 0f; Array.Clear(far, 0, far.Length);
         }
 
         internal static class Patches
@@ -57,9 +59,13 @@ namespace RavenfieldController
             }
             [HarmonyPatch(typeof(AiActorController), "CanSeeActorFog")]
             [HarmonyPostfix]
-            static void Saw(Actor target, float modifiedDistance, bool __result)
+            static void Saw(AiActorController __instance, Actor target, float modifiedDistance, bool __result)
             {
-                if (__result && modifiedDistance > farthestSeen && target != null && !target.IsSeated()) farthestSeen = modifiedDistance;
+                if (!__result || broken || target == null || target.IsSeated()) return;
+                int i = (int)Who(__instance.actor); if (modifiedDistance <= far[i]) return;
+                bool calm = __instance.slowTargetDetection;
+                far[i] = modifiedDistance;
+                how[i] = "team " + __instance.actor.team + (calm ? ", calm" : __instance.target == target ? ", already spotted" : ", alert") + (target.IsHighlighted() ? ", had fired" : "") + (target == LocalPlayer.actor ? ", you" : "");
             }
         }
     }
