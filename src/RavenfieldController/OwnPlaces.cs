@@ -37,17 +37,30 @@ namespace RavenfieldController
             foreach (var g in GunSpec.All.Where(x => x.OwnPlace))
             {
                 var from = game.FirstOrDefault(e => e.prefab.name == g.Carrier); if (from == null) { Plugin.Log.LogWarning("[Guns] no place for the " + g.Name + ": the game has no " + g.Carrier); continue; }
-                if (store == null) { var s = new GameObject("Reloaded weapon list"); s.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(s); store = s.transform; }      // off, so nothing on the copy ever wakes up
-                var copy = UnityEngine.Object.Instantiate(from.prefab, store); copy.name = g.Prefab; var w = copy.GetComponent<Weapon>(); w.displayName = g.Name;
-                var e2 = new Entry
-                {
-                    name = g.Name, prefab = copy, slot = from.slot, type = from.type, distance = from.distance, defaultTier = from.defaultTier, sortPriority = from.sortPriority, tags = new[] { g.Tag },
-                    sourceMod = ModInformation.OfficialContent, nameHash = g.Name.GetHashCode(), usableByAi = false, usableByAiAllowOverride = false, isAvailableByDefault = false,
-                };
-                e2.UpdateUiSpriteFromPrefab(); e2.GenerateMainWeaponRole(); list.Add(e2); made.Add(e2);
+                var e2 = Copy(from, g.Prefab, g.Name, new[] { g.Tag }); list.Add(e2); made.Add(e2);
             }
+            Mine(game, list);
             var c = ScriptableObject.CreateInstance<WeaponCollection>(); c.name = "Reloaded weapons"; c.hideFlags = HideFlags.DontUnloadUnusedAsset; c.weapons = list.ToArray();
             Plugin.Log.LogInfo("[Guns] places of our own in the weapon list: " + (list.Count > 0 ? string.Join(", ", list.Select(e => e.name).ToArray()) : "none")); return c;
+        }
+
+        static Entry Copy(Entry from, string prefab, string name, string[] tags)
+        {
+            if (store == null) { var s = new GameObject("Reloaded weapon list"); s.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(s); store = s.transform; }      // off, so nothing on the copy ever wakes up
+            var copy = UnityEngine.Object.Instantiate(from.prefab, store); copy.name = prefab; var w = copy.GetComponent<Weapon>(); w.displayName = name;
+            var e2 = new Entry
+            {
+                name = name, prefab = copy, slot = from.slot, type = from.type, distance = from.distance, defaultTier = from.defaultTier, sortPriority = from.sortPriority, tags = tags,
+                sourceMod = ModInformation.OfficialContent, nameHash = name.GetHashCode(), usableByAi = false, usableByAiAllowOverride = false, isAvailableByDefault = false,
+            };
+            e2.UpdateUiSpriteFromPrefab(); e2.GenerateMainWeaponRole(); return e2;
+        }
+
+        // The Claymore (Gadgets.cs) is no gun with parts: the game's remote charge a second time, under its own name.
+        static void Mine(List<Entry> game, List<Entry> list)
+        {
+            var from = game.FirstOrDefault(e => e.prefab.name == Gadgets.Prefab); if (from == null) { Plugin.Log.LogWarning("[Gadgets] no place for the Claymore: the game has no " + Gadgets.Prefab); return; }
+            var e2 = Copy(from, GadgetModel.OwnPrefab, GadgetModel.Claymore, from.tags); e2.type = Entry.LoadoutType.Normal; var c = e2.prefab.GetComponent<Weapon>().configuration; c.ammo = GadgetModel.Rounds; c.spareAmmo = GadgetModel.Spare; list.Add(e2); made.Add(e2);
         }
 
         // Not already in Make: that runs while the game starts, and asking whether co-op is on belongs after all plugins are loaded.

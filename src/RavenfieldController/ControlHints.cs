@@ -114,7 +114,7 @@ namespace RavenfieldController
         // ================================================================ can it be used right now
         static string Spec(Hint h)
         {
-            return M.Spec(h, Plugin.Instance.LegacyHoldMap, Hud.KeyFor(KB.Use), SquadTactics.Key.ToString(), Pda.Key.ToString(), ExtraSlots.BinocularsKey.ToString(), SquadSwitch.Key.ToString(), Silencers.Key.ToString(), Hud.KeyFor(KB.FireMode), GunKit.TorchKey.ToString());
+            return M.Spec(h, Plugin.Instance.LegacyHoldMap, Hud.KeyFor(KB.Use), SquadTactics.Key.ToString(), Pda.Key.ToString(), ExtraSlots.BinocularsKey.ToString(), SquadSwitch.Key.ToString(), Silencers.Key.ToString(), Hud.KeyFor(KB.FireMode), GunKit.TorchKey.ToString(), Hud.KeyFor(KB.Aim));
         }
 
         static bool Can(Hint h)
@@ -143,7 +143,7 @@ namespace RavenfieldController
                 case Hint.Mortar: return foot && SquadMortar.Offered && !SquadMortar.Placed && SquadMortar.Why() == null;
                 case Hint.Launcher: return foot && me.activeWeapon != null && me.activeWeapon.alternativeWeapons != null && me.activeWeapon.alternativeWeapons.Count > 0;
                 case Hint.GunWheel: return foot && (GunKit.HasTorch || GunKit.HasLaser);
-                case Hint.ScopeZoom: case Hint.TopDirect: return false;            // not in a quiet moment but while you look through one (DrawGui)
+                case Hint.ScopeZoom: case Hint.TopDirect: case Hint.SetOff: return false;            // not in a quiet moment but while you look through one (DrawGui)
                 case Hint.Switch: return foot && SquadSwitch.Available;
                 default:
                     return foot && GameModeBase.activeGameMode is SpecOpsMode && Silencers.On && !Silencers.SquadOn && me.activeWeapon != null && Silencers.Fit(me.activeWeapon) == SilencerFit.Yes;
@@ -155,6 +155,7 @@ namespace RavenfieldController
         {
             if (!broken && on != null && on.Value && Scopes.CanZoom && !Plan.Seen(Hint.ScopeZoom)) { ImguiKit.HintCard(Spec(Hint.ScopeZoom), M.Text(Hint.ScopeZoom).Title, M.Text(Hint.ScopeZoom).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
             if (!broken && on != null && on.Value && Javelin.Looking && !Plan.Seen(Hint.TopDirect)) { ImguiKit.HintCard(Spec(Hint.TopDirect), M.Text(Hint.TopDirect).Title, M.Text(Hint.TopDirect).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
+            if (!broken && on != null && on.Value && Gadgets.CanSetOff && !Plan.Seen(Hint.SetOff)) { ImguiKit.HintCard(Spec(Hint.SetOff), M.Text(Hint.SetOff).Title, M.Text(Hint.SetOff).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
             if (broken || plan == null || plan.Up == null) return;
             var h = plan.Up.Value; var t = M.Text(h);
             string line = t.Line(Glyphs.Device == PromptDevice.Keyboard);

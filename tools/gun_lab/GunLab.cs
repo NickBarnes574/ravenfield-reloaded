@@ -103,6 +103,33 @@ public class GunLab : BaseUnityPlugin
         AccessTools.Method(type, "Dress").Invoke(null, new object[] { his, foe, e, AccessTools.Field(AccessTools.TypeByName("RavenfieldController.GrenadeSpec"), "Rgd5").GetValue(null) }); W("his: " + his.displayName + ", " + his.configuration.projectilePrefab.name); yield return Shot("gr-f-enemy-1"); yield return new WaitForSeconds(.6f); yield return Shot("gr-f-enemy-2");
     }
 
+    // Our C4 and Claymore (GUNLAB=gadgets): in the hand, putting one down, how it lies there, the firing device, the blast on soldiers in front, beside and behind; then a mine an enemy walks into.
+    IEnumerator Gadgets(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- gadgets"); var me = LocalPlayer.actor; var type = AccessTools.TypeByName("RavenfieldController.Gadgets"); var look = Quaternion.Euler(0f, 40f, 0f); var eye = new GameObject("lab eye").AddComponent<Camera>(); eye.enabled = false; eye.fieldOfView = 40f; eye.nearClipPlane = .02f;
+        foreach (string name in new[] { "C4", "Reloaded Claymore" })
+        {
+            bool mine = name != "C4"; string n = mine ? "ga-mine" : "ga-c4"; var e = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == name); if (e == null) { W("NO ENTRY " + name); continue; }
+            W("entry " + e.name + ", hidden " + e.hidden + ", slot " + e.slot + ", ours " + AccessTools.Method(type, "Is").Invoke(null, new object[] { e }) + ", yours " + AccessTools.Method(typeof(LoadoutUi), "CanUseWeaponEntry").Invoke(null, new object[] { e }) + ", called " + AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Called").Invoke(null, new object[] { e.name }));
+            if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+            yield return new WaitForSeconds(2.5f); var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }
+            W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", " + w.configuration.projectilePrefab.name); foreach (var f in w.GetComponentsInChildren<MeshFilter>(true)) W("  " + f.name + ": " + (f.sharedMesh != null ? f.sharedMesh.name : "-")); yield return Shot(n + "-a-hand");
+            for (int k = 0; k < (mine ? 2 : 1); k++)
+            {
+                RemoteDetonatedProjectile p = null; fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 11; q++) { yield return new WaitForSeconds(.12f); if (k == 0 && q < 7) yield return Shot(n + "-b-down-" + q); if (p == null) p = FindObjectsOfType<RemoteDetonatedProjectile>().FirstOrDefault(x => x.name.Contains("Reloaded")); }
+                if (p == null) { W("NOTHING PUT DOWN"); continue; } yield return new WaitForSeconds(1f); var t = p.transform; var at = t.position; var ahead = Quaternion.LookRotation(Vector3.ProjectOnPlane(mine ? t.forward : look * Vector3.forward, Vector3.up)); W("lies at " + Vector3.Distance(at, me.Position()).ToString("0.0") + " m, off your view by " + Vector3.Angle(ahead * Vector3.forward, look * Vector3.forward).ToString("0") + " degrees, moving " + p.enabled + ", scale " + t.lossyScale.ToString("F2"));
+                if (k == 0) { yield return Side(eye, at + ahead * new Vector3(.35f, .25f, .8f), at, n + "-c-front"); yield return Side(eye, at + ahead * new Vector3(-.4f, .35f, -.7f), at, n + "-c-back"); }
+                // k = 0: three soldiers, then the firing device. k = 1: one is set down in front of the mine and must set it off.
+                var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(k == 0 ? 3 : 1).ToArray(); var spots = k == 1 ? new[] { new Vector3(0f, 0f, 5f) } : mine ? new[] { new Vector3(0f, 0f, 12f), new Vector3(9f, 0f, 2f), new Vector3(1f, 0f, -9f) } : new[] { new Vector3(0f, 0f, 6f), new Vector3(0f, 0f, 14f), new Vector3(24f, 0f, 0f) };
+                if (k == 0) { me.SetHealth(5000f); } yield return new WaitForSeconds(mine ? 3f : .5f); for (int q = 0; q < foes.Length; q++) { if (!foes[q].dead) foes[q].KillSilently(); var g = at + ahead * spots[q]; RaycastHit h; if (Physics.Raycast(g + Vector3.up * 20f, Vector3.down, out h, 50f, 1)) g = h.point; foes[q].SpawnAt(g + Vector3.up * .2f, look); }
+                if (k == 0) { aim = true; yield return new WaitForSeconds(.6f); yield return Shot(n + "-d-device"); fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 5; q++) { yield return Shot(n + "-e-blast-" + q); yield return new WaitForSeconds(.12f); } aim = false; } else { yield return new WaitForSeconds(.5f); yield return Shot(n + "-f-tripped"); }
+                yield return new WaitForSeconds(.5f); for (int q = 0; q < foes.Length; q++) W("soldier at " + spots[q] + ": " + (foes[q].dead ? "dead" : "health " + foes[q].health.ToString("0"))); W("gone off: " + (p == null || !p.GetComponent<MeshRenderer>().enabled) + ", your health " + me.health.ToString("0") + ", left " + w.ammo + "/" + w.spareAmmo); yield return Shot(n + "-g-next-" + k); yield return new WaitForSeconds(1f);
+            }
+        }
+        Destroy(eye.gameObject);
+    }
+
     // The Javelin: carried, every view of its sight, the lock closing in, the shot, the flight from behind it, what is left of the tank, the next missile.
     IEnumerator Javelin(int nr, bool top, Vector3 from)
     {
@@ -262,6 +289,7 @@ public class GunLab : BaseUnityPlugin
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
+        if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {

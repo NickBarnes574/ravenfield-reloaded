@@ -150,6 +150,7 @@ namespace RavenfieldController
             if (state == State.Idle)
             {
                 if (!pressed) return;
+                if (Gadgets.InGrenadeSlot(a)) { Gadgets.TakeOrPutAway(a); return; }
                 grenadeSlot = FindGrenade(a);
                 if (grenadeSlot < 0) { Toast.Show("No grenades"); return; }
                 prevSlot = a.activeWeaponSlot;
@@ -207,9 +208,9 @@ namespace RavenfieldController
         {
             int g = ExtraSlots.GrenadeSlot;
             if (ExtraSlots.GrenadeOn && a.weapons.Length > g && a.weapons[g] is ThrowableWeapon && a.weapons[g].HasAnyAmmo()) return g;
-            if (a.activeWeapon is ThrowableWeapon && a.activeWeapon.HasAnyAmmo()) return a.activeWeaponSlot;
+            if (a.activeWeapon is ThrowableWeapon && !(a.activeWeapon is RemoteDetonatorWeapon) && a.activeWeapon.HasAnyAmmo()) return a.activeWeaponSlot;
             for (int i = 0; i < a.weapons.Length && i < ExtraSlots.GrenadeSlot; i++)
-                if (a.weapons[i] is ThrowableWeapon && a.weapons[i].HasAnyAmmo()) return i;
+                if (a.weapons[i] is ThrowableWeapon && !(a.weapons[i] is RemoteDetonatorWeapon) && a.weapons[i].HasAnyAmmo()) return i;
             return -1;
         }
     }

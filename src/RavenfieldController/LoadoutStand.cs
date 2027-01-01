@@ -30,7 +30,7 @@ namespace RavenfieldController
             cam.gameObject.AddComponent<StageLight>().Studio(0.75f);
         }
 
-        public static bool Can(Entry e) { return e != null && e.prefab != null && MatchPreviewRig.Usable && !flat.Contains(e); }
+        public static bool Can(Entry e) { return e != null && e.prefab != null && MatchPreviewRig.Usable && !flat.Contains(e) && !Gadgets.Is(e); }
 
         // False = show the flat picture.
         public static bool Show(Entry e)

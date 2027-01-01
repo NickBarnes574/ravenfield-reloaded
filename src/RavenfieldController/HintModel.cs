@@ -10,7 +10,7 @@ using System.Linq;
 namespace RavenfieldController
 {
     // In order of urgency: the first one that can be used right now goes first. The names are what the file stores.
-    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Mortar, Switch, Launcher, GunWheel, Silencers, ScopeZoom, TopDirect }
+    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Mortar, Switch, Launcher, GunWheel, Silencers, ScopeZoom, TopDirect, SetOff }
 
     internal sealed class HintText
     {
@@ -45,13 +45,14 @@ namespace RavenfieldController
                 case Hint.GunWheel: return new HintText { Title = "Light and laser", Pad = "Tap for the light, hold for the wheel with light, laser, fire mode and silencers" };
                 case Hint.ScopeZoom: return new HintText { Title = "Zoom in and out", Pad = "One step per press, hold to keep going", Keys = "Turn the mouse wheel while you look through the scope" };      // shows while you aim
                 case Hint.TopDirect: return new HintText { Title = "Top or direct attack", Pad = "Top drops on the roof, direct flies straight. Hold the sight on a vehicle until it locks" };      // while you look through the Javelin's sight
+                case Hint.SetOff: return new HintText { Title = "Set off your charges", Pad = "Hold aim to raise the firing device, then press fire. All of this kind go off at once" };      // while you hold it and one is out there
                 default: return new HintText { Title = "Silencers", Pad = "On the squad wheel, under More. For you and your whole squad", Keys = "For you and your whole squad. Press again to take them off" };
             }
         }
 
         // Prompt spec (PromptModel): "pad|key". The keys are the player's own bindings; "None" = no key, so no hint on a keyboard.
         // legacyHoldMap: hold D-pad up opens deployment there, so the pad has no soldier wheel.
-        public static string Spec(Hint h, bool legacyHoldMap, string use, string wheel, string pda, string binoculars, string soldiers, string silencers, string fireMode = "None", string gun = "None")
+        public static string Spec(Hint h, bool legacyHoldMap, string use, string wheel, string pda, string binoculars, string soldiers, string silencers, string fireMode = "None", string gun = "None", string aim = "None")
         {
             switch (h)
             {
@@ -64,6 +65,7 @@ namespace RavenfieldController
                 case Hint.GunWheel: return "DLeft|" + gun;
                 case Hint.ScopeZoom: return "DUp DDown|Wheel";
                 case Hint.TopDirect: return "DLeft|" + gun;
+                case Hint.SetOff: return "LT+RT|" + aim;
                 case Hint.Silencers: return "hold:LB|" + silencers;
                 default: return "hold:LB|hold:" + wheel;
             }
