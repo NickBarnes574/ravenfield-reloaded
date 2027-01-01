@@ -44,7 +44,13 @@ namespace RavenfieldController
             if (kind == SwayKind.None) return;
             if (flying.Count > 200) Sweep();
             var seek = p as TargetSeekingMissile;
-            flying[p] = new Flyer { Kind = kind, Path = new SwayPath(kind, p.configuration.speed, random), Wait = seek != null ? seek.thrusterStartTime : 0f, Side = p.transform.right, Carried = seek != null && !w.IsMountedWeapon() };
+            flying[p] = new Flyer { Kind = kind, Path = new SwayPath(kind, p.configuration.speed, random, InTheAir(w)), Wait = seek != null ? seek.thrusterStartTime : 0f, Side = p.transform.right, Carried = seek != null && !w.IsMountedWeapon() };
+        }
+
+        static bool InTheAir(Weapon w)
+        {
+            var m = w as MountedWeapon; var v = m != null && m.seat != null ? m.seat.vehicle : null;
+            return v is Helicopter || v is Airplane;
         }
 
         // Rounds of a match that has ended are destroyed without a word; explosions and pool returns leave by themselves.

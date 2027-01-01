@@ -49,11 +49,19 @@ static class ShotPathTests
             p.At(.5f, 100f, out x, out y); sum += (float)Math.Sqrt(x * x + y * y); n++;
             if (i > 0) apart += (float)Math.Sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly)); lx = x; ly = y;
         }
-        Ok(widest < 2.8f, "never far off the line: " + widest);
+        Ok(widest < 7f, "never far off the line: " + widest);
         Ok(lowest > -.65f, "a flat shot from the shoulder stays off the ground: " + lowest);
-        Ok(slip < .25f, "never flies sideways: " + slip);
-        Ok(sum / n > .2f && sum / n < 1f, "a little off at 100 m: " + sum / n);
-        Ok(apart / (n - 1) > .25f, "no two rockets alike: " + apart / (n - 1));
+        Ok(slip < .5f, "never flies sideways: " + slip);
+        Ok(sum / n > .7f && sum / n < 2f, "a little off at 100 m: " + sum / n);
+        Ok(apart / (n - 1) > .9f, "no two rockets alike: " + apart / (n - 1));
+        float deep = 0f, spread = 0f;
+        for (int i = 0; i < 300; i++)
+        {
+            var p = new SwayPath(SwayKind.Rocket, 300f, r, true); float x, y, w = 0f;
+            for (float t = .01f; t < 1f; t += .01f) { p.At(t, t * 300f, out x, out y); deep = Math.Min(deep, y); w = Math.Max(w, (float)Math.Sqrt(x * x + y * y)); }
+            spread += w / 300f;
+        }
+        Ok(deep < -2f, "from the air it may dip: " + deep); Ok(spread > 2.5f && spread < 4.5f, "clearly visible over 300 m: " + spread);
         float sx, sy; new SwayPath(SwayKind.Rocket, 0f, r).At(1f, 50f, out sx, out sy); Ok(sx == 0f && sy == 0f, "no speed, no sway");
 
         // Variety: every kind of stretch turns up about as often, flights change their mind on the way, some stay almost straight
@@ -64,16 +72,19 @@ static class ShotPathTests
             if (p.Calm) { calm++; for (float t = 0f; t < 1.5f; t += .05f) { p.At(t, t * 200f, out x, out y); calmOff = Math.Max(calmOff, (float)Math.Sqrt(x * x + y * y)); } continue; }
             seen[(int)p.Kind(.1f)]++; if (p.Kind(.1f) != p.Kind(1f)) mixed++;
         }
-        Ok(calm > 140 && calm < 260, "about one in five nearly straight: " + calm); Ok(calmOff < .75f, "nearly straight: " + calmOff);
+        Ok(calm > 140 && calm < 260, "about one in five nearly straight: " + calm); Ok(calmOff < 2.2f, "nearly straight: " + calmOff);
         foreach (var k in seen) Ok(k > 110 && k < 220, "each kind as often: " + k);
-        int upDown = 0;      // flights that go up and down more than sideways
-        for (int i = 0; i < 500; i++)
+        foreach (bool high in new[] { false, true })
         {
-            var p = new SwayPath(SwayKind.Rocket, 200f, r); float x, y, x0 = 9f, x1 = -9f, y0 = 9f, y1 = -9f;
-            for (float t = .1f; t < 1.5f; t += .02f) { p.At(t, t * 200f, out x, out y); x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
-            if (y1 - y0 > x1 - x0) upDown++;
+            int upDown = 0;      // flights that go up and down more than sideways; from the ground the dips are short, so fewer
+            for (int i = 0; i < 500; i++)
+            {
+                var p = new SwayPath(SwayKind.Rocket, 200f, r, high); float x, y, x0 = 9f, x1 = -9f, y0 = 9f, y1 = -9f;
+                for (float t = .1f; t < 1.5f; t += .02f) { p.At(t, t * 200f, out x, out y); x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+                if (y1 - y0 > x1 - x0) upDown++;
+            }
+            Ok(upDown > (high ? 150 : 50) && upDown < 350, "some go up and down, some sideways, high " + high + ": " + upDown);
         }
-        Ok(upDown > 100 && upDown < 350, "some go up and down, some sideways: " + upDown);
         Ok(mixed > 500, "most change on the way: " + mixed);
 
         // Coasting before the motor starts: the game's fall with our lift on top

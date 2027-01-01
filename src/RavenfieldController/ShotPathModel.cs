@@ -19,19 +19,22 @@ namespace RavenfieldController
         readonly float cap, turn, phase, zig, zigAt, wave, waveAt, slow1, slow2, p1, p2, hurry, p4;
         readonly Part[] parts;
         readonly float blend;
+        readonly float climb;
+        readonly bool high;                    // fired from an aircraft: room to dip
         public readonly bool Calm;
 
-        public SwayPath(SwayKind kind, float speed, Random r)
+        public SwayPath(SwayKind kind, float speed, Random r, bool high = false)
         {
+            this.high = high; climb = kind == SwayKind.Homing && !high ? .5f : 1f;      // steering takes back a climb, and the way down would then end in the ground
             Func<float, float, float> R = (a, b) => a + (b - a) * (float)r.NextDouble();
             speed = Math.Max(0f, speed); float perMeter = 1f / Math.Max(20f, speed);              // seconds per meter
             float rate = Clamp(6.283f * speed / R(45f, 85f), 7f, 17f);                         // a full turn every 45 to 85 m
-            turn = r.Next(2) == 0 ? rate : -rate; zig = Clamp(6.283f * speed / R(50f, 95f), 6f, 15f);
+            turn = r.Next(2) == 0 ? rate : -rate; zig = Clamp(6.283f * speed / R(70f, 125f), 4f, 15f);
             cap = Math.Min(ShotPathModel.Cap(kind) * R(.7f, 1.15f), ShotPathModel.MaxSlip * speed / rate);      // a slow rocket must not fly sideways
             phase = R(0f, 6.283f); zigAt = R(0f, 6.283f);
-            wave = Clamp(6.283f * speed / R(70f, 130f), 4f, 12f); waveAt = R(0f, 6.283f);
-            slow1 = R(1.2f, 3f); slow2 = R(1.2f, 3f); p1 = R(0f, 6.283f); p2 = R(0f, 6.283f); hurry = R(.3f, .9f); p4 = R(0f, 6.283f);
-            blend = 30f * perMeter; Calm = r.Next(5) == 0;
+            wave = Clamp(6.283f * speed / R(90f, 170f), 3f, 12f); waveAt = R(0f, 6.283f);
+            slow1 = 6.283f * speed / R(150f, 320f); slow2 = 6.283f * speed / R(150f, 320f); p1 = R(0f, 6.283f); p2 = R(0f, 6.283f); hurry = R(.3f, .9f); p4 = R(0f, 6.283f);
+            blend = 45f * perMeter; Calm = r.Next(5) == 0;
             parts = new Part[12]; float at = 0f; int last = -1;
             for (int i = 0; i < parts.Length; i++)
             {
@@ -54,12 +57,12 @@ namespace RavenfieldController
                 if (i + 1 < parts.Length) w -= Ease((t - parts[i + 1].From) / blend);
                 if (w <= 0f) continue;
                 w *= p.Size;
-                if (p.Kind == Stretch.Corkscrew) { float c = phase + turn * t + uneven; h += .7f * w * S(c + 1.5708f); v += .7f * w * S(c); }
-                else if (p.Kind == Stretch.Zigzag) { float z = .7f * w * (float)Math.Asin(.94f * S(zigAt + zig * t + uneven)) / 1.2226f; h += z * p.Across; v += z * p.Rise; }      // straight legs, rounded corners
-                else if (p.Kind == Stretch.Curve) { h += w * S(slow1 * t + p1); v += .7f * w * S(slow2 * t + p2); }
-                else if (p.Kind == Stretch.Wave) { v += w * S(waveAt + wave * t + uneven); h += .25f * w * S(slow1 * t + p1); }
+                if (p.Kind == Stretch.Corkscrew) { float c = phase + turn * t + uneven; h += .6f * w * S(c + 1.5708f); v += .6f * w * S(c); }
+                else if (p.Kind == Stretch.Zigzag) { float z = 1.3f * w * (float)Math.Asin(.94f * S(zigAt + zig * t + uneven)) / 1.2226f; h += z * p.Across; v += z * p.Rise; }      // straight legs, rounded corners
+                else if (p.Kind == Stretch.Curve) { h += 1.9f * w * S(slow1 * t + p1); v += 1.3f * w * S(slow2 * t + p2); }
+                else if (p.Kind == Stretch.Wave) { v += 1.6f * w * S(waveAt + wave * t + uneven); h += .5f * w * S(slow1 * t + p1); }
             }
-            x = a * h; y = a * (.65f * v + .35f * (float)Math.Sqrt(v * v + .01f));             // up in full, down only a third: a flat shot must not dive into the ground
+            x = a * h; y = a * v * climb; if (!high && y < 0f) y = ShotPathModel.LowDip * (float)Math.Tanh(y / ShotPathModel.LowDip);      // a flat shot from the ground must not dive into it
         }
         static float S(float v) { return (float)Math.Sin(v); }
         static float Ease(float k) { k = Clamp(k, 0f, 1f); return k * k * (3f - 2f * k); }
@@ -73,12 +76,13 @@ namespace RavenfieldController
         // lets it fall 1.2 m meanwhile, so a level shot over flat ground burst just ahead of the shooter. It keeps this share of the fall.
         public const float CoastFall = .2f;
         public static float CoastLift(float gravity, float dt) { return gravity * (1f - CoastFall) * dt; }      // upward speed to give back each frame
-        public const float Slope = .03f;       // how fast the twist opens: about 3 cm per meter flown
-        public const float MaxSlip = .15f;     // sideways speed as a share of the flying speed
+        public const float LowDip = .6f;       // the most a shot from the ground goes below its line, in meters
+        public const float Slope = .05f;       // how fast the twist opens: about 5 cm per meter flown
+        public const float MaxSlip = .25f;     // sideways speed as a share of the flying speed
         const float CalmFrom = 70f, CalmAt = 12f;      // a homing missile steadies over the last stretch, so a lock still means a hit
 
         // The farthest a rocket gets from its line, in meters. A wire-guided one is steered by hand, so it stays close.
-        public static float Cap(SwayKind k) { return k == SwayKind.Homing ? 3f : k == SwayKind.Rocket ? 1.5f : k == SwayKind.Wire ? .7f : 0f; }
+        public static float Cap(SwayKind k) { return k == SwayKind.Homing ? 5f : k == SwayKind.Rocket ? 3.5f : k == SwayKind.Wire ? 1f : 0f; }
 
         public static float Grow(float flown, float cap)
         {
