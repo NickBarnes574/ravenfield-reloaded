@@ -30,14 +30,15 @@ static class FxTests
                 var sm = new FxSim(600, 5); float due = 0f; for (float t = 0f; t < 9f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, b, .02f, ref due); sm.Step(.02f); }
                 float hi = 0f; for (int i = 0; i < sm.Count; i++) hi = Math.Max(hi, sm.P[i].Y);
                 float low = 0f, up = 0f; int nl = 0, nu = 0; for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]), h = sm.P[i].Y / hi; if (h < .25f) { low += r; nl++; } else if (h > .5f && h < .8f) { up += r; nu++; } }
-                // The top: over two more seconds the highest visible lump is always a large one (no point, no loose balls).
+                // The top: over two more seconds a lump's height below the top the column is as wide as a large lump (no point, no loose balls). Until .451 the topmost lump itself had to be large; now lumps thin out while they still climb (test in the game, 1 Jan), so a small one may show on top of a large one.
                 float worst = 99f; for (int n = 0; n < 100; n++)
                 {
-                    FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, b, .02f, ref due); sm.Step(.02f); int at = -1; float tip = 0f;
-                    for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]); if (r > .05f && sm.P[i].Y + r > tip) { tip = sm.P[i].Y + r; at = i; } }
-                    worst = Math.Min(worst, FxSim.SizeAt(ref sm.P[at]));
+                    FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, b, .02f, ref due); sm.Step(.02f); float tip = 0f;
+                    for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]); if (r > .05f) tip = Math.Max(tip, sm.P[i].Y + r); }
+                    float mid = 1.2f + 1.3f * b, at1 = tip - mid, wide = 0f; for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]), d = sm.P[i].Y - at1; if (Math.Abs(d) < r) wide = Math.Max(wide, (float)Math.Sqrt(r * r - d * d)); }
+                    worst = Math.Min(worst, wide);
                 }
-                Console.WriteLine("  smoke top: smallest " + worst.ToString("0.00") + " m, middle " + (up / nu).ToString("0.00") + " m"); True(worst > .85f * up / nu, "the top never ends in a point");
+                Console.WriteLine("  smoke top: smallest " + worst.ToString("0.00") + " m, middle " + (up / nu).ToString("0.00") + " m"); True(worst > .7f * up / nu, "the top never ends in a point");
                 True(up / nu > 1.5f * low / nl, "damage smoke widens as it climbs"); top[b] = up / nu;
             }
             True(top[1] > 1.4f * top[0], "worse damage, larger smoke");
@@ -46,6 +47,8 @@ static class FxTests
         {
             var sm = new FxSim(900, 5); float due = 0f; for (float t = 0f; t < 14f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, .5f, .02f, ref due); sm.Step(.02f); }
             float slow = 99f; for (int i = 0; i < sm.Count; i++) if (sm.P[i].Age < .6f * sm.P[i].Life) slow = Math.Min(slow, sm.P[i].Vy); True(slow > 2.4f, "smoke keeps climbing: " + slow);
+            slow = 99f; for (int i = 0; i < sm.Count; i++) slow = Math.Min(slow, sm.P[i].Vy); True(slow > .5f, "still climbs while it thins out: " + slow);
+            int had = sm.Count; sm.Clear(0, 0, 0, 2f); bool near = false; for (int i = 0; i < sm.Count; i++) near |= sm.P[i].X * sm.P[i].X + sm.P[i].Y * sm.P[i].Y + sm.P[i].Z * sm.P[i].Z < 4f; True(sm.Count < had && sm.Count > had / 2 && !near, "a moved fire leaves nothing at its old place");
             var edge = new float[2][]; for (int k = 0; k < 2; k++) { edge[k] = new float[20]; for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]); int h = (int)sm.P[i].Y; if (h >= 2 && h < 20) edge[k][h] = Math.Max(edge[k][h], sm.P[i].X + r); } for (float t = 0f; t < .5f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, .5f, .02f, ref due); sm.Step(.02f); } }
             float moved = 0f; for (int h = 2; h < 20; h++) moved += Math.Abs(edge[0][h] - edge[1][h]) / 18f; Console.WriteLine("  smoke outline moves " + moved.ToString("0.00") + " m in half a second"); True(moved > .2f, "the outline billows");
         }

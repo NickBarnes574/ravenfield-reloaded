@@ -97,3 +97,7 @@ Cause: every lump climbed at the same slow speed, hardly turned, and stopped at 
   with the smoke. `Boil`: larger and smaller lumps take turns about once a second and climb as bulges. Top lumps roll over and back down.
 - Used by damaged vehicles, burning vehicles and wrecks, what explosions leave, rocket trails, signal smoke, and gently by smoke grenades
   (which should keep lying where they cover you). Dust of collapsing houses belongs to the map plugin.
+- 0.85.20.452, after .450 ran in the game: the top still sank in its last seconds. Lumps now keep climbing to the end and shrink faster than
+  they climb (`Climb`), so the top stays full and never settles. Lumps of the black 5 % smoke differ more in shade, so the rolling shows.
+  An explosion's cloud swells while it spreads and has no stray lumps, so it holds together longer. When a jeep's fire moves between hood
+  and back, its old flames and smoke go at once (`FxSim.Clear`), and the jump no longer counts as speed (flames flew ahead of the jeep).

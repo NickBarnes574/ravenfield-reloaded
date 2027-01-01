@@ -205,6 +205,8 @@ namespace RavenfieldController
         public float R(float a, float b) { return a + (b - a) * (float)r.NextDouble(); }
         // A fire breathes: for a moment larger lumps come out, then smaller ones, about once a second and never quite evenly. They climb as bulges.
         public float Boil() { return 1f + .24f * (float)Math.Sin(clock * 5.7f) * (.65f + .35f * (float)Math.Sin(clock * 1.9f)); }
+        // The top heaves: for a few seconds the smoke reaches higher, then less high.
+        public float Heave() { return 1f + .02f * (float)Math.Sin(clock * .9f); }
         public float N() { return (R(-1f, 1f) + R(-1f, 1f) + R(-1f, 1f)) * .58f; }      // about a bell, never far out
 
         public static float SizeAt(ref Puff p)
@@ -216,6 +218,12 @@ namespace RavenfieldController
             k = k <= 0f ? 0f : (float)Math.Sqrt(k) * (.55f + .45f * k);
             if (p.Curl > 0f) k *= 1f + .09f * (float)Math.Sin(p.Age * 3.1f + p.Seed * 1.7f);      // it boils
             return p.Size * (.25f + .75f * g) * k;
+        }
+
+        // A fire that changes its place (a jeep's, when you get in or out) leaves nothing behind that would drift across the view.
+        public void Clear(float x, float y, float z, float r)
+        {
+            for (int i = 0; i < Count; i++) { float a = P[i].X - x, b = P[i].Y - y, c = P[i].Z - z; if (a * a + b * b + c * c < r * r) { P[i] = P[--Count]; i--; } }
         }
 
         public void Add(Puff p)
@@ -255,7 +263,7 @@ namespace RavenfieldController
         void Roll(ref Puff p, float dt)
         {
             float wide = Math.Max(.6f, p.Size * 1.1f), at = (p.Y - clock * Math.Max(.5f, p.Vy) * .55f) / wide, soft = Math.Min(1f, p.Age * 1.5f), c = p.Curl * soft * dt;
-            p.X += c * (float)Math.Sin(at + 1.3f * Math.Sin(p.Z / wide * .6f)); p.Z += c * (float)Math.Cos(at * .83f + p.X / wide * .5f); if (!p.Sinks || p.Age < (p.Hold - .10f) * p.Life) p.Y += c * .7f * (float)Math.Sin(at * .6f + p.X / wide * .9f + p.Z / wide * .7f);
+            p.X += c * (float)Math.Sin(at + 1.3f * Math.Sin(p.Z / wide * .6f)); p.Z += c * (float)Math.Cos(at * .83f + p.X / wide * .5f); p.Y += c * .7f * (float)Math.Sin(at * .6f + p.X / wide * .9f + p.Z / wide * .7f);
             p.Tilt += p.Curl * 9f * (float)Math.Cos(at) * dt;
         }
 
@@ -270,7 +278,7 @@ namespace RavenfieldController
                 if (P[i].Fall > 0f) P[i].Vy -= 9.81f * P[i].Fall * dt;
                 float k = 1f - (float)Math.Exp(-P[i].Drag * dt);
                 P[i].Vx += (WindX * P[i].Wind - P[i].Vx) * k; P[i].Vz += (WindZ * P[i].Wind - P[i].Vz) * k;
-                if (P[i].Sinks && P[i].Age > (P[i].Hold - .10f) * P[i].Life) P[i].Vy += (P[i].Rise * -.25f - P[i].Vy) * Math.Min(1f, 4f * dt);      // rolls over and back down into the column
+                if (P[i].Sinks && P[i].Age > P[i].Hold * P[i].Life) P[i].Vy += (P[i].Rise * .25f - P[i].Vy) * Math.Min(1f, 7f * dt);      // thins out while it still climbs, faster than it climbs (Climb), so the ones behind cover it
                 else if (P[i].Fall <= 0f) P[i].Vy += (P[i].Rise - P[i].Vy) * k;
                 P[i].X += P[i].Vx * dt; P[i].Y += P[i].Vy * dt; P[i].Z += P[i].Vz * dt;
                 P[i].Turn += P[i].Spin * dt;
@@ -429,11 +437,11 @@ namespace RavenfieldController
             {
                 float t = (i + q.R(0f, 1f)) / n;       // 0 = low, 1 = the head
                 var p = Base(q, x + q.N() * s * .22f, y + s * .15f, z + q.N() * s * .22f); float wide = .25f + .75f * t * t;
-                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.05f + 2.65f * t) * k.SmokeHigh / slow;
-                p.Drag = 1.7f / slow; p.Rise = ((.25f + 1.7f * t) * Math.Min(1f, s / 3f) + s * .22f * t) * k.SmokeHigh; p.Wind = .5f + t; p.Curl = .25f + .16f * s; p.Spin = q.R(-50, 50);      // hot: it keeps climbing and rolling
+                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = Near(q.N()) * s * 1.15f * wide / slow; p.Vz = Near(q.N()) * s * 1.15f * wide / slow; p.Vy = s * (.05f + 2.65f * t) * k.SmokeHigh / slow;
+                p.Drag = 1.7f / slow; p.Rise = ((.5f + 1.1f * t) * Math.Min(1f, s / 3f) + s * .22f * t) * k.SmokeHigh; p.Wind = .5f + t; p.Curl = .25f + .16f * s; p.Spin = q.R(-50, 50);      // hot: it keeps climbing and rolling
                 p.Ramp = k.Ramp == Ramp.Soot || i % 3 == 0 ? Ramp.Soot : k.Ramp; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
                 if (q.R(0f, 1f) < k.Pockets) { p.Ramp = Ramp.Blast; p.Step0 = q.R(.1f, .24f); p.Step1 = 1f; p.StepTime = q.R(2.2f, 3.6f) * slow; }      // still burning inside the smoke
-                p.Size = s * (.12f + .085f * t) * q.R(.7f, 1.3f) * fine * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow * k.SmokeLong; p.Hold = .6f;
+                p.Size = s * (.12f + .085f * t) * q.R(.7f, 1.3f) * 1.25f * fine * (far ? 1.5f : 1f); p.Grow = 2.2f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow * k.SmokeLong; p.Hold = .84f;      // keeps swelling while it spreads, so it stays one cloud
                 q.Add(p);
             }
             if (kind == BlastKind.Big) Mushroom(q, x, y, z, s, far);
@@ -537,7 +545,7 @@ namespace RavenfieldController
             {
                 var p = Base(q, x + q.N() * s * .16f, y + s * .75f, z + q.N() * s * .16f);
                 p.Vy = 5.2f + s * 1.1f; p.Rise = 2.8f + s * .35f; p.Drag = .38f; p.Wind = 1f; p.Vx = q.N() * s * .3f; p.Vz = q.N() * s * .3f; p.Curl = .55f + .28f * s; p.Spin = q.R(-60, 60);
-                p.Ramp = Ramp.Fume; p.Step0 = q.R(.03f, .11f); p.Step1 = .90f; Climb(ref p, q.R(9.4f, 10.2f), s * q.R(.95f, 1.6f) * q.Boil());
+                p.Ramp = Ramp.Fume; p.Step0 = q.R(.03f, .11f); p.Step1 = .90f; Climb(ref p, q.R(9.7f, 9.9f) * q.Heave(), s * q.R(.95f, 1.6f) * q.Boil());
                 q.Add(p);
             }
         }
@@ -549,12 +557,12 @@ namespace RavenfieldController
         public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float bad, float dt, ref float carry, float vx = 0f, float vy = 0f, float vz = 0f)
         {
             float fire = EngineFire(bad), lift = .8f * FireSize(fire);
-            for (int i = Due(q, ref carry, 11f + 4f * bad, dt); i > 0; i--)
+            for (int i = Due(q, ref carry, 10f + 4f * bad, dt); i > 0; i--)
             {
                 var p = Base(q, x + q.N() * .08f * s - vx * .12f * lift, y + lift * s, z + q.N() * .08f * s - vz * .12f * lift);      // above and behind the flames, so they show
                 p.Vy = 4.4f + 3.4f * bad + vy * .25f; p.Rise = 2.5f + 1.3f * bad; p.Drag = .38f; p.Vx = q.N() * .10f * s + vx * .12f; p.Vz = q.N() * .10f * s + vz * .12f; p.Curl = .5f + .28f * s; p.Spin = q.R(-60, 60);
-                p.Ramp = Ramp.Fume; p.Step0 = fire > 0f ? q.R(.02f, .14f) : SmokeTone(bad) + q.R(-.05f, .05f); p.Step1 = 1f - .10f * bad;
-                Climb(ref p, (q.R(4.8f, 5.2f) + 2.6f * bad) * 1.3f, s * q.R(.75f, 1.15f) * (.85f + .85f * bad) * q.Boil());
+                p.Ramp = Ramp.Fume; p.Step0 = fire > 0f ? q.R(.03f, .26f) : SmokeTone(bad) + q.R(-.05f, .05f); p.Step1 = 1f - .10f * bad;
+                Climb(ref p, (q.R(4.95f, 5.05f) + 2.6f * bad) * 1.3f * q.Heave(), s * q.R(.75f, 1.15f) * (.85f + .85f * bad) * q.Boil());
                 if (vx * vx + vy * vy + vz * vz > 9f) { p.Life *= q.R(.72f, 1.1f); p.StepTime = p.Life; p.Hold = .86f; p.Sinks = false; }      // a trail has nothing behind it that would hide the old ones: it breaks up into pale tufts instead of ending in a point
                 q.Add(p);
             }
@@ -566,7 +574,8 @@ namespace RavenfieldController
 
         // Grows all the way up. All live about as long, so the top stays closed, and the oldest stop climbing and shrink inside
         // the full-grown ones that overtake them: the column ends in its largest lumps, never in a point.
-        static void Climb(ref Puff p, float life, float size) { p.Life = life; p.StepTime = life; p.Size = size; p.Grow = life * 1.5f; p.Hold = .80f; p.Sinks = true; }
+        static float Near(float n) { return Math.Max(-1.1f, Math.Min(1.1f, n)); }      // no stray lumps beside the cloud
+        static void Climb(ref Puff p, float life, float size) { p.Life = life; p.StepTime = life; p.Size = size; p.Grow = life * 1.5f; p.Hold = 1f - Math.Max(.06f, Math.Min(.28f, size / (1.3f * p.Rise) / life)); p.Sinks = true; }
 
         // Signal smoke: the air drop picture's color and lumps, but thin and very tall, so a pilot sees it from far away
         // (Nick, 29 Dec: thinner than a smoke grenade's cloud, easily seen from a plane or helicopter). With s = 1 about

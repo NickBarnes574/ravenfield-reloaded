@@ -323,7 +323,7 @@ namespace RavenfieldController
 
         // ---------------------------------------------------------------- things that go on
         enum K { Burn, Wreck, Damage, Cloud, Signal, Trail }
-        sealed class Track { public K Kind; public ParticleSystem Ps; public Transform At; public Component Owner; public float Size, C1, C2, Since, Until; public Ramp Ramp; public Vector3 Last, Hood; public int Front; public bool Off; }
+        sealed class Track { public K Kind; public ParticleSystem Ps; public Transform At; public Component Owner; public float Size, C1, C2, Since, Until; public Ramp Ramp; public Vector3 Last, Hood, Spot; public int Front; public bool Off; }
         static readonly List<Track> tracks = new List<Track>();
 
         static void Tracks(float dt)
@@ -343,7 +343,8 @@ namespace RavenfieldController
                 {
                     case K.Damage:
                         // A moving vehicle leaves more smoke, or its trail falls apart into single balls.
-                        var hurt = t.Owner as Vehicle; var fly = t.Since > dt && dt > 0f ? Vector3.ClampMagnitude((a - t.Last) / dt, 60f) : Vector3.zero; t.Last = a;
+                        var hurt = t.Owner as Vehicle; var body = hurt != null ? hurt.transform.position : a; var fly = t.Since > dt && dt > 0f ? Vector3.ClampMagnitude((body - t.Last) / dt, 60f) : Vector3.zero; t.Last = body;      // of the vehicle: its fire may jump from hood to back
+                        if ((a - t.Spot).sqrMagnitude > 1f && t.Front == 1 && t.Since > dt && fly.magnitude * dt < .5f) sim.Clear(t.Spot.x, t.Spot.y + t.Size * .4f, t.Spot.z, t.Size * 1.2f); t.Spot = a;
                         float go = Mathf.Min(2.5f, fly.magnitude / 7f), bad = Bad(hurt), fire = hurt != null && !hurt.burning && !hurt.dead ? FxRecipes.EngineFire(bad) : 0f;
                         FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, bad, dt * (1f + go), ref t.C1, fly.x, fly.y, fly.z);
                         if (fire > 0f) FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * FxRecipes.FireSize(fire), dt * (1f + go * .6f), ref t.C2, fly.x, fly.y, fly.z);
