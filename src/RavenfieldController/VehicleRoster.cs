@@ -430,6 +430,7 @@ namespace RavenfieldController
         {
             view = new EquipmentList(this, Body, TabRow, VehicleSource.Instance);
             view.SubText = SubText;
+            EquipmentList.KeepClearOfToolbar(SubText);
             view.Footnote = "Browsing does not change the army";
             view.OnPick = it => { if (picked != null && picked(it)) Done(); };
             view.OnSecondary = it => ToggleFav(it);
@@ -526,10 +527,12 @@ namespace RavenfieldController
             wantFrame = 0;
         }
 
+        // Short: the subtitle sits level with the search box since the header strip (27 Dec), so it has to fit beside it.
+        // The limits are in the details panel (SPAWNED THIS MATCH) and on the confirmation.
         void SpawnContextLine()
         {
             var c = SandboxSpawner.Context();
-            view.BaseContext = "Sandbox  ·  " + (string.IsNullOrEmpty(c.ModeName) ? "Battle" : c.ModeName) + "  ·  " + SandboxSpawner.LimitsLine();
+            view.BaseContext = "Sandbox  ·  " + (string.IsNullOrEmpty(c.ModeName) ? "Battle" : c.ModeName);
         }
 
         // Placement preview per vehicle, measured once per opening (the game is paused: nothing moves).

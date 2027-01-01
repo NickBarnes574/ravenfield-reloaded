@@ -86,6 +86,9 @@ static class SquadRolesTests
         Eq(2, SquadRolesModel.PickGun(new[] { true, false, true, true }, new[] { 30, 100, 100, 200 }), "the belt-fed gun, not the rifle or the bolt action");
         Eq(3, SquadRolesModel.PickGun(new[] { true, true, true, true }, new[] { 30, 999, 45, 75 }), "a drum rather than a minigun");
         Eq(-1, SquadRolesModel.PickGun(new[] { true }, new[] { 30 }), "no machine gun");
+        Eq(1, SquadRolesModel.PickGun(new[] { true, true }, new[] { 30, -1 }), "the game's own HMG never runs out: a machine gun");
+        Eq(1, SquadRolesModel.PickGun(new[] { true, true }, new[] { -1, 999 }), "a real belt before one that never runs out");
+        Eq(-1, SquadRolesModel.PickGun(new[] { false }, new[] { -1 }), "endless but not automatic: no machine gun");
 
         var pin = new SquadRolesModel.Pin();
         Eq(false, pin.Round(10f) || pin.Round(10.1f) || pin.Round(10.2f), "three rounds don't pin");

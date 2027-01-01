@@ -63,6 +63,7 @@ namespace RavenfieldController
         string lastRail;              // the last rail row key with focus (list -> rail returns here)
         GameObject searchCtl;
 
+        const float SearchW = 340f, SourceW = 300f, SortW = 240f, ToolGap = 6f;   // ToolGap = the spacing of KitScreen's TabRow
         readonly KitScreen host;
         // UX-V01b-1: what the list shows (weapons by default; vehicles use VehicleSource). Fixed at construction.
         public readonly IBrowserSource Source;
@@ -72,10 +73,10 @@ namespace RavenfieldController
         {
             this.host = host;
             Source = source ?? WeaponSource.Instance;
-            searchLabel = HeaderControl(toolbar, "RF Search", 340, () => OpenSearch());
+            searchLabel = HeaderControl(toolbar, "RF Search", SearchW, () => OpenSearch());
             searchCtl = searchLabel.transform.parent.gameObject;
-            packLabel = HeaderControl(toolbar, "RF Source", 300, () => CyclePack());
-            sortLabel = HeaderControl(toolbar, "RF Sort", 240, () => CycleSort());
+            packLabel = HeaderControl(toolbar, "RF Source", SourceW, () => CyclePack());
+            sortLabel = HeaderControl(toolbar, "RF Sort", SortW, () => CycleSort());
 
             // Left rail.
             var rail = Kit.Child("RF Equip Rail", body);
@@ -102,6 +103,17 @@ namespace RavenfieldController
             Kit.VLayout(listContent, Tokens.Metrics.CardGap, 4);
 
             BuildDetails(body);
+        }
+
+        // The subtitle ends before the search box: a long line shrinks (down to the smallest text size) instead of running
+        // under it. Needed at 16:10 and at larger menu scales.
+        public static void KeepClearOfToolbar(Text t)
+        {
+            var rt = t.rectTransform;
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.offsetMax = new Vector2(-(SearchW + SourceW + SortW + 2 * ToolGap + Tokens.Space.L), rt.offsetMax.y);
+            t.resizeTextMaxSize = t.fontSize; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextForBestFit = true;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         static Text HeaderControl(RectTransform row, string name, float width, Action click)
