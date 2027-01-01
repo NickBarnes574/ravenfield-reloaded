@@ -50,6 +50,10 @@ namespace RavenfieldController
         // Even a parked vehicle is brighter than the brightest sand or white wall by day: this sight is there to find them (.472 had it dark on bright sand).
         public const float World = 0.28f, WorldNight = 1.7f, Sky = 0.35f;
         public const float Body = 0.80f, Engine = 0.50f, Parked = 0.30f, Burning = 0.80f, Shape = 0.55f;
+        // The black and white picture of the PAS-13 by day: you look through it all the time, and its ground was nearly black (test of 0.85.20.492). So the ground is
+        // brighter, and what is warm is as much brighter that even a parked vehicle still stands out from a white wall.
+        public const float WorldGray = 0.46f, Glow = 0.25f;
+        public static float Warm(float heat, bool gray, bool night) { return gray && !night ? heat + (1f - heat) * Glow : heat; }
         public static float Warmth(bool empty, bool burning) { return burning ? Burning : empty ? Parked : Engine; }
 
         // ---- the window

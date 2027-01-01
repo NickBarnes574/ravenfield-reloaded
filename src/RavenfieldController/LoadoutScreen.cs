@@ -408,7 +408,7 @@ namespace RavenfieldController
             return was == null ? now : Theme.Rich(Tokens.Colors.TextSecondary) + was + "  ›  </color>" + Theme.Rich(better > 0 ? Tokens.Colors.Success : better < 0 ? Tokens.Colors.Warning : Tokens.Colors.TextPrimary) + now + "</color>";
         }
 
-        static readonly string[] Shown = { "Damage", "Fire rate", "Magazine", "Zoom" }, ShownRocket = { "Direct hit", "Rockets", "Next tube", "Reload", "Zoom" };      // a launcher has either the next tube or a reload (RocketFacts)
+        static readonly string[] Shown = { "Damage", "Fire rate", "Magazine", "Zoom" }, ShownRocket = { "Direct hit", "Rockets", "Grenades", "Next tube", "Reload", "Zoom" };      // a launcher has either the next tube or a reload (RocketFacts)
 
         // The four numbers that matter for choosing; the workbench has all of them.
         void Read(EquipItem it, GunBuild build)
@@ -437,9 +437,9 @@ namespace RavenfieldController
             Func<GunStats, int> rounds = s => s.Rounds > 0 ? s.Rounds : c.Rounds; Func<GunStats, float> reload = s => c.Reload * s.Reload, raise = s => Mathf.Max(0.3f, c.Raise + s.Raise), speed = s => Mathf.Round(c.Speed * s.Speed);
             Func<float, string, string> num = (v, unit) => v.ToString("0.0#", CultureInfo.InvariantCulture) + unit;
             if (now.Gun.Rocket != null) { RocketFacts(plain, row, was, now, a, b); return; }
-            plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
+            plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet && !now.Gun.Silent ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
             row("Full damage up to", full(a).ToString("0", CultureInfo.InvariantCulture) + " m", full(b).ToString("0", CultureInfo.InvariantCulture) + " m", full(b) - full(a));
-            float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet ? SilencerModel.DamageAt(far) : 1f);
+            float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet && !now.Gun.Silent ? SilencerModel.DamageAt(far) : 1f);
             string each = c.Pellets > 1 ? " × " + c.Pellets : ""; row(far == 100f ? "Damage at 100 m" : "Damage at 50 m", Mathf.Round(at(a)).ToString("0", CultureInfo.InvariantCulture) + each, Mathf.Round(at(b)).ToString("0", CultureInfo.InvariantCulture) + each, at(b) - at(a));
             plain("Fire rate", EquipmentQuery.FireRateText(it));
             row("Bullet speed", speed(a).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b) - speed(a));
@@ -461,9 +461,10 @@ namespace RavenfieldController
         {
             var c = now.Gun.Shots; GunRocket r = now.Gun.Rocket, x = was.Rocket, y = now.Rocket; Func<float, string> num = v => v.ToString("0.0#", CultureInfo.InvariantCulture) + " s", whole = v => v.ToString("0", CultureInfo.InvariantCulture); Func<GunStats, float> raise = s => Mathf.Max(0.3f, c.Raise + s.Raise);
             Func<GunRocket, float> kill = v => v.Kill > 0f ? v.Kill : BlastModel.RocketKill;
-            row("Direct hit", whole(was.Direct), whole(now.Direct), now.Direct - was.Direct); row("Blast", whole(x.Blast) + ", up to " + whole(x.BlastRange) + " m", whole(y.Blast) + ", up to " + whole(y.BlastRange) + " m", y.Blast * y.BlastRange - x.Blast * x.BlastRange);
-            row("Deadly for soldiers", "up to " + whole(kill(x)) + " m", "up to " + whole(kill(y)) + " m", kill(y) - kill(x)); row("Rocket speed", whole(c.Speed * a.Speed) + " m/s", whole(c.Speed * b.Speed) + " m/s", b.Speed - a.Speed); plain("Sights set for", whole(r.Zero) + " m");
-            row("Rockets", c.Rounds + " + " + (c.Spare + a.Spare), c.Rounds + " + " + (c.Spare + b.Spare), b.Spare - a.Spare); row(r.Thrown ? "Next tube" : "Reload", num(c.Reload * a.Reload), num(c.Reload * b.Reload), a.Reload - b.Reload);
+            Func<GunRocket, string> blast = v => v.Blast > 0f ? whole(v.Blast) + ", up to " + whole(v.BlastRange) + " m" : "Only smoke", deadly = v => v.Blast > 0f ? "up to " + whole(kill(v)) + " m" : "No";
+            row("Direct hit", whole(was.Direct), whole(now.Direct), now.Direct - was.Direct); row("Blast", blast(x), blast(y), y.Blast * y.BlastRange - x.Blast * x.BlastRange);
+            row("Deadly for soldiers", deadly(x), deadly(y), (y.Blast > 0f ? kill(y) : 0f) - (x.Blast > 0f ? kill(x) : 0f)); row(r.Drum ? "Grenade speed" : "Rocket speed", whole(c.Speed * a.Speed) + " m/s", whole(c.Speed * b.Speed) + " m/s", b.Speed - a.Speed); plain("Sights set for", whole(r.Zero) + " m");
+            if (r.Drum) plain("Each grenade you load", num(DrumLoad.Each)); row(r.Drum ? "Grenades" : "Rockets", c.Rounds + " + " + (c.Spare + a.Spare), c.Rounds + " + " + (c.Spare + b.Spare), b.Spare - a.Spare); row(r.Thrown ? "Next tube" : "Reload", num(c.Reload * a.Reload), num(c.Reload * b.Reload), a.Reload - b.Reload);
             row("Zoom", M.ZoomText(a.Zoom), M.ZoomText(b.Zoom), b.Zoom[b.Zoom.Length - 1] - a.Zoom[a.Zoom.Length - 1]); row("Time to raise", num(raise(a)), num(raise(b)), raise(a) - raise(b));
         }
 

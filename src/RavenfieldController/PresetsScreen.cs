@@ -126,7 +126,7 @@ namespace RavenfieldController
             if (catalog != null && !fresh && Time.unscaledTime - catalogAt < 3f) return catalog;
             catalogAt = Time.unscaledTime;
             catalog = new Dictionary<string, PresetWeapon>();
-            var all = WeaponManager.instance != null ? WeaponManager.instance.allWeapons : null;
+            OwnPlaces.Hide(); var all = WeaponManager.instance != null ? WeaponManager.instance.allWeapons : null;
             if (all == null) return catalog;
             string army = "";
             try { int t = GameManager.PlayerTeam(); if (t >= 0) army = GameManager.instance.GetTeamName(t).ToUpperInvariant(); } catch { }

@@ -290,6 +290,17 @@ namespace RavenfieldController
                 float d = Math.Max(0.0009f, pixel * 1.4f), line = Math.Max(0.00035f, pixel * 0.6f);
                 p.Glow(0f, 0f, d * 4.5f, Lit, 0.28f); p.Dot(0f, 0f, d, Lit); foreach (float s in new[] { -1f, 1f }) p.Line(0f, -d * 3.2f, s * d * 3.4f, -d * 6.6f, line, Lit); return p;
             }
+            if (id == "m2a1")
+            {
+                // The M32's: the dot for the distance its sights are set for, lines with numbers for 50 m nearer and further, small dots between them.
+                var gun = GunSpec.M32; float zero = gun.Rocket.Zero, d = Math.Max(0.0013f, pixel * 1.7f), line = Math.Max(0.00040f, pixel * 0.6f); p.Glow(0f, 0f, d * 4f, Lit, 0.28f); p.Dot(0f, 0f, d, Lit);
+                foreach (int m in new[] { 50, 75, 125, 150 })
+                {
+                    float y = -PgoDrop(gun.Shots.Speed, zero, m) / 1000f; if (m % 50 != 0) { p.Dot(0f, y, d * 0.6f, Lit); continue; }
+                    p.Line(-0.0065f, y, 0.0065f, y, line, Lit); p.Number(m, 0.0155f, y, 0.0062f, line * 0.9f, Lit, 0.95f);
+                }
+                return p;
+            }
             float r = Math.Max(id == "micro" ? 0.0010f : 0.0014f, pixel * (id == "micro" ? 1.5f : 2f));
             p.Glow(0f, 0f, r * 4.5f, Lit, 0.30f); p.Dot(0f, 0f, r, Lit); return p;
         }

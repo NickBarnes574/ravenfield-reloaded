@@ -26,7 +26,7 @@ public class GunLab : BaseUnityPlugin
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
-    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
     void Update()
     {
         if (started || Time.frameCount % 30 != 0) return;
@@ -41,6 +41,165 @@ public class GunLab : BaseUnityPlugin
         W("== done"); yield return new WaitForSecondsRealtime(1f); Application.Quit();
     }
     IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
+
+    // Turns a mounted gun. The game keeps the direction in a field of its own and puts the gun back to it in its next Update: a bullet had left by then,
+    // but a wire-guided missile followed the old direction (straight ahead, one degree up) and passed over the jeep (first run, 0.85.20.518). So both are set.
+    static readonly FieldInfo lookDirection = AccessTools.Field(typeof(MountedStabilizedTurret), "lookDirection");
+    static void Turn(MountedStabilizedTurret w, float yaw, float pitch) { w.bearingTransform.localEulerAngles = new Vector3(0f, yaw, 0f); w.pitchTransform.localEulerAngles = new Vector3(pitch, 0f, 0f); lookDirection.SetValue(w, w.pitchTransform.rotation); }
+    static void TurnTo(MountedStabilizedTurret w, Vector3 from, Vector3 to, float low) { var d = Quaternion.Inverse(w.bearingTransform.parent.rotation) * (to - from); Turn(w, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg + low); }
+
+    // Where the mounted guns are tried out: near the start, level, nothing within 4 m (the start itself is a flagpole), and a level place for the jeep with a free way
+    // to it, 0.9 m wide, and free sight from the cameras. Once for all guns of a run.
+    bool picked; Vector3 stand, target; Quaternion facing; const int Solid = ~(1 << 2 | 1 << 5 | 1 << 18);
+    static bool Ground(Vector3 p, float height, out RaycastHit h) { return Physics.Raycast(new Vector3(p.x, height + 150f, p.z), Vector3.down, out h, 400f, Solid, QueryTriggerInteraction.Ignore) && h.collider.gameObject.layer == 0 && Mathf.Abs(h.point.y - height) < 12f && !WaterLevel.IsInWater(h.point); }
+    static bool Flat(Vector3 p, float round, float most) { for (int i = 0; i < 8; i++) { RaycastHit h; if (!Ground(p + Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * round, p.y, out h) || Mathf.Abs(h.point.y - p.y) > most) return false; } return true; }
+    static bool Empty(Vector3 p, float round, float low) { return !Physics.CheckCapsule(p + Vector3.up * (low + round), p + Vector3.up * (low + round + 3f), round, Solid, QueryTriggerInteraction.Ignore); }
+    void Pick(Vector3 from)
+    {
+        if (picked) return; picked = true; stand = target = from; facing = Quaternion.identity; RaycastHit h;
+        foreach (float far in new[] { 120f, 90f, 60f }) for (float r = 8f; r <= 80f; r += 6f) for (int a = 0; a < 360; a += 20)
+        {
+            if (!Ground(from + Quaternion.Euler(0f, a, 0f) * Vector3.forward * r, from.y, out h) || h.normal.y < .99f) continue; var s = h.point; if (!Flat(s, 1.5f, .2f) || !Empty(s, 4f, .5f)) continue;
+            for (int b = 0; b < 360; b += 10)
+            {
+                var look = Quaternion.Euler(0f, b, 0f); if (!Ground(s + look * Vector3.forward * far, s.y, out h) || h.normal.y < .97f || !Flat(h.point, 2.5f, .4f) || !Empty(h.point, 2f, .6f)) continue;
+                var eye = s + Vector3.up * 1.2f; var way = h.point + Vector3.up * .8f - eye; if (Physics.SphereCast(eye, .45f, way, out h, way.magnitude - 3f, Solid, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(s + look * new Vector3(-14f, 2f, 24f), eye, Solid, QueryTriggerInteraction.Ignore) || Physics.Linecast(s + look * new Vector3(-25f, 3f, 45f), eye, Solid, QueryTriggerInteraction.Ignore)) continue;
+                Ground(s + look * Vector3.forward * far, s.y, out h); stand = s; target = h.point; facing = look; W("the guns stand " + Vector3.Distance(from, s).ToString("0") + " m from the start at " + s + ", jeep " + far + " m away"); return;
+            }
+        }
+        W("NO CLEAR SPOT for the guns: on the start itself, pictures and shots may be blocked"); foreach (float far in new[] { 120f, 90f, 60f }) for (int b = 0; b < 360; b += 5)
+        {
+            var look = Quaternion.Euler(0f, b, 0f); if (!Ground(from + look * Vector3.forward * far, from.y, out h) || h.normal.y < .95f || Physics.Linecast(from + Vector3.up * 1.3f, h.point + Vector3.up, 1)) continue; target = h.point; facing = look; return;
+        }
+    }
+
+    // The way of a guided missile: how far it is from the line of the gun, and where and on what it ended.
+    bool flown;
+    IEnumerator Flight(MountedStabilizedTurret w, Vehicle goal)
+    {
+        flown = false; WireGuidedMissile m = null; float t; for (t = 0f; t < 3f && m == null; t += Time.deltaTime) { m = FindObjectsOfType<WireGuidedMissile>().FirstOrDefault(x => x.sourceWeapon == w && x.enabled); if (m == null) yield return null; }
+        if (m == null) { W("  path: no missile came out"); flown = true; yield break; }
+        var muzzle = w.configuration.muzzles[0]; float told = 0f, near = float.MaxValue, last = 0f; int frames = 0; Vector3 at = m.transform.position, to = goal.transform.position + Vector3.up * .8f; W("  path: fired from " + at + ", the gun points " + Vector3.Angle(muzzle.forward, to - muzzle.position).ToString("0.00") + " degrees beside the jeep, which is " + Vector3.Distance(at, to).ToString("0") + " m away");
+        for (t = 0f; t < 16f && m != null && m.enabled; t += Time.deltaTime)
+        {
+            at = m.transform.position; frames++; var off = muzzle.InverseTransformPoint(at); RaycastHit h; float up = Physics.Raycast(at, Vector3.down, out h, 200f, 1) ? h.distance : -1f; near = Mathf.Min(near, Vector3.Distance(at, to)); last = Time.deltaTime;
+            if (off.z >= told) { told = off.z + 20f; W("  path: " + off.z.ToString("0") + " m out, " + off.x.ToString("0.00") + " m right and " + off.y.ToString("0.00") + " m above the gun's line, " + up.ToString("0.0") + " m over the ground, frame " + (last * 1000f).ToString("0") + " ms"); }
+            yield return null;
+        }
+        if (m == null) W("  path: taken away after " + t.ToString("0.00") + " s, last at " + at);
+        else { at = m.transform.position; var on = Physics.OverlapSphere(at, .6f, Solid, QueryTriggerInteraction.Ignore).Select(x => x.transform.root.name + "/" + x.name + " (layer " + x.gameObject.layer + ")").Distinct().ToArray(); W("  path: ended after " + t.ToString("0.00") + " s and " + frames + " frames at " + at + ", " + muzzle.InverseTransformPoint(at).z.ToString("0") + " m out, " + Vector3.Distance(at, to).ToString("0.0") + " m from the jeep, closest " + near.ToString("0.0") + " m, on " + (on.Length > 0 ? string.Join(", ", on) : "nothing solid") + (m.enabled ? ", STILL FLYING" : "")); }
+        flown = true;
+    }
+
+    // A mounted gun of ours (GUNLAB=mount-m2; the next ones mount-<id>): from outside and far away, from the gunner's place, aiming, a burst at a jeep, the whole belt, the reload picture by picture, a soldier at it.
+    IEnumerator Mount(string id, Vector3 from)
+    {
+        aim = fire = prone = false; W("--- mounted " + id); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var specs = AccessTools.TypeByName("RavenfieldController.MountSpec"); var mounts = AccessTools.TypeByName("RavenfieldController.Mounts");
+        var spec = ((Array)AccessTools.Field(specs, "All").GetValue(null)).Cast<object>().First(x => (string)AccessTools.Field(specs, "Id").GetValue(x) == id); var prefab = (GameObject)AccessTools.Method(mounts, "Prefab").Invoke(null, new[] { spec }); if (prefab == null) { W("NO PREFAB"); yield break; }
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        Pick(from); from = stand; var look = facing; var at = target;
+        var gun = Instantiate(prefab, from, look).GetComponent<Vehicle>(); gun.isTurret = true; var jeep = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Jeep], at + Vector3.up * .5f, look * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>();
+        me.SpawnAt(from + look * new Vector3(0f, .3f, -2f), look, new WeaponManager.LoadoutSet()); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } yield return new WaitForSeconds(1f);
+        var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f; o.enabled = false;
+        bool flak = AccessTools.Field(specs, "Flak").GetValue(spec) != null; float big = flak ? 1.6f : 1f;      // the anti-air guns are larger
+        Func<Vector3, Vector3, string, IEnumerator> side = (p, to, n) => Side(o, from + look * (p * big), from + look * to, id + n);
+        yield return side(new Vector3(-2.6f, 1.7f, 2.2f), new Vector3(0f, .8f, .1f), "-a-left"); yield return side(new Vector3(2.4f, 1.6f, -1.6f), new Vector3(0f, .9f, .1f), "-b-right"); yield return side(new Vector3(-14f, 2f, 24f), new Vector3(0f, .8f, 0f), "-c-28m"); yield return side(new Vector3(-25f, 3f, 45f), new Vector3(0f, .8f, 0f), "-d-51m");
+        W("player in: " + me.EnterSeat(gun.seats[0], false)); yield return new WaitForSeconds(1.5f); var w = gun.seats[0].activeWeapon as MountedStabilizedTurret; if (w == null) { W("no weapon"); yield break; } var c = w.configuration;
+        W(w.displayName + " / " + gun.name + ": ammo " + w.ammo + "/" + w.spareAmmo + ", every " + c.cooldown + " s, reload " + c.reloadTime + ", round " + c.projectilePrefab.name + ", " + c.projectilePrefab.GetComponent<Projectile>().armorDamage + ", sound " + (w.reloadAudio != null));
+        foreach (var r in gun.GetComponentsInChildren<MeshRenderer>(true)) if (r.enabled && !r.name.StartsWith("Reloaded")) { var f = r.GetComponent<MeshFilter>(); if (f != null && f.sharedMesh != null) W("  LEFT OF THE GAME'S: " + r.name); }
+        // A launcher's sights are set for one distance: lower for a jeep that stands nearer.
+        var rocket = AccessTools.Field(specs, "Rocket").GetValue(spec); float low = 0f; if (rocket != null) { var rise = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunRocket"), "Rise"); float v = c.projectilePrefab.GetComponent<Projectile>().configuration.speed, zero = (float)AccessTools.Field(rocket.GetType(), "Zero").GetValue(rocket); low = (float)rise.Invoke(null, new object[] { v, 9.81f, zero }) - (float)rise.Invoke(null, new object[] { v, 9.81f, Vector3.Distance(from, jeep.transform.position) }); W("launcher, aims " + low.ToString("0.00") + " degrees lower; sound " + w.audioMode + " " + w.fireClips.Length); }
+        Action point = () => { if (jeep != null) TurnTo(w, c.muzzles[0].position, jeep.transform.position + Vector3.up * .8f, low); };
+        point(); yield return null; yield return Shot(id + "-e-gunner"); aim = true; float t; for (t = 0f; t < 1.2f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-f-aiming");
+        float had = jeep.health; int first = w.ammo; if (first == 1) StartCoroutine(Flight(w, jeep)); fire = true;      // a launcher: no picture while the missile flies, the long frame would push it off its line
+        for (t = 0f; t < (first == 1 ? .1f : .5f); t += Time.deltaTime) { point(); yield return null; } if (first == 1) fire = false; else yield return Shot(id + "-g-firing");
+        for (; first == 1 ? t < 16f && !flown : t < 2.5f && !jeep.dead; t += Time.deltaTime) { point(); yield return null; } fire = false; if (first == 1) yield return Shot(id + "-g-hit"); W("jeep " + had + " to " + jeep.health + " after " + (first - w.ammo) + " rounds, dead " + jeep.dead);
+        if (first == 1) for (t = 0f; t < 12f && (w.reloading || w.ammo == 0); t += Time.deltaTime) yield return null;      // a launcher loads after every shot: the next one shows it from the start
+        aim = false; fire = true; yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, 0f), "-h-firing-outside"); for (t = 0f; t < 16f && !w.reloading; t += Time.deltaTime) yield return null; fire = false; W("belt empty after " + t.ToString("0.0") + " s more, heat " + w.heat.ToString("0.00") + ", too hot " + w.isOverheating + ", reloading " + w.reloading);
+        int k = 0; t = 0f; foreach (float share in new[] { .05f, .13f, .22f, .3f, .38f, .47f, .56f, .66f, .73f, .87f, .97f }) { while (t < share * c.reloadTime) { yield return null; t += Time.deltaTime; } k++; yield return Shot(id + "-i-reload-" + k.ToString("00")); yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, -.1f), "-j-reload-" + k.ToString("00")); }
+        for (; t < 12f && w.reloading; t += Time.deltaTime) yield return null; W("loaded after " + t.ToString("0.0") + " s, ammo " + w.ammo + "/" + w.spareAmmo); float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms"); if (flak) yield return Flak(id, gun, w, side, from + look * new Vector3(0f, 90f, 220f)); me.LeaveSeat(false); yield return new WaitForSeconds(.5f);
+        var mate = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.aiControlled && !x.dead); if (mate == null) W("no soldier"); else yield return Gunner(id, mate, gun.seats[0], side);
+        Destroy(o.gameObject); Remove(jeep); Remove(gun);
+    }
+    // A soldier at the gun. His squad's next order takes anybody off a gun it has not claimed (Squad.IssueMovePathSegment), so he takes no orders meanwhile, as the guards on our maps (MountCrews).
+    IEnumerator Gunner(string id, Actor mate, Seat seat, Func<Vector3, Vector3, string, IEnumerator> side)
+    {
+        var ai = mate.controller as AiActorController; if (mate.IsSeated()) mate.LeaveSeat(false); bool safe = mate.isInvulnerable; mate.isInvulnerable = true; if (ai != null) { ai.CancelPath(true); ai.OverrideDefaultMovement(); }
+        W(mate.name + " (team " + mate.team + ", " + (ai != null && ai.squad != null && ai.squad.HasPlayerLeader() ? "your squad" : "not your squad") + ") in: " + mate.EnterSeat(seat, true)); yield return new WaitForSeconds(1.5f);
+        yield return side(new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(0f, 1f, -.3f), "-k-soldier-left"); yield return side(new Vector3(1.9f, 1.8f, -1.6f), new Vector3(0f, 1.1f, -.4f), "-l-soldier-right"); yield return side(new Vector3(0f, 2.2f, -2.4f), new Vector3(0f, 1.1f, -.2f), "-m-soldier-behind");
+        if (seat.occupant == mate) W("hands off the grips: " + Hands(mate, seat)); else W("HE IS NOT ON THE GUN: dead " + mate.dead + ", seated " + mate.IsSeated() + ", fallen " + mate.fallenOver);
+        if (ai != null) ai.ReleaseDefaultMovementOverride(); if (mate.IsSeated()) mate.LeaveSeat(false); mate.isInvulnerable = safe; yield return null;
+    }
+    // The game keeps a list of its vehicles and trips over one that is simply destroyed. One that was shot to pieces is gone by itself after 24 s.
+    static void Remove(Vehicle v)
+    {
+        if (v == null) return; foreach (var s in v.seats) if (s != null && s.IsOccupied()) s.occupant.LeaveSeat(false); if (ActorManager.instance.vehicles.Contains(v)) ActorManager.DropVehicle(v); Destroy(v.gameObject);
+    }
+    // An anti-air gun: raised as far as it goes, then three seconds at a helicopter that hangs in the air 240 m away.
+    IEnumerator Flak(string id, Vehicle gun, MountedStabilizedTurret w, Func<Vector3, Vector3, string, IEnumerator> side, Vector3 at)
+    {
+        float t; Turn(w, 0f, w.clampY.min + 1f); yield return null; yield return null; yield return Shot(id + "-n-raised"); yield return side(new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(0f, 1f, -.3f), "-o-raised-outside");
+        var heli = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.TransportHelicopter], at, gun.transform.rotation * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>(); var body = heli.GetComponent<Rigidbody>(); if (body != null) body.isKinematic = true; yield return null;
+        Action point = () => TurnTo(w, w.pitchTransform.position, heli.transform.position, 0f);
+        float had = heli.health; int first = w.ammo; aim = fire = true; for (t = 0f; t < 1f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-p-at-helicopter"); W("  shells in the air: " + FindObjectsOfType<ProximityFuzeProjectile>().Length); float sum = 0f; int frames = 0;
+        for (; t < 3f && !heli.dead; t += Time.deltaTime) { point(); yield return null; sum += Time.unscaledDeltaTime; frames++; } fire = aim = false; W("helicopter " + had + " to " + heli.health + " after " + (first - w.ammo) + " rounds, dead " + heli.dead + (frames > 0 ? ", frame " + (sum / frames * 1000f).ToString("0.0") + " ms" : "")); Remove(heli);
+    }
+    IEnumerator Side(Camera o, Vector3 p, Vector3 to, string n) { o.transform.position = p; o.transform.LookAt(to); o.enabled = true; yield return null; yield return Shot(n); o.enabled = false; }
+    static string Hands(Actor a, Seat s) { var an = a.animator; if (an == null || !an.isHuman) return "unknown"; return Vector3.Distance(an.GetBoneTransform(HumanBodyBones.LeftHand).position, s.handTargetL.position).ToString("0.00") + " and " + Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightHand).position, s.handTargetR.position).ToString("0.00") + " m"; }
+    // Our hand grenades (GUNLAB=grenades): in the hand, the throw picture by picture, the flight, the blast on a soldier 5 and one 9 m from it, the next one. Then the enemy's in a soldier's hand.
+    IEnumerator Grenades(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- grenades"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Grenades"); var look = Quaternion.Euler(0f, 40f, 0f);
+        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Frag"); W("entry " + e.name + ", ours " + AccessTools.Method(type, "Is").Invoke(null, new object[] { e }) + ", called " + AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Called").Invoke(null, new object[] { e.name }));
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+        yield return new WaitForSeconds(2.5f); var w = me.activeWeapon; if (w == null) { W("no weapon"); yield break; }
+        W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", " + w.configuration.projectilePrefab.name); foreach (var f in w.GetComponentsInChildren<MeshFilter>(true)) W("  " + f.name + ": " + (f.sharedMesh != null ? f.sharedMesh.name : "-"));
+        yield return Shot("gr-a-hand");
+        for (int n = 0; n < 2; n++)
+        {
+            fire = true; yield return new WaitForSeconds(.1f); fire = false; GrenadeProjectile p = null; float t = 0f; int k = 0;
+            while (t < 1.4f) { yield return new WaitForSeconds(.12f); t += .12f; if (n == 0) yield return Shot("gr-b-throw-" + (++k).ToString("00")); if (p == null) p = FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(); }
+            if (p == null) { W("NOTHING THROWN"); continue; } W("thrown: " + p.name + ", mesh " + p.GetComponent<MeshFilter>().sharedMesh.name + ", fuse " + p.configuration.lifetime); W("levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name.StartsWith("Reloaded") && x.name.EndsWith("_lever")));
+            while (p != null && p.enabled && p.configuration.lifetime - t > .8f) { yield return null; t += Time.deltaTime; }
+            var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(1).ToArray(); var at = p.transform.position; float far = n == 0 ? 5f : 9f; W("lies " + Vector3.Distance(at, me.transform.position).ToString("0") + " m away");
+            foreach (var a in foes) { if (!a.dead) a.KillSilently(); a.SpawnAt(at + look * Vector3.back * far + Vector3.up * .3f, look); } yield return Shot("gr-c-lies-" + n);
+            while (p != null && p.enabled && t < 6f) { yield return null; t += Time.deltaTime; } yield return Shot("gr-d-blast-" + n); yield return new WaitForSeconds(.3f); foreach (var a in foes) W("soldier at " + Vector3.Distance(at, a.Position()).ToString("0.0") + " m: " + (a.dead ? "dead" : "health " + a.health.ToString("0")));
+            W("went off " + t.ToString("0.00") + " s after the button, left " + w.ammo + "/" + w.spareAmmo); yield return Shot("gr-e-next-" + n); yield return new WaitForSeconds(1f);
+        }
+        // What the enemy gets on our own maps, dressed by hand here: seen close from the side.
+        var foe = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.team != me.team); if (foe == null) yield break; if (!foe.dead) foe.KillSilently(); yield return new WaitForSeconds(.5f);
+        foe.SpawnAt(me.transform.position + look * new Vector3(.3f, .2f, 2f), look * Quaternion.Euler(0f, 180f, 0f), new WeaponManager.LoadoutSet { gear1 = e }); yield return new WaitForSeconds(.2f); var his = foe.weapons.FirstOrDefault(x => x != null); if (his == null) { W("he has none"); yield break; }
+        AccessTools.Method(type, "Dress").Invoke(null, new object[] { his, foe, e, AccessTools.Field(AccessTools.TypeByName("RavenfieldController.GrenadeSpec"), "Rgd5").GetValue(null) }); W("his: " + his.displayName + ", " + his.configuration.projectilePrefab.name); yield return Shot("gr-f-enemy-1"); yield return new WaitForSeconds(.6f); yield return Shot("gr-f-enemy-2");
+    }
+
+    // Our C4 and Claymore (GUNLAB=gadgets): in the hand, putting one down, how it lies there, the firing device, the blast on soldiers in front, beside and behind; then a mine an enemy walks into.
+    IEnumerator Gadgets(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- gadgets"); var me = LocalPlayer.actor; var type = AccessTools.TypeByName("RavenfieldController.Gadgets"); var look = Quaternion.Euler(0f, 40f, 0f); var eye = new GameObject("lab eye").AddComponent<Camera>(); eye.enabled = false; eye.fieldOfView = 40f; eye.nearClipPlane = .02f;
+        foreach (string name in new[] { "C4", "Reloaded Claymore" })
+        {
+            bool mine = name != "C4"; string n = mine ? "ga-mine" : "ga-c4"; var e = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == name); if (e == null) { W("NO ENTRY " + name); continue; }
+            W("entry " + e.name + ", hidden " + e.hidden + ", slot " + e.slot + ", ours " + AccessTools.Method(type, "Is").Invoke(null, new object[] { e }) + ", yours " + AccessTools.Method(typeof(LoadoutUi), "CanUseWeaponEntry").Invoke(null, new object[] { e }) + ", called " + AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Called").Invoke(null, new object[] { e.name }));
+            if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+            yield return new WaitForSeconds(2.5f); var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }
+            W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", " + w.configuration.projectilePrefab.name); foreach (var f in w.GetComponentsInChildren<MeshFilter>(true)) W("  " + f.name + ": " + (f.sharedMesh != null ? f.sharedMesh.name : "-")); yield return Shot(n + "-a-hand");
+            for (int k = 0; k < (mine ? 2 : 1); k++)
+            {
+                RemoteDetonatedProjectile p = null; fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 11; q++) { yield return new WaitForSeconds(.12f); if (k == 0 && q < 7) yield return Shot(n + "-b-down-" + q); if (p == null) p = FindObjectsOfType<RemoteDetonatedProjectile>().FirstOrDefault(x => x.name.Contains("Reloaded")); }
+                if (p == null) { W("NOTHING PUT DOWN"); continue; } yield return new WaitForSeconds(1f); var t = p.transform; var at = t.position; var ahead = Quaternion.LookRotation(Vector3.ProjectOnPlane(mine ? t.forward : look * Vector3.forward, Vector3.up)); W("lies at " + Vector3.Distance(at, me.Position()).ToString("0.0") + " m, off your view by " + Vector3.Angle(ahead * Vector3.forward, look * Vector3.forward).ToString("0") + " degrees, moving " + p.enabled + ", scale " + t.lossyScale.ToString("F2"));
+                if (k == 0) { yield return Side(eye, at + ahead * new Vector3(.35f, .25f, .8f), at, n + "-c-front"); yield return Side(eye, at + ahead * new Vector3(-.4f, .35f, -.7f), at, n + "-c-back"); }
+                // k = 0: three soldiers, then the firing device. k = 1: one is set down in front of the mine and must set it off.
+                var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(k == 0 ? 3 : 1).ToArray(); var spots = k == 1 ? new[] { new Vector3(0f, 0f, 5f) } : mine ? new[] { new Vector3(0f, 0f, 12f), new Vector3(9f, 0f, 2f), new Vector3(1f, 0f, -9f) } : new[] { new Vector3(0f, 0f, 6f), new Vector3(0f, 0f, 14f), new Vector3(24f, 0f, 0f) };
+                if (k == 0) { me.SetHealth(5000f); } yield return new WaitForSeconds(mine ? 3f : .5f); for (int q = 0; q < foes.Length; q++) { if (!foes[q].dead) foes[q].KillSilently(); var g = at + ahead * spots[q]; RaycastHit h; if (Physics.Raycast(g + Vector3.up * 20f, Vector3.down, out h, 50f, 1)) g = h.point; foes[q].SpawnAt(g + Vector3.up * .2f, look); }
+                if (k == 0) { aim = true; yield return new WaitForSeconds(.6f); yield return Shot(n + "-d-device"); fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 5; q++) { yield return Shot(n + "-e-blast-" + q); yield return new WaitForSeconds(.12f); } aim = false; } else { yield return new WaitForSeconds(.5f); yield return Shot(n + "-f-tripped"); }
+                yield return new WaitForSeconds(.5f); for (int q = 0; q < foes.Length; q++) W("soldier at " + spots[q] + ": " + (foes[q].dead ? "dead" : "health " + foes[q].health.ToString("0"))); W("gone off: " + (p == null || !p.GetComponent<MeshRenderer>().enabled) + ", your health " + me.health.ToString("0") + ", left " + w.ammo + "/" + w.spareAmmo); yield return Shot(n + "-g-next-" + k); yield return new WaitForSeconds(1f);
+            }
+        }
+        Destroy(eye.gameObject);
+    }
 
     // The Javelin: carried, every view of its sight, the lock closing in, the shot, the flight from behind it, what is left of the tank, the next missile.
     IEnumerator Javelin(int nr, bool top, Vector3 from)
@@ -90,9 +249,10 @@ public class GunLab : BaseUnityPlugin
     IEnumerator At4(int nr, string build, Vector3 from)
     {
         aim = fire = prone = false; W("--- " + nr + ": " + build); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
-        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == (build.StartsWith("rpg7:") ? "Carl Gustav" : "SMAW")); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        bool six = build.StartsWith("m32:");        // the M32: its sight is set for 100 m; first two rounds to load, then all six
+        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == (six ? "Thumper" : build.StartsWith("rpg7:") ? "Carl Gustav" : "SMAW")); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
         var look = Quaternion.identity; var at = from; bool found = false; RaycastHit h;
-        foreach (float far in new[] { 200f, 160f, 120f, 240f }) for (int a = 0; a < 360 && !found; a += 5)
+        foreach (float far in six ? new[] { 100f, 110f, 90f } : new[] { 200f, 160f, 120f, 240f }) for (int a = 0; a < 360 && !found; a += 5)
         {
             look = Quaternion.Euler(0f, a, 0f); var q = from + look * Vector3.forward * far; if (!Physics.Raycast(q + Vector3.up * 150f, Vector3.down, out h, 400f, 1) || h.normal.y < .95f) continue; at = h.point;
             found = !Physics.Linecast(from + Vector3.up * 1.6f, at + Vector3.up * 1.5f, 1); if (found) W("tank " + far + " m away at " + a + " degrees");
@@ -108,7 +268,7 @@ public class GunLab : BaseUnityPlugin
         for (int n = 1; n <= (build.Contains("pg7,") ? 3 : 2); n++)
         {
             aim = true; for (t = 0f; t < 1.2f; t += Time.deltaTime) { Aim(ctrl, tank); yield return null; } W("aimed: gun shift " + w.transform.localPosition.ToString("F4") + ", main fov " + ctrl.fpCamera.fieldOfView); yield return Shot(nr + "-c" + n + "-aiming");
-            float had = tank.health; fire = true; yield return null; yield return null; fire = false; var m = FindObjectsOfType<Rocket>().FirstOrDefault(x => x.enabled); W("rocket: " + (m != null ? m.name + ", ours " + (m.GetComponent<MeshFilter>().sharedMesh != null ? m.GetComponent<MeshFilter>().sharedMesh.name : "no mesh") : "none")); yield return Shot(nr + "-d" + n + "-fired");
+            float had = tank.health; fire = true; yield return null; yield return null; fire = false; var m = FindObjectsOfType<ExplodingProjectile>().FirstOrDefault(x => x.enabled); W("rocket: " + (m != null ? m.name + ", ours " + string.Join(", ", m.GetComponentsInChildren<MeshFilter>().Where(x => x.sharedMesh != null).Select(x => x.sharedMesh.name).ToArray()) : "none")); yield return Shot(nr + "-d" + n + "-fired");
             var last = Vector3.zero; float flew = 0f; bool seen = false; var cam = new GameObject("chase").AddComponent<Camera>(); cam.CopyFrom(ctrl.fpCamera); cam.fieldOfView = 40f; cam.depth = 50f; cam.enabled = false; aim = false;
             while (m != null && m.enabled && flew < 5f)
             {
@@ -116,8 +276,8 @@ public class GunLab : BaseUnityPlugin
                 flew += Time.deltaTime; yield return null;
             }
             Destroy(cam.gameObject); W("flew " + flew.ToString("0.00") + " s, ended " + Vector3.Distance(from, last).ToString("0") + " m out, " + (tank != null ? (last - tank.targetLockPoint.position).ToString("F1") + " from the tank's middle; tank " + had + " to " + tank.health.ToString("0") + ", dead " + tank.dead : "tank gone"));
-            if (!w.reloading && w.ammo == 0) w.Reload(); W("reloading " + w.reloading); float s = 0f; int k = 0;
-            foreach (float when in build.StartsWith("rpg7:") ? new[] { .1f, .3f, .55f, 1f, 1.4f, 1.9f, 2.2f, 2.6f, 2.9f, 3.15f, 3.4f, 3.7f, 4f, 4.3f } : new[] { .2f, .45f, .6f, .74f, .9f, 1.2f, 1.5f, 1.8f, 2.2f, 2.7f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot(nr + "-f" + n + "-next-" + k++.ToString("00")); W("  " + s.ToString("0.00") + " s: gun " + hands.transform.InverseTransformPoint(w.GetComponentsInChildren<Transform>(true).First(x => x.name == "Hand.R").position).ToString("F2")); }
+            if (six) w.ammo = n == 1 ? 4 : 0; if (!w.reloading && (six || w.ammo == 0)) w.Reload(); W("reloading " + w.reloading); float s = 0f; int k = 0;
+            foreach (float when in six ? (n == 1 ? new[] { .2f, .4f, .6f, .8f, 1f, 1.15f, 1.3f, 1.5f, 1.7f, 1.9f, 2.1f, 2.3f, 2.5f, 2.7f, 2.9f } : new[] { .5f, 1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4f, 4.5f, 4.8f, 5f, 5.2f, 5.4f }) : build.StartsWith("rpg7:") ? new[] { .1f, .3f, .55f, 1f, 1.4f, 1.9f, 2.2f, 2.6f, 2.9f, 3.15f, 3.4f, 3.7f, 4f, 4.3f } : new[] { .2f, .45f, .6f, .74f, .9f, 1.2f, 1.5f, 1.8f, 2.2f, 2.7f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot(nr + "-f" + n + "-next-" + k++.ToString("00")); W("  " + s.ToString("0.00") + " s: gun " + hands.transform.InverseTransformPoint(w.GetComponentsInChildren<Transform>(true).First(x => x.name == "Hand.R").position).ToString("F2")); }
             while ((w.reloading || w.ammo == 0) && s < 8f) { yield return null; s += Time.deltaTime; } W("next tube after " + s.ToString("0.00") + " s, ammo " + w.ammo + "/" + w.spareAmmo); yield return Shot(nr + "-g" + n + "-loaded"); LeftHand(w, "after change " + n); if (tank == null || tank.dead) break;
         }
         var drop = GameObject.Find("Reloaded empty tube"); W("empty tube: " + (drop != null ? drop.transform.position.ToString("F2") + ", player " + me.Position().ToString("F2") : "none"));
@@ -169,7 +329,14 @@ public class GunLab : BaseUnityPlugin
             "m240:m240irons,m240hider,m240,none,none,soft100,m240,black,own", "m240:pas13,m240hider,m240,vgrip,laser,soft100,m240,black,own", "m240:mgo,m240hider,m240,none,both,can200,m240,tan,sand", "m240:holo,m240silencer,m240short,agrip,light,belt50,m240slide,black,own",
             "m16:combat,hider,m16,none,none,30,m16,black,gray", "m16:carry,hider,m16round,m16bayonet,none,30,m16,black,gray", "m16:combat,hider,m16,launcher,laser,30,m16,black,gray", "m16:holomag,silencer,m16,vgrip,both,p30,light,night,gun", "m16:combat,hider,m16bare,none,none,30,m16,black,gray",
             "svd:pso,svdhider,svd,none,none,svd10,svdwood,black,own", "svd:svdirons,svdhider,svd,svdbayonet,none,svd10,svdwood,black,own", "svd:posp,svdsilencer,svdblack,svdbipod,none,svd20,svdblack,black,own", "svd:kobra,svdcone,svds,akgrip,akboth,svd10,svdfold,black,own", "svd:mk5,svdhider,svdblack,svdbipod,none,svd10,svdblack,olive,own",
-            "rpd:rpdirons,rpdnut,rpd,rpdbipod,none,rpddrum,rpdwood,black,own", "rpd:rpdirons,rpdnut,rpdshort,none,none,rpdbelt,rpdwood,black,own", "rpd:kashtan,rpdnut,rpd,rpdbipod,none,rpdbag,rpdwood,black,own", "rpd:kobra,rpdnut,rpdshortblack,akgrip,akboth,rpddrum,rpdfold,black,own", "rpd:pso,rpdsilencer,rpdblack,rpdbipod,none,rpddrum,rpdblack,night,gun" };        // 78 to 82: the RPD, on the M1 GARRET. 73 to 77: the Dragunov, on the RECON LRR. 68 to 72: the M16A4 (72: bare rails), on the PATRIOT TAC; each counts its bursts. 64 to 67: the M240B, on the SUPERNOVA; 65 looks at a soldier and a jeep or whatever stands near through the heat sight. 60 to 63: the RPG-7, on the SLAM-R. 57 to 59: the AT4, on the DAGGER. 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
+            "rpd:rpdirons,rpdnut,rpd,rpdbipod,none,rpddrum,rpdwood,black,own", "rpd:rpdirons,rpdnut,rpdshort,none,none,rpdbelt,rpdwood,black,own", "rpd:kashtan,rpdnut,rpd,rpdbipod,none,rpdbag,rpdwood,black,own", "rpd:kobra,rpdnut,rpdshortblack,akgrip,akboth,rpddrum,rpdfold,black,own", "rpd:pso,rpdsilencer,rpdblack,rpdbipod,none,rpddrum,rpdblack,night,gun",
+            "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own", "pm:pistoldot,pmmuzzle,pm,none,pmlight,pm8,pmwood,black,own", "pm:pmirons,pmsilencer,pm,none,pmlaser,pm12,pmblack,black,own", "pm:pistoldot,pmsilencer,pm,none,none,pm12,pmbrown,woodland,own",
+            "m32:m2a1,m32muzzle,m32,vgrip,none,m32hedp,light,own,own", "m32:holo,m32muzzle,m32short,agrip,both,m32he,wide,black,own", "m32:micro,m32muzzle,m32,none,laser,m32smoke,light,own,own",
+            "pkm:pkmirons,pkmhider,pkm,none,none,pkmbox,pkmwood,black,own", "pkm:pso,pkmhider,pkp,none,none,pkmbox,pkmblack,black,own", "pkm:kashtan,pkmhider,pkmblack,none,none,pkmcan,pkmblack,black,own", "pkm:kobra,pkmhider,pkmshort,akgrip,akboth,pkmbelt,pkmfold,black,own", "pkm:pso,pkmsilencer,pkmshort,none,none,pkmbox,pkmblack,night,gun",
+            "mk18:holo,hider,mk18,none,none,p30,crane,black,own", "mk18:irons,mk18silencer,mk18black,vgrip,both,p30,light,night,gun", "mk18:reddot,hider,mk18mod0,launcher,laser,30,crane,black,own",
+            "val:valirons,valmuzzle,val,none,none,val20,valfold,black,own", "val:pso,valmuzzle,val,none,none,val10,vsswood,black,own", "val:kobra,valmuzzle,val,akgrip,akboth,val30,valfold,black,own", "val:holo,valmuzzle,val,agrip,laser,val20,vssblack,woodland,own",
+            "scar:combat,scarhider,scar,none,none,scar20,scar,own,own", "scar:scarirons,scarhider,scarcqc,vgrip,laser,scar10,scarslid,own,own", "scar:mk5,scarbrake,scarlong,bipod,none,scar20,scarfixed,own,own", "scar:holo,scarhider,scar,launcher,both,scar20,scar,own,own", "scar:specter,scarsilencer,scar,agrip,both,scar20,scar,night,gun",
+            "saiga:saigairons,saigahider,saiga,none,none,saiga8,saigasolid,black,own", "saiga:kobra,saigabrake,saiga,akgrip,akboth,saigadrum,saigafold,black,own", "saiga:saigairons,saigachoke,saigahunt,none,none,saiga5,saigawood,black,own", "saiga:holo,saigasilencer,saigalong,vgrip,laser,saiga10,saigaslide,woodland,gun" };        // 107 to 110: the Saiga-12. 102 to 106: the SCAR-H, in its own place in the list. 98 to 101: the AS Val, on the QUICKSILVER. 95 to 97: the Mk 18, on the JOLT-20-S. 90 to 94: the PKM, on the GREASER. 83 to 86: the Makarov, on the INGRESS 700. 87 to 89: the M32, on the Thumper: a tank 100 m away. 78 to 82: the RPD, on the M1 GARRET. 73 to 77: the Dragunov, on the RECON LRR. 68 to 72: the M16A4 (72: bare rails), on the PATRIOT TAC; each counts its bursts. 64 to 67: the M240B, on the SUPERNOVA; 65 looks at a soldier and a jeep or whatever stands near through the heat sight. 60 to 63: the RPG-7, on the SLAM-R. 57 to 59: the AT4, on the DAGGER. 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
@@ -178,15 +345,23 @@ public class GunLab : BaseUnityPlugin
         var nova = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "L85 _SA80");
         var tac = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15 Spec Ops");
         var garret = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Garand");
+        var greaser = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Grease Gun");
+        var jolt = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Ingram M10");
+        var quick = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Quicksilver");
+        var scar = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Reloaded SCAR-H"); W("the SCAR-H's place: hidden " + scar.hidden + ", number " + scar.nameHash + ", in the army " + GameManager.instance.gameInfo.team[me.team].IsWeaponEntryAvailable(scar) + ", yours " + AccessTools.Method(typeof(LoadoutUi), "CanUseWeaponEntry").Invoke(null, new object[] { scar }) + ", same name " + WeaponManager.instance.allWeapons.Count(x => x.name == scar.name) + ", same number " + WeaponManager.instance.allWeapons.Count(x => x.nameHash == scar.nameHash));
         var recon = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "RFB");
         var rk = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AK");
         var defender = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "sniper");
         var ripcord = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "PP90");
         var automatico = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Beretta");
         var eagle = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Shotgun");
+        var ingress = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Walther_ppk");
         var pistol = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "S-IND7");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
+        if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
+        if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
+        if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {
             if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 8) continue;
@@ -194,10 +369,10 @@ public class GunLab : BaseUnityPlugin
             if (builds[i].StartsWith("javelin:")) { guns.Value = true; yield return Javelin(i + 1, builds[i] == "javelin:top", from); continue; }
             if (ours) build.SetValue(null, parse.Invoke(null, new object[] { builds[i], null }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
-            if (builds[i].StartsWith("at4:") || builds[i].StartsWith("rpg7:")) { yield return At4(i + 1, builds[i], from); continue; }
+            if (builds[i].StartsWith("at4:") || builds[i].StartsWith("rpg7:") || builds[i].StartsWith("m32:")) { yield return At4(i + 1, builds[i], from); continue; }
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
-            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("rpd:") ? garret : builds[i].StartsWith("svd:") ? recon : builds[i].StartsWith("m16:") ? tac : builds[i].StartsWith("m590:") ? eagle : builds[i].StartsWith("skorpion:") ? automatico : builds[i].StartsWith("mp5:") ? ripcord : builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m240:") ? nova : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("saiga:") ? WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Reloaded Saiga-12") : builds[i].StartsWith("scar:") ? scar : builds[i].StartsWith("val:") ? quick : builds[i].StartsWith("mk18:") ? jolt : builds[i].StartsWith("pm:") ? ingress : builds[i].StartsWith("rpd:") ? garret : builds[i].StartsWith("pkm:") ? greaser : builds[i].StartsWith("svd:") ? recon : builds[i].StartsWith("m16:") ? tac : builds[i].StartsWith("m590:") ? eagle : builds[i].StartsWith("skorpion:") ? automatico : builds[i].StartsWith("mp5:") ? ripcord : builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m240:") ? nova : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
             try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
             yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
             var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }

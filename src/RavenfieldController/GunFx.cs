@@ -146,10 +146,11 @@ namespace RavenfieldController
             if (along) GunFxModel.InView(g.Kind, mounted, aiming, scope, out share, out thick, out life);
             if (burns && !scope) Burn(g.Kind, muzzle, f, mine, false, 0f, d);
             if (d < GasRange && (own || gas.Count < MaxGas * .7f)) Puff(g.Kind, at, f, k, along ? share : own || d < 25f ? .8f : d < 60f ? .5f : .3f, thick, life, g.Heat);
-            if (rocket && !mounted)
+            float tube = mounted ? MountTubes.Long(w) : 1.1f;      // 0 = not one of our launchers: a vehicle's rocket pods keep their own look
+            if (rocket && tube > 0f)
             {
                 // out of the back, unless there is a wall right behind
-                const float tube = 1.1f; var rear = muzzle.position - f * tube;
+                var rear = muzzle.position - f * tube;
                 if (!Physics.Raycast(rear, -f, .8f, 1))
                 {
                     Burn(GunFlash.Backblast, muzzle, f, mine, true, tube, d);

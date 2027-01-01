@@ -113,7 +113,16 @@ namespace RavenfieldController
 
             [HarmonyPatch(typeof(ExplodingProjectile), "Explode")]
             [HarmonyPostfix]
-            static void Done(ExplodingProjectile __instance) { if (flying.Count > 0) flying.Remove(__instance); }
+            static void Done(ExplodingProjectile __instance) { if (flying.Count > 0) flying.Remove(__instance); MountTubes.Ended(__instance); }
+
+            // The missile's own number is put back after every frame.
+            [HarmonyPatch(typeof(WireGuidedMissile), "UpdatePosition")]
+            [HarmonyPrefix]
+            static void Steer(WireGuidedMissile __instance, out float __state) { __state = __instance.correctionGain; __instance.correctionGain = ShotPathModel.Gain(__state, __instance.configuration.speed, Time.deltaTime); }
+
+            [HarmonyPatch(typeof(WireGuidedMissile), "UpdatePosition")]
+            [HarmonyPostfix]
+            static void Steered(WireGuidedMissile __instance, float __state) { __instance.correctionGain = __state; }
         }
     }
 }

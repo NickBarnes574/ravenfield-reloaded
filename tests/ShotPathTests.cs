@@ -33,6 +33,10 @@ static class ShotPathTests
         Eq(0f, M.Extra(.007f, .02f), "a gun that scatters enough stays as it is");
         Ok(Math.Abs(M.Extra(.007f, .003f) - .004f) < 1e-6f, "only what is missing is added");
 
+        // A wire-guided missile off the gun's line comes back to it, however long a frame takes
+        Eq(.1f, M.Gain(.1f, 250f, .0125f), "a normal frame steers as the game does"); Eq(.1f, M.Gain(.1f, 250f, 0f), "no time, no change");
+        foreach (float dt in new[] { .0125f, .05f, .1f, .3f }) { float off = 1f; for (int i = 0; i < 20; i++) { float next = off - off * M.Gain(.1f, 250f, dt) * 250f * dt; Ok(next > -1e-4f && next <= off + 1e-4f, "never past the line at " + dt); off = next; } Ok(off < .01f, "back on the line at " + dt); }
+
         // The path
         var r = new Random(5); float widest = 0f, lowest = 0f, slip = 0f, sum = 0f, apart = 0f; int n = 0; float lx = 0f, ly = 0f;
         for (int i = 0; i < 300; i++)

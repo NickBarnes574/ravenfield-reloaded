@@ -76,6 +76,9 @@ namespace RavenfieldController
         // lets it fall 1.2 m meanwhile, so a level shot over flat ground burst just ahead of the shooter. It keeps this share of the fall.
         public const float CoastFall = .2f;
         public static float CoastLift(float gravity, float dt) { return gravity * (1f - CoastFall) * dt; }      // upward speed to give back each frame
+        // A wire-guided missile goes back to the gun's line by this much of its distance from it, each frame, as the game has it: gain * speed * time.
+        // Over 1 it overshoots, over 2 it swings wider and wider. At 250 m/s that is a frame of 40 and of 80 ms, so one long frame threw it meters off. At most all the way back.
+        public static float Gain(float own, float speed, float dt) { float step = speed * dt; return step <= 0f ? own : Math.Min(own, 1f / step); }
         public const float LowDip = .6f;       // the most a shot from the ground goes below its line, in meters
         public const float Slope = .05f;       // how fast the twist opens: about 5 cm per meter flown
         public const float MaxSlip = .15f;     // sideways speed as a share of the flying speed
