@@ -71,13 +71,14 @@ public class GunLab : BaseUnityPlugin
         step.Invoke(zoom, new object[] { 1 }); for (t = 0f; t < 4f && !(w.targetTracker != null && w.targetTracker.TargetIsLocked()); t += Time.deltaTime) { Aim(ctrl, tank); yield return null; } W("locked: " + (w.targetTracker != null && w.targetTracker.TargetIsLocked()) + " after " + t.ToString("0.0") + " s more"); yield return Shot(nr + "-g-locked");
         float sum = 0f; for (int q = 0; q < 60; q++) { Aim(ctrl, tank); yield return null; sum += Time.unscaledDeltaTime; } W("frame in the heat view " + (sum / 60f * 1000f).ToString("0.0") + " ms");
         float had = tank.health; fire = true; yield return null; yield return null; fire = false; var m = FindObjectsOfType<TargetSeekingMissile>().FirstOrDefault(); W("missile: " + (m != null ? m.name : "none")); yield return Shot(nr + "-h-fired");
-        float high = 0f, flew = 0f; bool shot1 = false, shot2 = false; var cam = new GameObject("chase").AddComponent<Camera>(); cam.CopyFrom(ctrl.fpCamera); cam.fieldOfView = 50f; cam.depth = 50f; cam.enabled = false; aim = false;
+        var last = Vector3.zero; float high = 0f, flew = 0f; bool shot1 = false, shot2 = false; var cam = new GameObject("chase").AddComponent<Camera>(); cam.CopyFrom(ctrl.fpCamera); cam.fieldOfView = 50f; cam.depth = 50f; cam.enabled = false; aim = false;
         while (m != null && m.enabled && flew < 12f)
         {
-            high = Mathf.Max(high, m.transform.position.y - from.y); cam.transform.position = m.transform.position - m.transform.forward * 3f + Vector3.up * .8f; cam.transform.rotation = m.transform.rotation;
+            last = m.transform.position; high = Mathf.Max(high, last.y - from.y); cam.transform.position = m.transform.position - m.transform.forward * 3f + Vector3.up * .8f; cam.transform.rotation = m.transform.rotation;
             if (flew > .25f && !shot1) { shot1 = true; cam.enabled = true; yield return null; yield return Shot(nr + "-i-flight"); cam.enabled = false; yield return null; yield return Shot(nr + "-j-launcher-away"); } else if (flew > 2f && !shot2) { shot2 = true; cam.enabled = true; yield return null; yield return Shot(nr + "-k-flight"); cam.enabled = false; }
             flew += Time.deltaTime; yield return null;
         }
+        string near = string.Join(", ", Physics.OverlapSphere(last, 3f).Select(x => x.name).Distinct().Take(6).ToArray()); W("ended " + Vector3.Distance(from, last).ToString("0") + " m out, " + (last.y - from.y).ToString("0.0") + " m above the start, beside: " + near);
         W("flew " + flew.ToString("0.0") + " s, highest " + high.ToString("0") + " m; tank " + had + " to " + (tank != null ? tank.health.ToString("0") : "gone") + ", dead " + (tank == null || tank.dead)); Destroy(cam.gameObject);
         float s = 0f; while ((w.reloading || w.ammo == 0) && s < 8f) { yield return null; s += Time.deltaTime; } W("next missile " + s.ToString("0.0") + " s later, ammo " + w.ammo + "/" + w.spareAmmo); yield return Shot(nr + "-l-loaded");
         aim = true; yield return new WaitForSeconds(1f); yield return Shot(nr + "-m-wreck-in-heat"); aim = false; yield return new WaitForSeconds(.6f);

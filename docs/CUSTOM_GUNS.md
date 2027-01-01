@@ -271,7 +271,13 @@ The game's tank has 4000 health, its attack helicopter 2100, the APC 1900, a jee
 - The heat view needs no shader of its own: a pane multiplies the picture with green, then soldiers and vehicles are drawn on top with the engine's plain color shader and the world's depth. They show through smoke, not through walls. Only the low-poly smoke needs help: it writes no depth while the view is on. It is only drawing: soldiers see you no better or worse.
 - Off with `Game.CustomGuns`, and in co-op, like our guns: then it is the game's SCALPEL.
 
-Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=32,33` puts a tank in front of you and fires once from above and once straight. To check there: both hands on the grips, the view not blocked, eyepiece at the eye, the heat view (colors, at night with `GUNLAB_NIGHT=1`, soldiers and vehicles bright, through smoke, not through walls, normal picture after lowering it), lock box on the tank, tank dead from above and alive straight on, the missile leaves the tube forward, tube empty after the shot and full after the reload, the outside view (`JavelinModel.Shoulder` was measured without the game's mesh), the picture in the weapon list, frame time in the heat view.
+First run (0.85.20.472, docs/weapons/tests/javelin-ak-0.85.20.472.txt in the project files): lock, flight and hit from above work by day and night, 11.6 to 12 ms in the heat view. Changed after it, not run yet:
+- Carried, it is further out, lower and turned (`JavelinModel.Low`, `LowTurn`), because the sight unit covered the lower right and no hand showed. The arms are too short for that, so their shoulders come forward below the view.
+- Heat: the world is darker and even a parked vehicle is brighter than white sand in the sun.
+- The lock box stays between the words (`BoxTop`, `BoxBottom`), and the words have a dark plate behind them for a bright sky.
+- Not changed: a soldier on the move holds it across the chest. That is the game's own pose for launchers (`pose` 2), which `SoldierMoves` leaves alone; the game brings it to the shoulder to aim. Not seen yet with ours.
+
+`GUNLAB=32,33` puts a tank in front of you and fires once from above and once straight. To check there: both hands on the grips, the view not blocked, eyepiece at the eye, the heat view (colors, at night with `GUNLAB_NIGHT=1`, soldiers and vehicles bright, through smoke, not through walls, normal picture after lowering it), lock box on the tank, tank dead from above and alive straight on, the missile leaves the tube forward, tube empty after the shot and full after the reload, the outside view (`JavelinModel.Shoulder` was measured without the game's mesh), the picture in the weapon list, frame time in the heat view.
 
 ## Our own binoculars
 
