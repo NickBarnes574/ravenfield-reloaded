@@ -2,6 +2,8 @@
 
 Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the Bacon Loadout Editor. First gun: the PATRIOT as our own M4.
 
+Guns on a stand (the M2): [MOUNTED_GUNS.md](MOUNTED_GUNS.md).
+
 | File | What |
 | --- | --- |
 | `GunKitModel.cs` | slots, parts, their numbers, what fits together, saved builds (pure, `tests/GunKitTests.cs`) |

@@ -244,6 +244,7 @@ namespace RavenfieldController
         }
 
         // A model that is not a part of a gun (Binoculars.cs), in its own colors.
+        internal static bool HasPiece(string file, string name) { return Model(file).Pieces.ContainsKey(name); }
         internal static Mesh Loose(string file, string name, Func<Vector3, Vector3> turned)
         {
             var p = Model(file).Pieces[name]; var v = new Vector3[p.Count]; var n = new Vector3[p.Count]; var uv = new Vector2[p.Count];
@@ -495,7 +496,7 @@ namespace RavenfieldController
             c.damage = b.Direct; c.balanceDamage = g.Balance; c.impactForce = g.Push; c.speed = speed; c.dropoffEnd = g.Far; c.lifetime = 6f;
             if (g.Hard) { var p = go.GetComponent<Projectile>(); p.autoAssignArmorDamage = false; p.armorDamage = Vehicle.ArmorRating.HeavyArms; c.piercing = true; }
             if (b.Gun.Rocket != null) { Flying(go, b); c.lifetime = 15f; return rounds[key] = go; }
-            c.damageDropOff = new AnimationCurve(Straight(0f, 1f, 0f, 0f), Straight(g.Full / g.Far, 1f, 0f, (g.Least - 1f) / (1f - g.Full / g.Far)), Straight(1f, g.Least, (g.Least - 1f) / (1f - g.Full / g.Far), 0f));
+            c.damageDropOff = Falling(g);
             return rounds[key] = go;
         }
         // A launcher's rocket: our model and blast. Smoke, explosion and the sway of its flight stay those of the game's round it is copied from.
@@ -517,6 +518,8 @@ namespace RavenfieldController
             Fitted f; r = new BlastReach(); if (w == null || !guns.TryGetValue(w, out f) && !mates.TryGetValue(w, out f) || f.B.Rocket == null || f.B.Rocket.Kill <= 0f) return false;
             r = new BlastReach(f.B.Rocket.Kill, f.B.Rocket.End); return true;
         }
+        // How a round weakens on its way, for the game.
+        internal static AnimationCurve Falling(GunShots g) { float fall = (g.Least - 1f) / (1f - g.Full / g.Far); return new AnimationCurve(Straight(0f, 1f, 0f, 0f), Straight(g.Full / g.Far, 1f, 0f, fall), Straight(1f, g.Least, fall, 0f)); }
         static Keyframe Straight(float x, float y, float before, float after) { return new Keyframe(x, y, before, after); }
 
         // The M26 shoots like the game's own shotgun: its pellets, spread, kick and sound.
