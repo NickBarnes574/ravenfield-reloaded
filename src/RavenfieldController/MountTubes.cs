@@ -64,6 +64,20 @@ namespace RavenfieldController
             c.effInfantry = c.effInfantryGroup = Weapon.Effectiveness.No; if (!m.Tube.Air) c.effAir = c.effAirFastMover = Weapon.Effectiveness.No;      // no soldier spends a missile on a man on foot, and the enemy's none on your helicopter
         }
 
+        // Where one of our missiles ended, for the log: how far out, how far from the line the gun points along by then, and on what.
+        static int told;
+        internal static void Ended(ExplodingProjectile p)
+        {
+            try
+            {
+                var w = p is WireGuidedMissile ? p.sourceWeapon as MountedStabilizedTurret : null; if (w == null || Long(w) <= 0f || told++ > 60) return;
+                var at = p.transform.position; var off = w.configuration.muzzles[0].InverseTransformPoint(at); var on = new List<string>();
+                foreach (var c in Physics.OverlapSphere(at, .6f, ~0, QueryTriggerInteraction.Ignore)) { var v = c.GetComponentInParent<Vehicle>(); string n = v != null ? v.name + " (health " + v.health.ToString("0") + ")" : c.name; if (!on.Contains(n) && on.Count < 4) on.Add(n); }
+                Plugin.Log.LogInfo("[Mounts] " + w.displayName + " missile of " + (p.killCredit == null ? "nobody" : p.killCredit.aiControlled ? p.killCredit.name : "you") + " ended " + off.z.ToString("0") + " m out, " + off.x.ToString("0.0") + " m right and " + off.y.ToString("0.0") + " m above the line of the launcher, on " + (on.Count > 0 ? string.Join(", ", on.ToArray()) : "nothing"));
+            }
+            catch (Exception e) { told = 1000; Plugin.Log.LogWarning("[Mounts] no more lines about missiles: " + e.Message); }
+        }
+
         // From the muzzle to the rear end, for the blast out of the back (GunFx); 0 = not ours.
         static readonly Dictionary<Weapon, float> length = new Dictionary<Weapon, float>();
         internal static float Long(Weapon w)

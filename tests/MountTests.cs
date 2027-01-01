@@ -166,6 +166,7 @@ static class MountTests
         T(MountCrew.Useful(MountSpec.M2, 100f, 30f, false) && MountCrew.Useful(null, 100f, 30f, false) && !MountCrew.Useful(MountSpec.M2, 100f, 120f, true), "guns as before");
         foreach (var aa in new[] { MountSpec.Zu23, MountSpec.M167 }) T(MountCrew.Useful(aa, 600f, 170f, false, true) && MountCrew.Useful(aa, 300f, 170f, true) && !MountCrew.Useful(aa, 600f, 0f, true) && !MountCrew.Useful(aa, 100f, 0f, false) && !MountCrew.Useful(aa, 5f, 0f, false, true) && !MountCrew.Useful(aa, 900f, 0f, false, true), aa.Id + " for aircraft and who drives, all round");
         T(!MountCrew.Useful(MountSpec.Kornet, 300f, 0f, false, true), "no missile for an aircraft");
+        T(MountCrew.Useful(MountSpec.Kornet, 390f, 170f, true) && !MountCrew.Useful(MountSpec.Kornet, 420f, 0f, true) && MountCrew.Useful(tow, 420f, 0f, true) && MountSpec.Kornet.Shots.Reach == MountCrew.TubeTheirs, "the enemy's launcher from nearer");
         T(MountSpec.All.All(m => MountCrew.Arc < m.Aside), "sent only where the gun reaches");
     }
 }

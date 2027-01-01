@@ -42,18 +42,65 @@ public class GunLab : BaseUnityPlugin
     }
     IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
 
+    // Turns a mounted gun. The game keeps the direction in a field of its own and puts the gun back to it in its next Update: a bullet had left by then,
+    // but a wire-guided missile followed the old direction (straight ahead, one degree up) and passed over the jeep (first run, 0.85.20.518). So both are set.
+    static readonly FieldInfo lookDirection = AccessTools.Field(typeof(MountedStabilizedTurret), "lookDirection");
+    static void Turn(MountedStabilizedTurret w, float yaw, float pitch) { w.bearingTransform.localEulerAngles = new Vector3(0f, yaw, 0f); w.pitchTransform.localEulerAngles = new Vector3(pitch, 0f, 0f); lookDirection.SetValue(w, w.pitchTransform.rotation); }
+    static void TurnTo(MountedStabilizedTurret w, Vector3 from, Vector3 to, float low) { var d = Quaternion.Inverse(w.bearingTransform.parent.rotation) * (to - from); Turn(w, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg + low); }
+    // Taken out of the game's lists and switched off, not destroyed: soldiers and guns still hold on to it.
+    static void Away(Vehicle v) { if (v == null) return; if (!v.dead) ActorManager.DropVehicle(v); v.gameObject.SetActive(false); }
+
+    // Where the mounted guns are tried out: near the start, level, nothing within 4 m (the start itself is a flagpole), and a level place for the jeep with a free way
+    // to it, 0.9 m wide, and free sight from the cameras. Once for all guns of a run.
+    bool picked; Vector3 stand, target; Quaternion facing; const int Solid = ~(1 << 2 | 1 << 5 | 1 << 18);
+    static bool Ground(Vector3 p, float height, out RaycastHit h) { return Physics.Raycast(new Vector3(p.x, height + 150f, p.z), Vector3.down, out h, 400f, Solid, QueryTriggerInteraction.Ignore) && h.collider.gameObject.layer == 0 && Mathf.Abs(h.point.y - height) < 12f && !WaterLevel.IsInWater(h.point); }
+    static bool Flat(Vector3 p, float round, float most) { for (int i = 0; i < 8; i++) { RaycastHit h; if (!Ground(p + Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * round, p.y, out h) || Mathf.Abs(h.point.y - p.y) > most) return false; } return true; }
+    static bool Empty(Vector3 p, float round, float low) { return !Physics.CheckCapsule(p + Vector3.up * (low + round), p + Vector3.up * (low + round + 3f), round, Solid, QueryTriggerInteraction.Ignore); }
+    void Pick(Vector3 from)
+    {
+        if (picked) return; picked = true; stand = target = from; facing = Quaternion.identity; RaycastHit h;
+        foreach (float far in new[] { 120f, 90f, 60f }) for (float r = 8f; r <= 80f; r += 6f) for (int a = 0; a < 360; a += 20)
+        {
+            if (!Ground(from + Quaternion.Euler(0f, a, 0f) * Vector3.forward * r, from.y, out h) || h.normal.y < .99f) continue; var s = h.point; if (!Flat(s, 1.5f, .2f) || !Empty(s, 4f, .5f)) continue;
+            for (int b = 0; b < 360; b += 10)
+            {
+                var look = Quaternion.Euler(0f, b, 0f); if (!Ground(s + look * Vector3.forward * far, s.y, out h) || h.normal.y < .97f || !Flat(h.point, 2.5f, .4f) || !Empty(h.point, 2f, .6f)) continue;
+                var eye = s + Vector3.up * 1.2f; var way = h.point + Vector3.up * .8f - eye; if (Physics.SphereCast(eye, .45f, way, out h, way.magnitude - 3f, Solid, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(s + look * new Vector3(-14f, 2f, 24f), eye, Solid, QueryTriggerInteraction.Ignore) || Physics.Linecast(s + look * new Vector3(-25f, 3f, 45f), eye, Solid, QueryTriggerInteraction.Ignore)) continue;
+                Ground(s + look * Vector3.forward * far, s.y, out h); stand = s; target = h.point; facing = look; W("the guns stand " + Vector3.Distance(from, s).ToString("0") + " m from the start at " + s + ", jeep " + far + " m away"); return;
+            }
+        }
+        W("NO CLEAR SPOT for the guns: on the start itself, pictures and shots may be blocked"); foreach (float far in new[] { 120f, 90f, 60f }) for (int b = 0; b < 360; b += 5)
+        {
+            var look = Quaternion.Euler(0f, b, 0f); if (!Ground(from + look * Vector3.forward * far, from.y, out h) || h.normal.y < .95f || Physics.Linecast(from + Vector3.up * 1.3f, h.point + Vector3.up, 1)) continue; target = h.point; facing = look; return;
+        }
+    }
+
+    // The way of a guided missile: how far it is from the line of the gun, and where and on what it ended.
+    bool flown;
+    IEnumerator Flight(MountedStabilizedTurret w, Vehicle goal)
+    {
+        flown = false; WireGuidedMissile m = null; float t; for (t = 0f; t < 3f && m == null; t += Time.deltaTime) { m = FindObjectsOfType<WireGuidedMissile>().FirstOrDefault(x => x.sourceWeapon == w && x.enabled); if (m == null) yield return null; }
+        if (m == null) { W("  path: no missile came out"); flown = true; yield break; }
+        var muzzle = w.configuration.muzzles[0]; float told = 0f, near = float.MaxValue, last = 0f; int frames = 0; Vector3 at = m.transform.position, to = goal.transform.position + Vector3.up * .8f; W("  path: fired from " + at + ", the gun points " + Vector3.Angle(muzzle.forward, to - muzzle.position).ToString("0.00") + " degrees beside the jeep, which is " + Vector3.Distance(at, to).ToString("0") + " m away");
+        for (t = 0f; t < 16f && m != null && m.enabled; t += Time.deltaTime)
+        {
+            at = m.transform.position; frames++; var off = muzzle.InverseTransformPoint(at); RaycastHit h; float up = Physics.Raycast(at, Vector3.down, out h, 200f, 1) ? h.distance : -1f; near = Mathf.Min(near, Vector3.Distance(at, to)); last = Time.deltaTime;
+            if (off.z >= told) { told = off.z + 20f; W("  path: " + off.z.ToString("0") + " m out, " + off.x.ToString("0.00") + " m right and " + off.y.ToString("0.00") + " m above the gun's line, " + up.ToString("0.0") + " m over the ground, frame " + (last * 1000f).ToString("0") + " ms"); }
+            yield return null;
+        }
+        if (m == null) W("  path: taken away after " + t.ToString("0.00") + " s, last at " + at);
+        else { at = m.transform.position; var on = Physics.OverlapSphere(at, .6f, Solid, QueryTriggerInteraction.Ignore).Select(x => x.transform.root.name + "/" + x.name + " (layer " + x.gameObject.layer + ")").Distinct().ToArray(); W("  path: ended after " + t.ToString("0.00") + " s and " + frames + " frames at " + at + ", " + muzzle.InverseTransformPoint(at).z.ToString("0") + " m out, " + Vector3.Distance(at, to).ToString("0.0") + " m from the jeep, closest " + near.ToString("0.0") + " m, on " + (on.Length > 0 ? string.Join(", ", on) : "nothing solid") + (m.enabled ? ", STILL FLYING" : "")); }
+        flown = true;
+    }
+
     // A mounted gun of ours (GUNLAB=mount-m2; the next ones mount-<id>): from outside and far away, from the gunner's place, aiming, a burst at a jeep, the whole belt, the reload picture by picture, a soldier at it.
     IEnumerator Mount(string id, Vector3 from)
     {
         aim = fire = prone = false; W("--- mounted " + id); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var specs = AccessTools.TypeByName("RavenfieldController.MountSpec"); var mounts = AccessTools.TypeByName("RavenfieldController.Mounts");
         var spec = ((Array)AccessTools.Field(specs, "All").GetValue(null)).Cast<object>().First(x => (string)AccessTools.Field(specs, "Id").GetValue(x) == id); var prefab = (GameObject)AccessTools.Method(mounts, "Prefab").Invoke(null, new[] { spec }); if (prefab == null) { W("NO PREFAB"); yield break; }
         if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
-        var look = Quaternion.identity; var at = from; RaycastHit h; bool found = false;
-        foreach (float far in new[] { 120f, 90f, 60f }) for (int a = 0; a < 360 && !found; a += 5)
-        {
-            look = Quaternion.Euler(0f, a, 0f); var q = from + look * Vector3.forward * far; if (!Physics.Raycast(q + Vector3.up * 150f, Vector3.down, out h, 400f, 1) || h.normal.y < .95f) continue; at = h.point;
-            found = !Physics.Linecast(from + Vector3.up * 1.3f, at + Vector3.up * 1f, 1); if (found) W("jeep " + far + " m away");
-        }
+        Pick(from); from = stand; var look = facing; var at = target;
         var gun = Instantiate(prefab, from, look).GetComponent<Vehicle>(); gun.isTurret = true; var jeep = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Jeep], at + Vector3.up * .5f, look * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>();
         me.SpawnAt(from + look * new Vector3(0f, .3f, -2f), look, new WeaponManager.LoadoutSet()); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } yield return new WaitForSeconds(1f);
         var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f; o.enabled = false;
@@ -65,24 +112,26 @@ public class GunLab : BaseUnityPlugin
         foreach (var r in gun.GetComponentsInChildren<MeshRenderer>(true)) if (r.enabled && !r.name.StartsWith("Reloaded")) { var f = r.GetComponent<MeshFilter>(); if (f != null && f.sharedMesh != null) W("  LEFT OF THE GAME'S: " + r.name); }
         // A launcher's sights are set for one distance: lower for a jeep that stands nearer.
         var rocket = AccessTools.Field(specs, "Rocket").GetValue(spec); float low = 0f; if (rocket != null) { var rise = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunRocket"), "Rise"); float v = c.projectilePrefab.GetComponent<Projectile>().configuration.speed, zero = (float)AccessTools.Field(rocket.GetType(), "Zero").GetValue(rocket); low = (float)rise.Invoke(null, new object[] { v, 9.81f, zero }) - (float)rise.Invoke(null, new object[] { v, 9.81f, Vector3.Distance(from, jeep.transform.position) }); W("launcher, aims " + low.ToString("0.00") + " degrees lower; sound " + w.audioMode + " " + w.fireClips.Length); }
-        Action point = () => { var d = Quaternion.Inverse(gun.transform.rotation) * (jeep.transform.position + Vector3.up * .8f - c.muzzles[0].position); w.bearingTransform.localEulerAngles = new Vector3(0f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0f); w.pitchTransform.localEulerAngles = new Vector3(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg + low, 0f, 0f); };
+        Action point = () => TurnTo(w, c.muzzles[0].position, jeep.transform.position + Vector3.up * .8f, low);
         point(); yield return null; yield return Shot(id + "-e-gunner"); aim = true; float t; for (t = 0f; t < 1.2f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-f-aiming");
-        float had = jeep.health; int first = w.ammo; fire = true; for (t = 0f; t < (first == 1 ? .2f : .5f); t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-g-firing"); if (first == 1) foreach (var x in FindObjectsOfType<Projectile>()) W("  in flight: " + x.name + " (" + x.GetType().Name + "), " + x.configuration.speed + " m/s, " + x.configuration.damage + " damage"); for (; t < 2.5f && !jeep.dead; t += Time.deltaTime) { point(); yield return null; } fire = false; W("jeep " + had + " to " + jeep.health + " after " + (first - w.ammo) + " rounds, dead " + jeep.dead);
+        float had = jeep.health; int first = w.ammo; if (first == 1) StartCoroutine(Flight(w, jeep)); fire = true;      // a launcher: no picture while the missile flies, the long frame would push it off its line
+        for (t = 0f; t < (first == 1 ? .1f : .5f); t += Time.deltaTime) { point(); yield return null; } if (first == 1) fire = false; else yield return Shot(id + "-g-firing");
+        for (; first == 1 ? t < 16f && !flown : t < 2.5f && !jeep.dead; t += Time.deltaTime) { point(); yield return null; } fire = false; if (first == 1) yield return Shot(id + "-g-hit"); W("jeep " + had + " to " + jeep.health + " after " + (first - w.ammo) + " rounds, dead " + jeep.dead);
         if (first == 1) for (t = 0f; t < 12f && (w.reloading || w.ammo == 0); t += Time.deltaTime) yield return null;      // a launcher loads after every shot: the next one shows it from the start
         aim = false; fire = true; yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, 0f), "-h-firing-outside"); for (t = 0f; t < 16f && !w.reloading; t += Time.deltaTime) yield return null; fire = false; W("belt empty after " + t.ToString("0.0") + " s more, heat " + w.heat.ToString("0.00") + ", too hot " + w.isOverheating + ", reloading " + w.reloading);
         int k = 0; t = 0f; foreach (float share in new[] { .05f, .13f, .22f, .3f, .38f, .47f, .56f, .66f, .73f, .87f, .97f }) { while (t < share * c.reloadTime) { yield return null; t += Time.deltaTime; } k++; yield return Shot(id + "-i-reload-" + k.ToString("00")); yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, -.1f), "-j-reload-" + k.ToString("00")); }
         for (; t < 12f && w.reloading; t += Time.deltaTime) yield return null; W("loaded after " + t.ToString("0.0") + " s, ammo " + w.ammo + "/" + w.spareAmmo); float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms"); if (flak) yield return Flak(id, gun, w, side, from + look * new Vector3(0f, 90f, 220f)); me.LeaveSeat(false); yield return new WaitForSeconds(.5f);
-        var mate = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.aiControlled && !x.dead); if (mate == null) W("no soldier"); else { W(mate.name + " in: " + mate.EnterSeat(gun.seats[0], true)); yield return new WaitForSeconds(1.5f); yield return side(new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(0f, 1f, -.3f), "-k-soldier-left"); yield return side(new Vector3(1.9f, 1.8f, -1.6f), new Vector3(0f, 1.1f, -.4f), "-l-soldier-right"); yield return side(new Vector3(0f, 2.2f, -2.4f), new Vector3(0f, 1.1f, -.2f), "-m-soldier-behind"); W("hands off the grips: " + Hands(mate, gun.seats[0])); }
-        Destroy(o.gameObject); Destroy(jeep.gameObject);
+        var mate = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.aiControlled && !x.dead); if (mate == null) W("no soldier"); else { W(mate.name + " in: " + mate.EnterSeat(gun.seats[0], true)); yield return new WaitForSeconds(1.5f); foreach (var v in new[] { new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(1.9f, 1.8f, -1.6f), new Vector3(0f, 2.2f, -2.4f) }) { if (!mate.IsSeated()) { W("  he had got off, put back in: " + mate.EnterSeat(gun.seats[0], true)); yield return new WaitForSeconds(.5f); } yield return side(v, new Vector3(0f, 1.05f, -.3f), v.x < 0f ? "-k-soldier-left" : v.x > 0f ? "-l-soldier-right" : "-m-soldier-behind"); } W("hands off the grips: " + Hands(mate, gun.seats[0])); }
+        if (mate != null && mate.IsSeated()) mate.LeaveSeat(false); yield return null; Destroy(o.gameObject); Away(jeep); Away(gun);      // the next gun takes this place
     }
     // An anti-air gun: raised as far as it goes, then three seconds at a helicopter that hangs in the air 240 m away.
     IEnumerator Flak(string id, Vehicle gun, MountedStabilizedTurret w, Func<Vector3, Vector3, string, IEnumerator> side, Vector3 at)
     {
-        float t; w.pitchTransform.localEulerAngles = new Vector3(w.clampY.min + 1f, 0f, 0f); yield return null; yield return null; yield return Shot(id + "-n-raised"); yield return side(new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(0f, 1f, -.3f), "-o-raised-outside");
+        float t; Turn(w, 0f, w.clampY.min + 1f); yield return null; yield return null; yield return Shot(id + "-n-raised"); yield return side(new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(0f, 1f, -.3f), "-o-raised-outside");
         var heli = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.TransportHelicopter], at, gun.transform.rotation * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>(); var body = heli.GetComponent<Rigidbody>(); if (body != null) body.isKinematic = true; yield return null;
-        Action point = () => { var d = Quaternion.Inverse(gun.transform.rotation) * (heli.transform.position - w.pitchTransform.position); w.bearingTransform.localEulerAngles = new Vector3(0f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0f); w.pitchTransform.localEulerAngles = new Vector3(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, 0f, 0f); };
+        Action point = () => TurnTo(w, w.pitchTransform.position, heli.transform.position, 0f);
         float had = heli.health; int first = w.ammo; aim = fire = true; for (t = 0f; t < 1f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-p-at-helicopter"); W("  shells in the air: " + FindObjectsOfType<ProximityFuzeProjectile>().Length); float sum = 0f; int frames = 0;
-        for (; t < 3f && !heli.dead; t += Time.deltaTime) { point(); yield return null; sum += Time.unscaledDeltaTime; frames++; } fire = aim = false; W("helicopter " + had + " to " + heli.health + " after " + (first - w.ammo) + " rounds, dead " + heli.dead + (frames > 0 ? ", frame " + (sum / frames * 1000f).ToString("0.0") + " ms" : "")); Destroy(heli.gameObject);
+        for (; t < 3f && !heli.dead; t += Time.deltaTime) { point(); yield return null; sum += Time.unscaledDeltaTime; frames++; } fire = aim = false; W("helicopter " + had + " to " + heli.health + " after " + (first - w.ammo) + " rounds, dead " + heli.dead + (frames > 0 ? ", frame " + (sum / frames * 1000f).ToString("0.0") + " ms" : "")); Away(heli);
     }
     IEnumerator Side(Camera o, Vector3 p, Vector3 to, string n) { o.transform.position = p; o.transform.LookAt(to); o.enabled = true; yield return null; yield return Shot(n); o.enabled = false; }
     static string Hands(Actor a, Seat s) { var an = a.animator; if (an == null || !an.isHuman) return "unknown"; return Vector3.Distance(an.GetBoneTransform(HumanBodyBones.LeftHand).position, s.handTargetL.position).ToString("0.00") + " and " + Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightHand).position, s.handTargetR.position).ToString("0.00") + " m"; }

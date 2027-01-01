@@ -78,10 +78,13 @@ Yours and the enemy's anti-tank missiles (`MountTubes.cs`, numbers in `MountTube
 
 Two hits for a tank (4,000), one for everything lighter.
 
-- **Soldiers** fire them only at vehicles, never at a man on foot; the Kornet also never at aircraft, so it can't end a mission at the landing. `MountCrews` sends a guard to one only for somebody in a ground vehicle 30 to 600 m away.
+- **Soldiers** fire them only at vehicles, never at a man on foot; the Kornet also never at aircraft, so it can't end a mission at the landing. `MountCrews` sends a guard to one only for somebody in a ground vehicle 30 to 600 m away, to the enemy's from 30 to 400 m: one missile ends a jeep, so you should be able to see where it stands. The one on Mountain Base stands beside the bridge checkpoint (map plugin 0.17.6, `EnemyGuns.cs`) with a guard of its own.
 - **The emplacement is built differently:** it turns at the ground and tips at 1.019 m (`Axis`; the Kornet stands higher, 1.25 m, because the game's gunner stands and the real one kneels), has no hand points (we add two), and the gunner stands beside the tube, right of the TOW, left of the Kornet.
 - **The eye** is in front of the sight, beside the tube, so nothing of the launcher is in the picture.
 - **Reload** (`TubeReload`): clamp open, the empty container out to the back and down, a full one in, clamp shut. Pieces `can` (the container) and `load` (its caps, gone once fired); the clamp is `cover`, `Sideways` if it is hinged at the side.
+- **Steering on slow frames:** the game's correction overshoots when a frame takes longer than 40 ms and swings out from 80 ms on. `ShotPathModel.Gain` limits it, for every wire-guided missile.
+- **The log** says where each missile of ours ended: `[Mounts] TOW missile of you ended 118 m out, ... on Jeep (health 0)`. The gun lab also writes its path every 20 m.
+- **First run (0.85.20.518):** both missiles missed the lab's jeep because the lab turned only the gun's parts. The game puts the gun back to a direction it keeps itself, which the missile then followed. The lab now sets both.
 - **Backblast:** `GunFx` lets it out of the rear end for our launchers, as for the shoulder ones.
 - Made by `atgm.py`, `expatgm.py` (`Tow` or `Kornet`), then `fixfaces.py`.
 

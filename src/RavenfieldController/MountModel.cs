@@ -69,7 +69,7 @@ namespace RavenfieldController
         {
             Id = "kornet", Name = "Kornet", Slot = MountSlot.AntiTank, Side = MountSide.Theirs, Model = "kornet",
             Bore = .27f, Muzzle = .69f, GripX = -.205f, GripY = -.33f, GripZ = -.21f, SightY = -.17f, EyeZ = -.33f, HingeY = 0f, HingeZ = .118f, BeltSteps = 0, Up = 25f, Down = 20f, Aside = 180f, AimFov = 20f,
-            Shots = new GunShots { Damage = 3000f, Balance = 400f, Push = 500f, Speed = 250f, Full = 1000f, Far = 2000f, Least = 1f, Rpm = 300f, Reach = 600f, Rounds = 1, Spare = -2, Reload = 6f },
+            Shots = new GunShots { Damage = 3000f, Balance = 400f, Push = 500f, Speed = 250f, Full = 1000f, Far = 2000f, Least = 1f, Rpm = 300f, Reach = 400f, Rounds = 1, Spare = -2, Reload = 6f },
             Tube = new MountTube { Axis = 1.25f, Apart = .085f, EyeX = -.15f, EyeZ = .62f, SeatX = -.33f, SeatZ = -.72f, Back = -.606f, Wide = .105f, Loader = 1, HoldX = -.1f, HoldY = .02f, HoldZ = -.4f, ClampX = -.099f, Sideways = true, Aside = .12f, BoxY = -.205f, BoxZ = .025f, BoxW = .17f, BoxH = .17f, BoxL = .38f, Air = false },
         };
         // Yours, for a place a map asks for by name: the M2 stays the first of your side. 40 mm grenades, slow enough to fall a good deal: the lines on its sight are for 200 to 600 m.
@@ -232,13 +232,13 @@ namespace RavenfieldController
         // Worth manning: somebody to shoot at where it can turn to. angle: between the gun's front and him.
         public static bool Useful(float metres, float angle) { return metres >= Closest && metres <= Farthest && Math.Abs(angle) <= Arc; }
         // A missile is for who sits in something that drives, not for a man on foot; the launcher turns all the way round.
-        public const float TubeClosest = 30f, TubeFarthest = 600f;
+        public const float TubeClosest = 30f, TubeFarthest = 600f, TubeTheirs = 400f;      // the enemy's from nearer: one missile ends a jeep, so you should have a chance to see where it stands
         // An anti-air gun is for aircraft, and for who drives nearer by; it turns all the way round too.
         public const float FlakFarthest = 700f;
         public static bool Useful(MountSpec m, float metres, float angle, bool driving, bool flying = false)
         {
             if (m != null && m.Flak != null) return metres >= Closest && (flying && metres <= FlakFarthest || driving && metres <= Farthest);
-            return m == null || m.Tube == null ? Useful(metres, angle) : driving && metres >= TubeClosest && metres <= TubeFarthest;
+            return m == null || m.Tube == null ? Useful(metres, angle) : driving && metres >= TubeClosest && metres <= (m.Side == MountSide.Theirs ? TubeTheirs : TubeFarthest);
         }
         // Which guard goes: the nearest alert one in reach, -1 = nobody.
         public static int Pick(IList<float> metres, IList<bool> alert)
