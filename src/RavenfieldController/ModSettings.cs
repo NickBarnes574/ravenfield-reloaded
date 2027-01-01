@@ -153,6 +153,7 @@ namespace RavenfieldController
                 if (n == "Smooth") return "Standard";
                 if (n == "Modern") return "War Thunder";
             }
+            if (o != null && o.GetType().Name == "EdgeSmoothingLevel" && o.ToString()[0] == 'X') return o.ToString().Substring(1) + "x";   // X4 = "4x"; by name: the tests build without that file
             return Setting.Pretty(o != null ? o.ToString() : "");
         }
 

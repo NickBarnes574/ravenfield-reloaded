@@ -199,6 +199,7 @@ namespace RavenfieldController
             Silencers.Bind(Config);
             GunKit.Bind(Config);
             LowPolyFx.Bind(Config);
+            EdgeSmoothing.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
@@ -996,6 +997,7 @@ namespace RavenfieldController
             try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
+            EdgeSmoothing.Tick();  // the same
             try { RadioComms.LateTick(); } catch (Exception e) { if (!radioErr) { radioErr = true; Logger.LogWarning("Radio comms: " + e); } }
         }
 
