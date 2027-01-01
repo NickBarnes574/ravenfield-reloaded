@@ -1,0 +1,88 @@
+// Scatter of mounted guns and the twisting flight of rockets (ShotPathModel.cs). Run: ./tests/run.sh
+using System;
+using RavenfieldController;
+using M = RavenfieldController.ShotPathModel;
+
+static class ShotPathTests
+{
+    static int run, failed;
+    static void Ok(bool ok, string what) { run++; if (!ok) { failed++; Console.WriteLine("FAIL shot path " + what); } }
+    static void Eq<T>(T want, T got, string what) { Ok(Equals(want, got), what + ": want " + want + ", got " + got); }
+
+    public static int Run()
+    {
+        // Who twists
+        Eq(SwayKind.Rocket, M.KindOf("Rocket", "Rocket Pods", 6f, 200f), "helicopter rockets");
+        Eq(SwayKind.Rocket, M.KindOf("Rocket", "KABAR", 6f, 200f), "shoulder launcher");
+        Eq(SwayKind.Rocket, M.KindOf("Rocket", "Rkt_Cannon", 6f, 300f), "rocket cannon");
+        Eq(SwayKind.Homing, M.KindOf("TargetSeekingMissile", "Missile", 6f, 150f), "homing missile");
+        Eq(SwayKind.Wire, M.KindOf("WireGuidedMissile", "TOW", 6f, 150f), "wire-guided missile");
+        Eq(SwayKind.None, M.KindOf("ExplodingProjectile", "Tower", 6f, 300f), "tank gun");
+        Eq(SwayKind.None, M.KindOf("Rocket", "120mm Cannon", 6f, 300f), "tank shell made as a rocket");
+        Eq(SwayKind.None, M.KindOf("Rocket", "M1A2", 6f, 900f), "anything that fast is a shell");
+        Eq(SwayKind.None, M.KindOf("ExplodingProjectile", "Bomb", 9f, 20f), "bomb");
+        Eq(SwayKind.None, M.KindOf("RemoteDetonatedProjectile", "C4", 9f, 20f), "charge");
+
+        // Who scatters, and how much
+        Eq(.007f, M.LeastSpread("Projectile", true, .1f, 500f, false), "machine gun");
+        Eq(.009f, M.LeastSpread("Projectile", true, .04f, 500f, false), "minigun");
+        Eq(.005f, M.LeastSpread("ExplodingProjectile", true, .2f, 300f, false), "autocannon");
+        Eq(.002f, M.LeastSpread("ExplodingProjectile", false, 4f, 300f, false), "main gun");
+        Eq(0f, M.LeastSpread("ExplodingProjectile", false, 1f, 20f, true), "bombs drop where the sight says");
+        Eq(0f, M.LeastSpread("Rocket", true, .1f, 200f, false), "rockets twist instead");
+        Eq(0f, M.Extra(.007f, .02f), "a gun that scatters enough stays as it is");
+        Ok(Math.Abs(M.Extra(.007f, .003f) - .004f) < 1e-6f, "only what is missing is added");
+
+        // The path
+        var r = new Random(5); float widest = 0f, slip = 0f, sum = 0f, apart = 0f; int n = 0; float lx = 0f, ly = 0f;
+        for (int i = 0; i < 300; i++)
+        {
+            var p = new SwayPath(SwayKind.Rocket, 200f, r); float x, y, px = 0f, py = 0f;
+            p.At(.03f, 6f, out x, out y); Ok(x == 0f && y == 0f, "straight out of the tube");
+            for (float t = .01f; t < 3f; t += .01f)
+            {
+                p.At(t, t * 200f, out x, out y);
+                widest = Math.Max(widest, (float)Math.Sqrt(x * x + y * y));
+                slip = Math.Max(slip, (float)Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py)) / 2f); px = x; py = y;
+            }
+            p.At(.5f, 100f, out x, out y); sum += (float)Math.Sqrt(x * x + y * y); n++;
+            if (i > 0) apart += (float)Math.Sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly)); lx = x; ly = y;
+        }
+        Ok(widest < 2.8f, "never far off the line: " + widest);
+        Ok(slip < .2f, "never flies sideways: " + slip);
+        Ok(sum / n > .3f && sum / n < 1f, "a little off at 100 m: " + sum / n);
+        Ok(apart / (n - 1) > .4f, "no two rockets alike: " + apart / (n - 1));
+        float sx, sy; new SwayPath(SwayKind.Rocket, 0f, r).At(1f, 50f, out sx, out sy); Ok(sx == 0f && sy == 0f, "no speed, no sway");
+
+        // Steady at the end, and a homing missile still hits: the game's own steering with the sway on top, 30 and 120 frames a second.
+        Eq(0f, M.Calm(5f), "steady at the target"); Eq(1f, M.Calm(200f), "free far away");
+        int hits = 0, shots = 0;
+        foreach (float dt in new[] { 1f / 30f, 1f / 120f }) for (int i = 0; i < 200; i++) { shots++; if (Homing(new SwayPath(SwayKind.Homing, 150f, r), dt) < 1.5f) hits++; }
+        Ok(hits == shots, "locked missiles hit: " + hits + " of " + shots);
+
+        Console.WriteLine("shot path: " + (run - failed) + "/" + run + " passed");
+        return failed;
+    }
+
+    // TargetSeekingMissile on its direct path towards a vehicle 300 m ahead: closest distance to it.
+    static float Homing(SwayPath p, float dt)
+    {
+        float[] at = { 0, 0, 0 }, v = { 0, 0, 150f }, goal = { 20f, 5f, 300f }; float best = 999f, flown = 0f, ox = 0f, oy = 0f;
+        for (float t = dt; t < 5f; t += dt)
+        {
+            float dx = goal[0] - at[0], dy = goal[1] - at[1], dz = goal[2] - at[2], d = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz), s = Len(v);
+            float[] w = { dx / d - .3f * v[0] / s, dy / d - .3f * v[1] / s, dz / d - .3f * v[2] / s }; float l = Len(w);
+            float[] c = { w[0] / l * 150f - v[0], w[1] / l * 150f - v[1], w[2] / l * 150f - v[2] }; float cl = Len(c), k = cl > 140f * dt ? 140f * dt / cl : 1f;
+            for (int i = 0; i < 3; i++) v[i] += c[i] * k;
+            flown += Len(v) * dt; float x, y; p.At(t, flown, out x, out y); float calm = M.Calm(d);
+            float[] m = { v[0] * dt + (x - ox) * calm, v[1] * dt + (y - oy) * calm, v[2] * dt }; ox = x; oy = y;
+            // closest point of this step to the target
+            float mm = m[0] * m[0] + m[1] * m[1] + m[2] * m[2], q = Math.Max(0f, Math.Min(1f, (dx * m[0] + dy * m[1] + dz * m[2]) / mm));
+            best = Math.Min(best, Len(new[] { dx - m[0] * q, dy - m[1] * q, dz - m[2] * q }));
+            for (int i = 0; i < 3; i++) at[i] += m[i];
+            if (at[2] > goal[2] + 5f) break;
+        }
+        return best;
+    }
+    static float Len(float[] a) { return (float)Math.Sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
+}
