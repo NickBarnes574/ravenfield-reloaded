@@ -24,9 +24,9 @@ static class ShotPathTests
         Eq(SwayKind.None, M.KindOf("RemoteDetonatedProjectile", "C4", 9f, 20f), "charge");
 
         // Who scatters, and how much
-        Eq(.007f, M.LeastSpread("Projectile", true, .1f, 500f, false), "machine gun");
-        Eq(.009f, M.LeastSpread("Projectile", true, .04f, 500f, false), "minigun");
-        Eq(.005f, M.LeastSpread("ExplodingProjectile", true, .2f, 300f, false), "autocannon");
+        Eq(.005f, M.LeastSpread("Projectile", true, .1f, 500f, false), "machine gun");
+        Eq(.007f, M.LeastSpread("Projectile", true, .04f, 500f, false), "minigun");
+        Eq(.004f, M.LeastSpread("ExplodingProjectile", true, .2f, 300f, false), "autocannon");
         Eq(.002f, M.LeastSpread("ExplodingProjectile", false, 4f, 300f, false), "main gun");
         Eq(0f, M.LeastSpread("ExplodingProjectile", false, 1f, 20f, true), "bombs drop where the sight says");
         Eq(0f, M.LeastSpread("Rocket", true, .1f, 200f, false), "rockets twist instead");
@@ -49,7 +49,7 @@ static class ShotPathTests
             if (i > 0) apart += (float)Math.Sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly)); lx = x; ly = y;
         }
         Ok(widest < 2.8f, "never far off the line: " + widest);
-        Ok(slip < .2f, "never flies sideways: " + slip);
+        Ok(slip < .25f, "never flies sideways: " + slip);
         Ok(sum / n > .3f && sum / n < 1f, "a little off at 100 m: " + sum / n);
         Ok(apart / (n - 1) > .4f, "no two rockets alike: " + apart / (n - 1));
         float sx, sy; new SwayPath(SwayKind.Rocket, 0f, r).At(1f, 50f, out sx, out sy); Ok(sx == 0f && sy == 0f, "no speed, no sway");

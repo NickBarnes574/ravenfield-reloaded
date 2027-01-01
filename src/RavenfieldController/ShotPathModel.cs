@@ -16,11 +16,11 @@ namespace RavenfieldController
         public SwayPath(SwayKind kind, float speed, Random r)
         {
             Func<float, float, float> R = (a, b) => a + (b - a) * (float)r.NextDouble();
-            float rate = R(4.5f, 9f);
+            float rate = Math.Max(7f, Math.Min(17f, 6.283f * speed / R(45f, 85f)));      // a full turn every 45 to 85 m
             turn = r.Next(2) == 0 ? rate : -rate;
             cap = Math.Min(ShotPathModel.Cap(kind) * R(.7f, 1.15f), ShotPathModel.MaxSlip * Math.Max(0f, speed) / rate);   // a slow rocket must not fly sideways
             phase = R(0f, 6.283f); swirl = R(.35f, .7f);
-            slow1 = R(1.3f, 3.2f); slow2 = R(1.3f, 3.2f); p1 = R(0f, 6.283f); p2 = R(0f, 6.283f);
+            slow1 = R(1.5f, 4f); slow2 = R(1.5f, 4f); p1 = R(0f, 6.283f); p2 = R(0f, 6.283f);
             breathe = R(1.2f, 2.6f); p3 = R(0f, 6.283f); hurry = R(.3f, .9f); p4 = R(0f, 6.283f);
         }
 
@@ -39,12 +39,12 @@ namespace RavenfieldController
     internal static class ShotPathModel
     {
         public const float Free = 8f;          // meters straight out of the tube, clear of the shooter and the vehicle
-        public const float Slope = .02f;       // how fast the twist opens: about 2 cm per meter flown
-        public const float MaxSlip = .1f;      // sideways speed as a share of the flying speed
+        public const float Slope = .03f;       // how fast the twist opens: about 3 cm per meter flown
+        public const float MaxSlip = .15f;     // sideways speed as a share of the flying speed
         const float CalmFrom = 70f, CalmAt = 12f;      // a homing missile steadies over the last stretch, so a lock still means a hit
 
         // The farthest a rocket gets from its line, in meters. A wire-guided one is steered by hand, so it stays close.
-        public static float Cap(SwayKind k) { return k == SwayKind.Homing ? 3f : k == SwayKind.Rocket ? 1.8f : k == SwayKind.Wire ? .7f : 0f; }
+        public static float Cap(SwayKind k) { return k == SwayKind.Homing ? 3f : k == SwayKind.Rocket ? 1.5f : k == SwayKind.Wire ? .7f : 0f; }
 
         public static float Grow(float flown, float cap)
         {
@@ -72,13 +72,13 @@ namespace RavenfieldController
         }
 
         // Least scatter of a mounted gun, in the game's own unit (random point in a ball of this radius added to the aim):
-        // .007 puts the average round about 40 cm off at 100 m and 80 cm at 200 m.
+        // .005 puts the average round about 30 cm off at 100 m and 60 cm at 200 m.
         public static float LeastSpread(string type, bool auto, float cooldown, float speed, bool falls)
         {
             bool shell = type == "ExplodingProjectile" || type == "ProximityFuzeProjectile";
             if (type != "Projectile" && !shell || falls && speed < 100f) return 0f;     // bombs, rockets, grenades
             if (!auto || cooldown > .5f) return .002f;                                 // a tank's main gun stays precise
-            return shell ? .005f : cooldown < .07f ? .009f : .007f;
+            return shell ? .004f : cooldown < .07f ? .007f : .005f;
         }
 
         // What is missing up to the least: a gun that scatters enough by itself stays as it is.
