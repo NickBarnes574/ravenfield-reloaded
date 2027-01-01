@@ -113,7 +113,9 @@ The marks are real mils at every zoom: 1 mil is 10 cm at 100 m and 1 m at 1000 m
 
 Status 0.85.20.262: Built, Automated-test verified. Untested in game. `GUNLAB=17,18,19`.
 
-0.85.20.402 (Nick, 1 Jan 2027, desktop: "some of the scopes have graphical issues"): background showed between the glass and its rim. On the SpecterDR, the ACOG and the magnifier the glass had fewer sides than the rim; on the M3A, Mark 5HD and ATACR it was smaller than the rim all the way around. The glass now starts on the very corners of its rim: give a new scope's glass the same number of sides and the same first radius, then run `python3 tools/scope_leaks.py assets/weapons/attachments.bin` (all numbers 0, up to 2 on the magnifier). Model check only, untested in game.
+0.85.20.402 (Nick, 1 Jan 2027, desktop: "some of the scopes have graphical issues"): background showed between the glass and its rim. On the SpecterDR, the ACOG and the magnifier the glass had fewer sides than the rim; on the M3A, Mark 5HD and ATACR it was smaller than the rim all the way around. The glass now starts on the very corners of its rim: give a new scope's glass the same number of sides and the same first radius, then run `python3 tools/scope_leaks.py assets/weapons/attachments.bin` (all numbers 0). .404 ran in the separate copy on 1 Jan 2027: the rims are closed in the game.
+
+0.85.20.405: the SpecterDR's front bell and eyepiece were open where they meet the body (seen in the .404 test, in the model since .310), and 17 small ribs and marks on the long scopes' knobs were inside out. `fixfaces.py` now also turns every closed piece with a negative volume. Model check only, untested in game.
 
 ## Red dots, holographic sight, magnifier
 
