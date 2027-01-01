@@ -437,9 +437,9 @@ namespace RavenfieldController
             Func<GunStats, int> rounds = s => s.Rounds > 0 ? s.Rounds : c.Rounds; Func<GunStats, float> reload = s => c.Reload * s.Reload, raise = s => Mathf.Max(0.3f, c.Raise + s.Raise), speed = s => Mathf.Round(c.Speed * s.Speed);
             Func<float, string, string> num = (v, unit) => v.ToString("0.0#", CultureInfo.InvariantCulture) + unit;
             if (now.Gun.Rocket != null) { RocketFacts(plain, row, was, now, a, b); return; }
-            plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
+            plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet && !now.Gun.Silent ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
             row("Full damage up to", full(a).ToString("0", CultureInfo.InvariantCulture) + " m", full(b).ToString("0", CultureInfo.InvariantCulture) + " m", full(b) - full(a));
-            float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet ? SilencerModel.DamageAt(far) : 1f);
+            float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet && !now.Gun.Silent ? SilencerModel.DamageAt(far) : 1f);
             string each = c.Pellets > 1 ? " × " + c.Pellets : ""; row(far == 100f ? "Damage at 100 m" : "Damage at 50 m", Mathf.Round(at(a)).ToString("0", CultureInfo.InvariantCulture) + each, Mathf.Round(at(b)).ToString("0", CultureInfo.InvariantCulture) + each, at(b) - at(a));
             plain("Fire rate", EquipmentQuery.FireRateText(it));
             row("Bullet speed", speed(a).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b) - speed(a));

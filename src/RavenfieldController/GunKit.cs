@@ -67,7 +67,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov, the THUMPER our own M32, the GREASER our own PKM and the JOLT-20-S our own Mk 18, with parts you choose, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps). Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov, the THUMPER our own M32, the GREASER our own PKM, the JOLT-20-S our own Mk 18 and the QUICKSILVER our own AS Val, with parts you choose, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps). Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -339,7 +339,7 @@ namespace RavenfieldController
             if (body == null || original == null) throw new Exception("no body on " + e.prefab.name);
             Func<string, Vector3> rest = n => { var t = Child(original, n); return t != null ? t.localPosition : Vector3.zero; };
             var f = new Fitted { W = w, B = b, Body = body, Quiet = b.Stats().Quiet, Plain = w.configuration.reloadTime };      // how long its animation takes
-            if (gun.Borrows) Sounds(w, Heard(gun) ?? chosen, gun);
+            if (gun.Borrows) Sounds(w, Heard(gun) ?? chosen, gun); Hush(w, gun);
             Own(w, b);
             var hold = Holder(gun, body, Vector3.zero, layer);
             if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
@@ -437,6 +437,9 @@ namespace RavenfieldController
             }
             return (mine != null && mine.clip != null ? mine.clip.name : "none") + (bank != null ? " + bank" : "");
         }
+        // A gun with its silencer built in, on the hands of a loud one: nobody hears it far away and there is no flash. The game fills the list of flashes when the gun is made.
+        static readonly FieldInfo flashes = AccessTools.Field(typeof(Weapon), "muzzleFlash");
+        static void Hush(Weapon w, GunSpec gun) { if (!gun.Silent) return; w.configuration.loud = false; flashes.SetValue(w, Activator.CreateInstance(flashes.FieldType)); }
         // The game's gun one of ours sounds like; null = it isn't there.
         static Entry Heard(GunSpec g) { var e = g.SoundFrom != null ? Of(g.SoundFrom) : null; return e ?? EntryOf(g); }
         // A gun on borrowed hands sounds like the game's gun it stands in for, and its round looks like that one's.
@@ -563,8 +566,8 @@ namespace RavenfieldController
         {
             var b = build.Copy(); if (b.Second != GunSecond.None) b.Fit(GunSlot.Under, GunKitModel.None); var held = w.thirdPersonTransform; if (held == null) return;
             foreach (var x in mates.Keys.Where(x => x == null).ToList()) mates.Remove(x);
-            if (b.Gun.Heavy || b.Gun.Fifty || b.Gun.Drum) { var real = Heard(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }      // a machine gun should sound like one, and so should a .50 and a grenade launcher
-            Bare(held); Own(w, b); var made = Show(b, held, held.gameObject.layer, false).transform; Sit(made, b.Gun, Vector3.zero, true);
+            if (b.Gun.Heavy || b.Gun.Fifty || b.Gun.Drum || b.Gun.Silent) { var real = Heard(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }      // a machine gun should sound like one, and so should a .50 and a grenade launcher
+            Hush(w, b.Gun); Bare(held); Own(w, b); var made = Show(b, held, held.gameObject.layer, false).transform; Sit(made, b.Gun, Vector3.zero, true);
             var f = new Fitted { W = w, B = b, Body = held, Quiet = b.Stats().Quiet }; var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null; if (end == null) return;
             var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
             Numbers(f); mates[w] = f; w.FindRenderers(true);
@@ -599,7 +602,7 @@ namespace RavenfieldController
         internal static void DressEnemy(Weapon w, GunBuild b)
         {
             var held = w.thirdPersonTransform; if (held == null) return; if (b.Gun.Borrows) { var real = Heard(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }
-            Bare(held); float reach = w.configuration.effectiveRange; Own(w, b, false); w.configuration.effectiveRange = reach;      // he opens fire from as far as with the game's, no further
+            Hush(w, b.Gun); Bare(held); float reach = w.configuration.effectiveRange; Own(w, b, false); w.configuration.effectiveRange = reach;      // he opens fire from as far as with the game's, no further
             var made = new GameObject("Reloaded gun") { layer = held.gameObject.layer }.transform; made.SetParent(held, false); Sit(made, b.Gun, Vector3.zero, true);
             var lods = new LOD[EnemyGunModel.Levels]; float near = Mathf.Max(0.1f, QualitySettings.lodBias);      // the game multiplies sizes with this; our distances shouldn't move with it
             for (int i = 0; i < lods.Length; i++)
