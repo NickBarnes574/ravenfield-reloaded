@@ -37,6 +37,10 @@ namespace RavenfieldController
             return Math.Min(Most, Health * (r.End - distance) / (r.End - r.Kill));
         }
 
+        // Light vehicles: those rifles can hurt, and those with an open driver's seat unless only anti-tank weapons hurt them.
+        // The game's jeep is the second kind: rifles do nothing to it. A closed one that needs heavy arms counts as armor.
+        public static bool Light(bool riflesHurt, bool heavyArmsHurt, bool openDriver) { return riflesHurt || heavyArmsHurt && openDriver; }
+
         // Share of the full force (knocks over at 100 of 250) and, for soft vehicles, of the weapon's own damage.
         public static float Share(BlastReach r, float distance) { return Math.Min(1f, Damage(r, distance) / Health); }
     }

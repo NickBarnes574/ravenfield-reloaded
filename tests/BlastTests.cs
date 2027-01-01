@@ -29,6 +29,8 @@ static class BlastTests
         Ok(!R("ExplodingProjectile", "SLAM-R", 200, 3.5f, 400).Any && !R("RemoteDetonatedProjectile", "C4", 2000, 20, 6).Any, "anti-materiel rifle and C4");
         Ok(!R("Rocket", "Smoke rocket", 0, 0, 100).Any && !R("Rocket", "Flare rocket", 1, 10, 100).Any, "harmless rounds");
 
+        Ok(M.Light(true, true, false) && M.Light(false, true, true) && !M.Light(false, true, false) && !M.Light(false, false, true), "quad and jeep are light; closed armor and tanks are not");
+
         // The shape
         Ok(M.Damage(pods, 4f) == 100f && M.Damage(pods, 9f) == 0f && M.Damage(pods, 50f) == 0f && M.Damage(pods, 0f) == M.Most, "kill edge, end, center");
         float last = 1e9f; for (float d = 0; d < 25; d += .25f) { float x = M.Damage(bomb, d); Ok(x <= last && x >= 0f, "never rises with distance"); last = x; }

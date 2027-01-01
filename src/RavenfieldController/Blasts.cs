@@ -2,7 +2,7 @@
 //   - The explosion itself (ExplosionConfiguration) is never changed: our maps' breakable houses, drones, the explosion looks
 //     and Workshop scripts read it. Damage is raised per target instead: the game's own hits in the Damage prefixes, targets
 //     past the game's reach afterwards. Nobody is hit twice.
-//   - Only soldiers and vehicles that rifles can hurt. Tanks and other armor, you, your squad and the shooter's own side get
+//   - Only soldiers and light vehicles (BlastModel.Light). Tanks and other armor, you, your squad and the shooter's own side get
 //     exactly what the game gives them. Walls and hills still protect.
 //   - Only rounds from a real weapon: fire support, mortar, drones and mines have their own numbers. Hand grenades and C4 too.
 //   - Off in co-op: how the two computers share the damage of a round has not been tried with this.
@@ -52,7 +52,9 @@ namespace RavenfieldController
         }
         static bool Soft(Vehicle v, int team)
         {
-            if (v.dead || !v.gameObject.activeInHierarchy || !v.IsDamagedByRating(Vehicle.ArmorRating.SmallArms)) return false;
+            if (v.dead || !v.gameObject.activeInHierarchy) return false;
+            bool open = v.seats.Count > 0 && v.seats[0] != null && !v.seats[0].enclosed;
+            if (!BlastModel.Light(v.IsDamagedByRating(Vehicle.ArmorRating.SmallArms), v.IsDamagedByRating(Vehicle.ArmorRating.HeavyArms), open)) return false;
             foreach (var s in v.seats) if (s != null && s.IsOccupied() && Spared(s.occupant, team)) return false;
             return true;
         }
@@ -65,7 +67,7 @@ namespace RavenfieldController
 
         static void Raise(Blast b, Actor a, ref DamageInfo d)
         {
-            if (a.dead || Spared(a, b.Team)) return;
+            if (a.dead || Spared(a, b.Team) || a.IsSeated() && a.seat.enclosed) return;      // behind armor the game lets no blast through
             var way = a.CenterPosition() - b.Info.point; float at = way.magnitude, want = BlastModel.Damage(b.Reach, at);
             if (want <= 0f || want <= d.healthDamage || Covered(b.Info.point, a)) return;
             float share = BlastModel.Share(b.Reach, at);
