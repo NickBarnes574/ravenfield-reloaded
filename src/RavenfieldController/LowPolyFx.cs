@@ -229,7 +229,7 @@ namespace RavenfieldController
         static string TypeOf(ExplodingProjectile p) { return p is RemoteDetonatedProjectile ? "RemoteDetonatedProjectile" : p is TargetSeekingMissile ? "TargetSeekingMissile" : p is WireGuidedMissile ? "WireGuidedMissile" : p is Rocket ? "Rocket" : ""; }
         static string NameOf(Weapon w) { return w != null ? w.name : ""; }
         static BlastKind KindOf(ExplodingProjectile p) { return FxRecipes.WeaponKind(TypeOf(p), NameOf(p.sourceWeapon), p.explosionConfiguration != null ? p.explosionConfiguration.damageRange : 0f); }
-        static readonly HashSet<string> shown = new HashSet<string>();
+        static readonly HashSet<string> shown = new HashSet<string>(); static float bigAt = -9f; static Vector3 bigWhere;
 
         const int Ground = 1;       // layer 0: ground, buildings
         internal static void AddBlast(Vector3 at, float size) { bool round = Time.frameCount == hitFrame; AddBlast(at, round ? hitNormal : Vector3.up, size, round ? hitKind : BlastKind.Shell); }
@@ -460,6 +460,11 @@ namespace RavenfieldController
                 {
                     float range = info.configuration.damageRange; bool round = Time.frameCount == hitFrame;
                     var kind = round ? hitKind : FxRecipes.WeaponKind("", NameOf(info.sourceWeapon), range); float size = FxRecipes.SizeFor(kind, range);
+                    if (kind == BlastKind.Big)
+                    {
+                        if (FxRecipes.InCarpet(Time.time - bigAt, Vector3.Distance(bigWhere, info.point))) { if (range < 19f) { kind = BlastKind.Shell; size = FxRecipes.Carpet; } }
+                        else { bigAt = Time.time; bigWhere = info.point; }
+                    }
                     string what = NameOf(info.sourceWeapon) + ", range " + range.ToString("0.0");
                     if (shown.Count < 40 && shown.Add(what)) Plugin.Log.LogInfo("[FX] explosion of " + what + ": " + kind + ", " + size.ToString("0.0") + " m");
                     AddBlast(info.point, round ? hitNormal : Vector3.up, size, kind);

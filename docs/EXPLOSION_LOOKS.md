@@ -76,3 +76,5 @@ helicopter's missile (5 m) than for its rockets (8 m). Now `WeaponKind` decides,
 - JAGM and Hellfire tests (kFGMBrCuyXI, BwZSsf-I3kA, 4yoDqMZ4Id8): a white-yellow ball wider than the truck it hits, burning bits thrown far, a dark
   crown that rolls up out of it, a wide low bank of dust. Predator missile in Call of Duty (FojtzOuN1e0): a fireball that fills the yard.
 - Small 70 mm rockets (xsXdPjujUVc, iZk26QqHQ_s): a short flash, then a small grey-black puff. -> Rocket stays as it was
+- 0.85.20.431: a single bomb (range 17 m) was drawn at 5.8 m, smaller than a missile. It is a mushroom cloud of at least 8 m now.
+  A bomber drops ten a second, so one in about 0.8 s and 30 m is a mushroom and the rest are 6.4 m ground bursts.

@@ -287,14 +287,20 @@ namespace RavenfieldController
         {
             string w = (weapon ?? "").ToLowerInvariant(); type = type ?? "";
             if (type == "RemoteDetonatedProjectile") return BlastKind.Charge;
-            if (Named(w, "bomb", "tomahawk", "cruise", "strike", "artillery", "bunker")) return BlastKind.Shell;      // by its size: a mushroom cloud if it is large
+            // One large bomb is a mushroom cloud; bomblets and the many shells of a barrage go by their size.
+            if (Named(w, "bomb", "tomahawk", "cruise", "bunker")) return range >= 12f ? BlastKind.Big : BlastKind.Shell;
+            if (Named(w, "strike", "artillery")) return BlastKind.Shell;
             bool rocket = type == "Rocket" || type == "TargetSeekingMissile" || type == "WireGuidedMissile";
             if (type == "TargetSeekingMissile" || type == "WireGuidedMissile" || Named(w, "missile", "hellfire", "javelin", "tow ")) return range < 2.5f ? BlastKind.Rocket : BlastKind.Missile;
             if (type == "GrenadeProjectile" || Named(w, "frag", "grenade") && !rocket) return BlastKind.Frag;
+            if (type == "" && w == "" && range >= 15f) return BlastKind.Big;
             return rocket || w.Contains("rocket") ? BlastKind.Rocket : BlastKind.Shell;
         }
-        // A missile is twice a rocket whatever the game says about its range.
-        public static float SizeFor(BlastKind k, float range) { float s = BlastSize(range); return k == BlastKind.Missile ? Math.Max(s, Math.Min(7f, 5.4f + range * .12f)) : s; }
+        // A bomber drops ten a second: one mushroom cloud for a stretch of them, the rest are ground bursts of nearly that size.
+        public const float Carpet = 6.4f;
+        public static bool InCarpet(float since, float apart) { return since >= 0f && since < .8f && apart < 30f; }
+        // A missile is twice a rocket whatever the game says about its range, and a bomb is larger than a missile.
+        public static float SizeFor(BlastKind k, float range) { float s = BlastSize(range); return k == BlastKind.Missile ? Math.Max(s, Math.Min(7f, 5.4f + range * .12f)) : k == BlastKind.Big ? Math.Max(s, 8f) : s; }
 
         static Puff Base(FxSim q, float x, float y, float z)
         {
