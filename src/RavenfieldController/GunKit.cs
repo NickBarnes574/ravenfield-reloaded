@@ -44,7 +44,7 @@ namespace RavenfieldController
         {
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
             public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public Vector3[] MarkAt; public Color[] MarkLit; public Vector2 PaneHalf; public bool Window; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
-            public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore; public float Lift;      // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
+            public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift;      // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public GameObject Scope; public ScopeZoom Zoom; public ScopeView View; public float ZoomTo; public string ZoomName;
         }
@@ -63,7 +63,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107 and the RIPCORD our own MP5, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5 and the AUTOMATICO our own Skorpion, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -337,7 +337,8 @@ namespace RavenfieldController
             Numbers(f);
             Extras(f, hold);
             Copy(f, e, a);
-            if (b.LeftUp != 0f || b.LeftBack != 0f) f.Left = LeftArm(w.transform);
+            if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) f.Left = LeftArm(w.transform);
+            if (gun.LoadFront != 0f && mag != null && mag.parent == body) { f.Mag = mag; var still = Child(original, gun.Magazine); f.MagRest = still != null ? still.localRotation : mag.localRotation; }
             guns[w] = f;
             w.FindRenderers(false); if (f.AltScope != null) HideForAlt(f);                                                  // so hiding, showing and the scope know our pieces
             Plugin.Log.LogInfo("[Guns] " + e.name + ": " + b + ", " + hold.GetComponentsInChildren<MeshFilter>(true).Sum(x => x.sharedMesh != null ? x.sharedMesh.triangles.Length / 3 : 0) + " triangles on the body");
@@ -778,14 +779,25 @@ namespace RavenfieldController
         static void Lift(Fitted f, bool away)
         {
             f.Lift = Mathf.MoveTowards(f.Lift, away ? 0f : 1f, Time.deltaTime / LiftSeconds); var a = f.Left;
-            if (f.Lift <= 0f || a.Upper.localRotation == f.LeftUpper && a.Fore.localRotation == f.LeftFore) return;      // the animation stood still since: already lifted
-            var turn = a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + (f.Body.forward * f.B.LeftUp - f.Body.up * f.B.LeftBack) * Mathf.SmoothStep(0f, 1f, f.Lift);      // the body's forward is the gun's up, its up the gun's forward
+            var by = (f.Body.forward * f.B.LeftUp - f.Body.up * f.B.LeftBack) * Mathf.SmoothStep(0f, 1f, f.Lift);      // the body's forward is the gun's up, its up the gun's forward
+            if (f.Mag != null && f.Lift < 1f) by += Loading(f, a.Hand.position) * Mathf.SmoothStep(0f, 1f, 1f - f.Lift);
+            if (by == Vector3.zero || a.Upper.localRotation == f.LeftUpper && a.Fore.localRotation == f.LeftFore) return;      // the animation stood still since: already lifted
+            var turn = a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
             float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var way = to - shoulder; float far = Mathf.Min(way.magnitude, (upper + fore) * 0.995f); way.Normalize();
             float along = (upper * upper - fore * fore + far * far) / (2f * far); var side = Vector3.ProjectOnPlane(elbow - shoulder, way).normalized;
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
             a.Upper.rotation = Quaternion.FromToRotation(elbow - shoulder, bent - shoulder) * a.Upper.rotation;
             a.Fore.rotation = Quaternion.FromToRotation(a.Hand.position - a.Fore.position, to - a.Fore.position) * a.Fore.rotation;
             a.Hand.position = to; a.Hand.rotation = turn; f.LeftUpper = a.Upper.localRotation; f.LeftFore = a.Fore.localRotation;
+        }
+
+        // While it loads, the left hand carries our magazine as the animation carries the game's: moved as far as our magazine lies from the game's, and turned
+        // along with it. Only once the hand is away from where it holds the gun, so it leaves and comes back there without a jump.
+        const float LoadNear = 0.02f, LoadAway = 0.11f;                            // how far behind the body's zero the hand is on the gun, and on the magazine, metres
+        static Vector3 Loading(Fitted f, Vector3 hand)
+        {
+            float away = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LoadNear, LoadAway, f.Body.InverseTransformPoint(hand).y));
+            return f.Body.TransformDirection(f.Mag.localRotation * Quaternion.Inverse(f.MagRest) * new Vector3(0f, -f.B.Gun.LoadFront, f.B.Part(GunSlot.Magazine).HandUp)) * away;
         }
 
         static void Laser(Fitted f, bool lit, Camera main)
@@ -823,7 +835,7 @@ namespace RavenfieldController
         // ================================================================ game hooks
         public static class Patches
         {
-            // What you may take: the army's list, and always our machine gun, AK, Barrett, MP5 and Javelin.
+            // What you may take: the army's list, and always our machine gun, AK, Barrett, MP5, Skorpion and Javelin.
             [HarmonyPostfix, HarmonyPatch(typeof(LoadoutUi), "CanUseWeaponEntry")]
             static void May(Entry __0, ref bool __result) { if (!__result && AlwaysYours(__0)) __result = true; }
             [HarmonyPostfix, HarmonyPatch(typeof(WeaponSelectionUi), "ShouldRemovePlayerTeamWeapon")]

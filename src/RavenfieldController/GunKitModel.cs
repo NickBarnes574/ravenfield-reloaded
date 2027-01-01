@@ -36,7 +36,8 @@ namespace RavenfieldController
         public bool Laser, Light;                                                  // side parts: what they have
         public string Guard;                                                       // side parts: a handguard with the thing built in; it takes the place of the gun's, nothing hangs on a rail
         public string[] Away = new string[0];                                      // parts of other slots it can't sit beside, whichever comes first: those go back to the plain gun's
-        public float HandUp;                                                       // side parts: how far the left hand moves up for it, metres
+        public float HandUp;                                                       // side parts: how far the left hand moves up for it, metres. Magazines: the same while you load it, on a gun with GunSpec.LoadFront
+        public float Rear;                                                         // stocks: where it ends behind the gun's zero, metres, if not where the gun says (GunSpec.Rear)
         public bool BuiltIn;                                                       // sights: part of the gun itself, nothing goes on the rail
         public string Short { get { return Slot == GunSlot.Sight ? GunKitModel.ZoomText(Zoom) : ""; } }
     }
@@ -53,7 +54,7 @@ namespace RavenfieldController
     {
         public const string Rail = "rail", FrontPost = "AR-15 front sight", M14 = "M14", Thread = "5.56 thread", Stanag = "STANAG magazine well", BufferTube = "buffer tube", M4Barrel = "M4 barrel", M249Parts = "M249", OwnPaint = "paint of its own";
         // What pistols have, the same on every one of them (Nick, 1 Jan 2027: "pistol attachments ... will be different than rifle attachments").
-        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5";
+        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion";
         public string Id, Name, Model, Setting;                                    // Model: the pieces only this gun has
         public string Prefab, Carrier, SecondPrefab;                               // the game's gun it stands in for in the lists, the one whose hands and animations it borrows, and that one with a second weapon under it
         public bool Borrows { get { return Prefab != Carrier; } }                  // then the sound still comes from Prefab
@@ -75,6 +76,9 @@ namespace RavenfieldController
         public bool Always;                                                        // you can take it whatever the army brings
         public float LeftUp;                                                       // how far the left hand is lifted from where the borrowed animations have it, metres
         public float RestX, RestY, RestZ;                                          // a big gun is held lower and further away while you don't aim, metres
+        public float LoadFront;                                                    // how far its magazine goes in ahead of where the animations under it put theirs, metres: the left hand follows while it loads
+        public bool Small;                                                         // no bigger than a pistol: the customize screen looks from as close
+        public bool Close { get { return Pistol || Small; } }
         public bool Fifty;                                                         // a .50: squadmates' sounds like one too, and it loads itself, so without the sound of a bolt worked by hand
         public bool NoSightSteps;                                                  // the game's animations under it know no second sight setting
         public bool Heavy;                                                         // a machine gun: for the squad's gunner, not for everyone
@@ -281,13 +285,41 @@ namespace RavenfieldController
                 Pair("With rails", "mp5:holo,mp5silencer,mp5,vgrip,both,mp5mag,mp5a3,black,own"),
             },
         };
+        // Second of Nick's list: "Skorpion". On the pictures: "Looks great". The vz. 61, in the slot for sidearms: it stands in for the game's AUTOMATICO and keeps
+        // that one's hands, sound and reload, because its left hand holds a grip in front of the trigger just where our magazine hangs. The game's magazine goes
+        // into the grip, ours 109 mm further forward, so the left hand is moved there while it loads (LoadFront). Zero is the muzzle here, not the receiver's front.
+        public static readonly GunSpec Skorpion = new GunSpec
+        {
+            Id = "skorpion", Name = "Skorpion", Model = "skorpion", Setting = "GunSkorpion", Prefab = "Beretta", Carrier = "Beretta", SecondPrefab = "Beretta", Always = true, OwnFirst = true, NoSightSteps = true, Small = true,
+            Mounts = new[] { Rail, SkParts }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "laser", "light", "both", "left", "right", "holomag", "scope", "art", "m3a", "mk5", "atacr" }, Plain = "skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own",
+            Top = 0.041f, SightAt = -0.066f, SecondEnd = 0f, StageUp = -0.012f, StageFront = 0.078f,      // its trigger 78 mm further back than the M4's and 12 higher
+            Magazine = "Magazine", Pull = "Slide", SeatY = -0.150f, SeatZ = 0.073f, BoreAtAim = -0.0280f, LoadFront = 0.109f, FrontIron = new string[0],
+            TopPiece = "top_rail", RearUp = "rear_up", RearDown = "rear_down", QuietMuzzle = "sksilencer", Rear = 0.270f, CamoFrom = -0.53f,
+            Rails = new Dictionary<string, GunRails> { { "skorpion", new GunRails { UnderOut = 0.022f, SideOut = 0.018f, End = -0.046f } } },
+            Shots = new GunShots
+            {
+                Damage = 24f, Balance = 28f, Push = 40f, Speed = 320f, Full = 25f, Far = 120f, Least = 0.5f, Rpm = 850f, Auto = true, Reach = 120f,
+                Rounds = 20, Spare = 120, Resupply = 20, Reload = 2.0f, Raise = 0.4f, Kick = 0.10f, KickRandom = 0.03f, Snap = 0.025f, SnapTime = 0.14f, SnapSpeed = 9f,
+                Spread = 0.0028f, Gain = 0.0015f, MaxHip = 0.018f, MaxAim = 0.008f, Stay = 0.12f, Calm = 0.25f,
+            },
+            Ready = new[]
+            {
+                Pair("Standard", "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own"),
+                Pair("On the shoulder", "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skout,black,own"),
+                Pair("In the pocket", "skorpion:skirons,skmuzzle,skorpion,none,none,sk10,sknone,black,own"),
+                Pair("Ghost", "skorpion:skirons,sksilencer,skorpion,none,none,sk20,skoutblack,black,own"),
+                Pair("House search", "skorpion:skirons,skmuzzle,skorpion,none,sklaser,sk30,skfold,black,own"),
+                Pair("Night raid", "skorpion:micro,sksilencer,skorpion,none,sklight,sk30,skoutblack,night,own"),
+                Pair("With a red dot", "skorpion:holo,skmuzzle,skorpion,none,none,sk20,skout,olive,own"),
+            },
+        };
         static GunRails Mp5Rails(string barrel, string guard) { return new GunRails { UnderOut = 0.033f, SideOut = 0.031f, End = 0.158f, Barrel = barrel, Guard = guard, Railed = "rails_mp5" }; }
         static GunRails AkRails(string barrel, string guard, bool small)
         {
             return new GunRails { UnderOut = 0.035f, SideOut = 0.033f, End = small ? 0.132f : 0.160f, Barrel = barrel, Guard = guard, Railed = "rails_" + barrel, RearUp = "rear_" + barrel, RearDown = small ? "rear_aksudown" : "rear_ak" };
         }
         static KeyValuePair<string, string> Pair(string name, string parts) { return new KeyValuePair<string, string>(name, parts); }
-        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5 };
+        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion };
     }
 
     // One piece of a build: its name in the gun's or the shared model file, where it goes (metres), how far it is turned around the bore.
@@ -350,6 +382,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Sight, Id = "mp5irons", Name = "MP5 iron sights", Mount = GunSpec.Mp5Parts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = 0.006f, Raise = -0.05f, Text = "A ring at the back, a post in a ring in front. Put one in the other." },
             new GunPart { Slot = GunSlot.Sight, Id = "mp5dot", Name = "Claw mount red dot", Mount = GunSpec.Mp5Parts, Zoom = new[] { 2f }, Line = 0.024f, Raise = 0.05f, Text = "The long tube red dot of the eighties, on the mount made for this gun." },
             new GunPart { Slot = GunSlot.Sight, Id = "mp5scope", Name = "Claw mount 4×24 scope", Mount = GunSpec.Mp5Parts, Zoom = new[] { 4f }, Line = 0.021f, Scope = true, Raise = 0.1f, Aim = 0.9f, Text = "The short scope made for this gun, always four times. A plain cross." },
+            new GunPart { Slot = GunSlot.Sight, Id = "skirons", Name = "Skorpion iron sights", Mount = GunSpec.SkParts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = -0.015f, Raise = -0.05f, Text = "A small notch and a post, close over the gun. Good to about 50 meters." },
 
             new GunPart { Slot = GunSlot.Muzzle, Id = "hider", Name = "Flash hider", Mount = GunSpec.Thread, Length = 0.042f, Text = "The standard muzzle." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "silencer", Name = "Silencer", Mount = GunSpec.Thread, Length = 0.161f, Quiet = true, Raise = 0.05f, Text = "Your shots don't give you away. Bullets hit less hard past 40 meters." },
@@ -367,6 +400,8 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Muzzle, Id = "pbs4", Name = "PBS-4 silencer", Mount = GunSpec.AkParts, Length = 0.208f, Quiet = true, Recoil = 0.95f, Raise = 0.08f, Text = "The thick silencer made for the AKS-74U. Your shots don't give you away. Bullets hit less hard past 40 meters." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "mp5muzzle", Name = "Plain muzzle", Mount = GunSpec.Mp5Parts, Text = "Nothing on the barrel. Short and quick." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "mp5silencer", Name = "Snap-on silencer", Mount = GunSpec.Mp5Parts, Length = 0.163f, Quiet = true, Raise = 0.05f, Away = new[] { "mp5sd" }, Text = "Snaps onto the barrel. Your shots don't give you away. Bullets hit less hard past 40 meters." },
+            new GunPart { Slot = GunSlot.Muzzle, Id = "skmuzzle", Name = "Plain muzzle", Mount = GunSpec.SkParts, Text = "Nothing on the barrel. Short and quick." },
+            new GunPart { Slot = GunSlot.Muzzle, Id = "sksilencer", Name = "Skorpion silencer", Mount = GunSpec.SkParts, Length = 0.175f, Quiet = true, Recoil = 0.9f, Raise = 0.08f, Text = "The long slim tube made for this gun. Your shots don't give you away. Bullets hit less hard past 40 meters." },
 
             new GunPart { Slot = GunSlot.Barrel, Id = "carbine", Name = "Standard barrel", Mount = GunSpec.M4Barrel, Length = 0.368f, Text = "The middle ground, with the classic front sight." },
             new GunPart { Slot = GunSlot.Barrel, Id = "short", Name = "Short barrel", Mount = GunSpec.M4Barrel, Length = 0.262f, Speed = 0.88f, Raise = -0.15f, Aim = 1.25f, Hip = 0.9f, Text = "Quick to raise indoors. Less accurate far away." },
@@ -385,6 +420,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Barrel, Id = "mp5slim", Name = "Slim handguard", Mount = GunSpec.Mp5Parts, Length = 0.231f, Text = "The older, slimmer one. It changes nothing else." },
             new GunPart { Slot = GunSlot.Barrel, Id = "mp5sd", Name = "MP5SD barrel", Mount = GunSpec.Mp5Parts, Length = 0.336f, Quiet = true, Speed = 0.72f, Raise = 0.05f, Recoil = 0.9f, Away = new[] { "mp5light" }, Text = "A silencer built around the whole barrel. Slower bullets. Your shots don't give you away. Bullets hit less hard past 40 meters." },
             new GunPart { Slot = GunSlot.Barrel, Id = "mp5k", Name = "MP5K barrel", Mount = GunSpec.Mp5Parts, Length = 0.123f, Speed = 0.94f, Raise = -0.15f, Aim = 1.3f, Hip = 0.85f, Recoil = 1.1f, Away = new[] { "mp5light", "agrip" }, Text = "The short one with a grip in front. Quick indoors, less accurate far away." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "skorpion", Name = "Skorpion barrel", Mount = GunSpec.SkParts, Text = "The only one it has." },
 
             new GunPart { Slot = GunSlot.Under, Id = None, Name = "Nothing", Text = "Leave the rail free." },
             new GunPart { Slot = GunSlot.Under, Id = "vgrip", Name = "Magpul RVG grip", Mount = GunSpec.Rail, Back = 0.090f, Recoil = 0.85f, Text = "A straight vertical grip. A firm hold that tames the recoil." },
@@ -405,6 +441,8 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Side, Id = "aklaser", Laser = true, Name = "Perst laser", Mount = GunSpec.AkParts, Back = 0.060f, Hip = 0.65f, Text = "A small Russian laser. Tighter shots from the hip." },
             new GunPart { Slot = GunSlot.Side, Id = "akboth", Laser = true, Light = true, Name = "Perst laser and flashlight", Mount = GunSpec.AkParts, Hip = 0.65f, Raise = 0.05f, Text = "One on each side of the handguard." },
             new GunPart { Slot = GunSlot.Side, Id = "mp5light", Name = "Handguard with light", Mount = GunSpec.Mp5Parts, Light = true, Guard = "guard_mp5light", HandUp = -0.016f, Away = new[] { "vgrip", "agrip" }, Text = "A flashlight built into the handguard. Lights up night maps and tunnels." },
+            new GunPart { Slot = GunSlot.Side, Id = "sklight", Name = "Light under the nose", Mount = GunSpec.SkParts, Light = true, Guard = "side_sklight", Raise = 0.03f, Text = "A short flashlight on a collar around the front. The stock still folds over it." },
+            new GunPart { Slot = GunSlot.Side, Id = "sklaser", Name = "Light with laser", Mount = GunSpec.SkParts, Laser = true, Light = true, Guard = "side_sklaser", Hip = 0.65f, Raise = 0.05f, Text = "The same flashlight with a red laser under it. Tighter shots from the hip." },
 
             new GunPart { Slot = GunSlot.Magazine, Id = "30", Name = "EPM, 30 rounds", Mount = GunSpec.Stanag, Text = "The Army's tan aluminum magazine." },
             new GunPart { Slot = GunSlot.Magazine, Id = "p30", Name = "PMAG, 30 rounds", Mount = GunSpec.Stanag, Text = "Ribbed polymer with a window. Works the same." },
@@ -425,6 +463,9 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Magazine, Id = "mp5mag", Name = "30 rounds", Mount = GunSpec.Mp5Parts, Rounds = 30, Text = "The slim curved magazine." },
             new GunPart { Slot = GunSlot.Magazine, Id = "mp5short", Name = "15 rounds", Mount = GunSpec.Mp5Parts, Rounds = 15, Reload = 0.85f, Raise = -0.05f, Text = "Half as long. Quicker to change, and you can lie lower." },
             new GunPart { Slot = GunSlot.Magazine, Id = "mp5dual", Name = "Two clamped together", Mount = GunSpec.Mp5Parts, Rounds = 30, Raise = 0.05f, Text = "Every second reload is much faster." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "sk20", Name = "20 rounds", Mount = GunSpec.SkParts, Rounds = 20, Text = "The curved magazine it is known for. Your left hand holds on to it." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "sk10", Name = "10 rounds", Mount = GunSpec.SkParts, Rounds = 10, Reload = 0.85f, Raise = -0.05f, HandUp = 0.045f, Text = "Short enough for a coat pocket. Quicker to change, but soon empty." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "sk30", Name = "30 rounds", Mount = GunSpec.SkParts, Rounds = 30, Reload = 1.1f, Raise = 0.05f, HandUp = -0.040f, Text = "A longer one. Takes a little longer to change, and it keeps you higher when you lie down." },
 
             new GunPart { Slot = GunSlot.Stock, Id = "light", Name = "M4 stock", Mount = GunSpec.BufferTube, Text = "The standard sliding stock." },
             new GunPart { Slot = GunSlot.Stock, Id = "wide", Name = "Padded stock", Mount = GunSpec.BufferTube, Recoil = 0.85f, Raise = 0.05f, Text = "Sits firmly in the shoulder, so the gun kicks less." },
@@ -444,6 +485,12 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Stock, Id = "mp5in", Name = "Sliding stock, pushed in", Mount = GunSpec.Mp5Parts, Recoil = 1.1f, Raise = -0.1f, Text = "The same stock pushed in. Quicker to raise, but it kicks a little more." },
             new GunPart { Slot = GunSlot.Stock, Id = "mp5a2", Name = "Fixed stock", Mount = GunSpec.Mp5Parts, Recoil = 0.85f, Raise = 0.05f, Text = "A solid stock. Steadier, and a little slower." },
             new GunPart { Slot = GunSlot.Stock, Id = "mp5cap", Name = "Back plate", Mount = GunSpec.Mp5Parts, Recoil = 1.25f, Aim = 1.15f, Raise = -0.15f, Text = "No stock at all. The quickest to raise, and it kicks the most." },
+            new GunPart { Slot = GunSlot.Stock, Id = "skfold", Name = "Folded, wooden grip", Mount = GunSpec.SkParts, Text = "The wire stock lies over the top of the gun. The size of a pistol." },
+            new GunPart { Slot = GunSlot.Stock, Id = "skfoldblack", Name = "Folded, black grip", Mount = GunSpec.SkParts, Text = "The wire stock lies over the top of the gun. The size of a pistol. With a black plastic grip." },
+            new GunPart { Slot = GunSlot.Stock, Id = "skout", Name = "Folded out, wooden grip", Mount = GunSpec.SkParts, Recoil = 0.75f, Aim = 0.85f, Raise = 0.08f, Rear = 0.517f, Text = "The wire stock against your shoulder. Steadier, and a little slower." },
+            new GunPart { Slot = GunSlot.Stock, Id = "skoutblack", Name = "Folded out, black grip", Mount = GunSpec.SkParts, Recoil = 0.75f, Aim = 0.85f, Raise = 0.08f, Rear = 0.517f, Text = "The wire stock against your shoulder. Steadier, and a little slower. With a black plastic grip." },
+            new GunPart { Slot = GunSlot.Stock, Id = "sknone", Name = "No stock, wooden grip", Mount = GunSpec.SkParts, Recoil = 1.05f, Raise = -0.05f, Text = "The stock taken off. The quickest to raise." },
+            new GunPart { Slot = GunSlot.Stock, Id = "sknoneblack", Name = "No stock, black grip", Mount = GunSpec.SkParts, Recoil = 1.05f, Raise = -0.05f, Text = "The stock taken off. The quickest to raise. With a black plastic grip." },
 
             new GunPart { Slot = GunSlot.Paint, Id = "black", Name = "Black" }, new GunPart { Slot = GunSlot.Paint, Id = "gray", Name = "Gray" },
             new GunPart { Slot = GunSlot.Paint, Id = "tan", Name = "Tan" }, new GunPart { Slot = GunSlot.Paint, Id = "olive", Name = "Olive" },
@@ -644,6 +691,8 @@ namespace RavenfieldController
         // How far the left hand moves up and back from where the borrowed animations have it, metres.
         public float LeftUp { get { return Gun.LeftUp + Part(GunSlot.Side).HandUp + (Railed && this[GunSlot.Under] == GunKitModel.None ? 0f : Rails.HandUp); } }
         public float LeftBack { get { return Rails.HandBack; } }
+        // How far its rear end lies behind the gun's zero, metres.
+        public float Rear { get { return Part(GunSlot.Stock).Rear > 0f ? Part(GunSlot.Stock).Rear : Gun.Rear; } }
 
         // ---- who sits on which side of the rail. The game's launcher sight, with the M203 and the M320, lies on the left:
         // the PEQ-15 ran through it (Nick, 30 Dec 2026). The laser goes to the right then, the flashlight in front of the sight.

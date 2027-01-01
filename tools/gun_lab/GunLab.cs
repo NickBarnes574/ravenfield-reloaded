@@ -114,7 +114,8 @@ public class GunLab : BaseUnityPlugin
             "ak:pso,akbrake,akwood,none,none,akrust,akwood,black,own", "ak:kashtan,akbrake,ak,akgrip,aklaser,ak45,aksolid,olive,own", "ak:holo,aksilencer,ak,vgrip,both,ak30,akfold,black,own",
             "m107:mk5,m107brake,m107,none,none,m107mag,m107stock,black,own", "m107:m107irons,m107round,m107short,none,none,m107five,m107stock,tan,own", "m107:holo,m107silencer,m107,none,none,m107mag,m107leg,woodland,gun",
             "mp5:mp5irons,mp5muzzle,mp5,none,none,mp5mag,mp5a3,black,own", "mp5:mp5irons,mp5muzzle,mp5sd,none,none,mp5mag,mp5a2,black,own", "mp5:mp5irons,mp5muzzle,mp5k,none,none,mp5short,mp5cap,black,own",
-            "mp5:mp5dot,mp5silencer,mp5,none,mp5light,mp5dual,mp5in,black,own", "mp5:mp5scope,mp5muzzle,mp5slim,none,none,mp5mag,mp5a2,olive,own", "mp5:holo,mp5silencer,mp5k,vgrip,both,mp5mag,mp5in,tan,gun" };        // 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
+            "mp5:mp5dot,mp5silencer,mp5,none,mp5light,mp5dual,mp5in,black,own", "mp5:mp5scope,mp5muzzle,mp5slim,none,none,mp5mag,mp5a2,olive,own", "mp5:holo,mp5silencer,mp5k,vgrip,both,mp5mag,mp5in,tan,gun",
+            "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own", "skorpion:skirons,sksilencer,skorpion,none,sklaser,sk30,skoutblack,black,own", "skorpion:micro,skmuzzle,skorpion,none,sklight,sk10,skout,olive,gun" };        // 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
@@ -123,6 +124,7 @@ public class GunLab : BaseUnityPlugin
         var rk = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AK");
         var defender = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "sniper");
         var ripcord = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "PP90");
+        var automatico = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Beretta");
         var pistol = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "S-IND7");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
@@ -135,7 +137,7 @@ public class GunLab : BaseUnityPlugin
             W("--- " + (i + 1) + ": " + builds[i]);
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
-            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("mp5:") ? ripcord : builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("skorpion:") ? automatico : builds[i].StartsWith("mp5:") ? ripcord : builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
             try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
             yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
             var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }
