@@ -68,7 +68,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov, the THUMPER our own M32, the GREASER our own PKM, the JOLT-20-S our own Mk 18, the QUICKSILVER our own AS Val, with parts you choose, a SCAR-H of our own beside them, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps). Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov, the THUMPER our own M32, the GREASER our own PKM, the JOLT-20-S our own Mk 18, the QUICKSILVER our own AS Val, with parts you choose, a SCAR-H of our own beside them, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps), and the game's remote charge our own C4, with a Claymore beside it. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -92,15 +92,15 @@ namespace RavenfieldController
         // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
-            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name; if (Grenades.Called(name)) return GrenadeSpec.M67.Name;
+            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name; if (Grenades.Called(name)) return GrenadeSpec.M67.Name; var gadget = Gadgets.Called(name); if (gadget != null) return gadget;
             if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
         // The game's gun one of ours stands in for; null = ours are off, or it isn't there.
         public static Entry EntryOf(GunSpec g) { var e = On && WeaponManager.instance != null ? Of(g.Prefab) : null; return e != null && Of(g.Carrier) != null ? e : null; }
-        // No army has the HMG by itself and the AK belongs to the enemy's, but ours are yours to take, and the Javelin with every army.
-        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Always || Javelin.Is(e)) && !e.hidden; }
+        // No army has the HMG by itself and the AK belongs to the enemy's, but ours are yours to take, the Javelin, the C4 and the Claymore with every army.
+        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Always || Javelin.Is(e) || Gadgets.Is(e)) && !e.hidden; }
         static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
@@ -840,7 +840,7 @@ namespace RavenfieldController
         // ================================================================ every frame (Plugin.LateUpdate, after the animations)
         public static void Tick()
         {
-            TorchForMatch(); EmptyTubes.Tick(); Watch(); if (guns.Count == 0) return;
+            TorchForMatch(); EmptyTubes.Tick(); Gadgets.Tick(); Watch(); if (guns.Count == 0) return;
             if (guns.Keys.Any(w => w == null)) foreach (var w in guns.Keys.Where(w => w == null).ToList()) { Drop(guns[w]); guns.Remove(w); }
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)

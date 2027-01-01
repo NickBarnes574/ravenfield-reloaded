@@ -36,7 +36,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            grenadeOn = c.Bind("Controls", "GrenadeSlot", true, "An extra loadout slot just for grenades. RB (keyboard: G) throws from it; Y and the mouse wheel skip it when switching weapons. Pick the grenade on the deploy screen.");
+            grenadeOn = c.Bind("Controls", "GrenadeSlot", true, "An extra loadout slot just for grenades. RB (keyboard: G) throws from it; Y and the mouse wheel skip it when switching weapons. Pick the grenade on the deploy screen. With C4 or Claymores in it, the button takes them in your hands and puts them away again.");
             binocOn = c.Bind("Controls", "BinocularSlot", true, "An extra loadout slot for binoculars. Tap d-pad down (keyboard: B) to raise or lower them, then RT (left click) tags what you look at, like aircraft markers. Hold d-pad down to go prone.");
             grenadeKey = c.Bind("Keyboard", "GrenadeKey", KeyCode.G, "Keyboard: quick grenade from the grenade slot (hold to aim, release to throw).");
             binocKey = c.Bind("Keyboard", "BinocularsKey", KeyCode.B, "Keyboard: raise or lower the binoculars.");

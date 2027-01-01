@@ -78,9 +78,12 @@ namespace RavenfieldController
             if (p == null || f == null || r == null) throw new Exception("another kind of grenade: " + from.name);
             f.sharedMesh = Of(g, null).Thrown; r.sharedMaterials = new[] { Paint }; p.configuration.lifetime = g.Fuse;
             var x = p.explosionConfiguration; x.damage = g.Damage; x.damageRange = g.End; x.infantryDamageMultiplier = 1f; x.balanceDamage = g.Push; x.balanceRange = g.PushEnd;
-            float a = (g.KillShare - 1f) / g.KillAt, b = -g.KillShare / (1f - g.KillAt);
-            x.damageFalloff = new AnimationCurve(new Keyframe(0f, 1f, a, a), new Keyframe(g.KillAt, g.KillShare, a, b), new Keyframe(1f, 0f, b, b));
-            return go;
+            x.damageFalloff = Falling(g.KillAt, g.KillShare); return go;
+        }
+        // Two straight lines: all in the middle, share at at (0 to 1 of its reach), nothing at the end.
+        internal static AnimationCurve Falling(float at, float share)
+        {
+            float a = (share - 1f) / at, b = -share / (1f - at); return new AnimationCurve(new Keyframe(0f, 1f, a, a), new Keyframe(at, share, a, b), new Keyframe(1f, 0f, b, b));
         }
 
         // It just left the hand.
