@@ -182,6 +182,7 @@ namespace RavenfieldController
         public Ramp Ramp; public FxShape Shape; public bool Ground;
         public float Smoke;                     // a burning piece: a small puff behind it every Smoke seconds
         public float SmokeIn;
+        public float Curl;                      // smoke rolls: how fast the eddies around it push it, m/s
         public bool Sinks;                      // it stops climbing just before it shrinks, so the column behind it swallows it
         public bool Lands; public float Floor;  // stops where it falls
         public float CapS, CapA, CapB, CapT, CapLift, HomeX, HomeY, HomeZ;    // part of a mushroom's cap: size of the blast, place around the ring, place around its roll, slowness
@@ -202,6 +203,8 @@ namespace RavenfieldController
         public FxSim(int max, int randomSeed) { P = new Puff[max]; r = new Random(randomSeed); }
 
         public float R(float a, float b) { return a + (b - a) * (float)r.NextDouble(); }
+        // A fire breathes: for a moment larger lumps come out, then smaller ones, about once a second and never quite evenly. They climb as bulges.
+        public float Boil() { return 1f + .24f * (float)Math.Sin(clock * 5.7f) * (.65f + .35f * (float)Math.Sin(clock * 1.9f)); }
         public float N() { return (R(-1f, 1f) + R(-1f, 1f) + R(-1f, 1f)) * .58f; }      // about a bell, never far out
 
         public static float SizeAt(ref Puff p)
@@ -211,6 +214,7 @@ namespace RavenfieldController
             float s = p.Age / p.Life, h = p.Hold;
             float k = s <= h ? 1f : 1f - (s - h) / (1f - h);
             k = k <= 0f ? 0f : (float)Math.Sqrt(k) * (.55f + .45f * k);
+            if (p.Curl > 0f) k *= 1f + .09f * (float)Math.Sin(p.Age * 3.1f + p.Seed * 1.7f);      // it boils
             return p.Size * (.25f + .75f * g) * k;
         }
 
@@ -245,8 +249,19 @@ namespace RavenfieldController
             p.Y = p.HomeY + p.CapLift * e + s * (.35f + CapHigh * e) + roll * .8f * (float)Math.Sin(b) + .12f * s * t * .3f;
         }
 
+        // Eddies: neighbouring puffs are pushed the same way, and the pattern climbs with the smoke, so bulges roll up a column
+        // instead of every lump trembling by itself. Nick, 1 Jan: smoke "kind of hangs in the air ... shouldn't it be billowing?"
+        float clock;
+        void Roll(ref Puff p, float dt)
+        {
+            float wide = Math.Max(.6f, p.Size * 1.1f), at = (p.Y - clock * Math.Max(.5f, p.Vy) * .55f) / wide, soft = Math.Min(1f, p.Age * 1.5f), c = p.Curl * soft * dt;
+            p.X += c * (float)Math.Sin(at + 1.3f * Math.Sin(p.Z / wide * .6f)); p.Z += c * (float)Math.Cos(at * .83f + p.X / wide * .5f); if (!p.Sinks || p.Age < (p.Hold - .10f) * p.Life) p.Y += c * .7f * (float)Math.Sin(at * .6f + p.X / wide * .9f + p.Z / wide * .7f);
+            p.Tilt += p.Curl * 9f * (float)Math.Cos(at) * dt;
+        }
+
         public void Step(float dt)
         {
+            clock += dt; if (clock > 600f) clock -= 600f;
             for (int i = 0; i < Count; i++)
             {
                 P[i].Age += dt;
@@ -255,10 +270,11 @@ namespace RavenfieldController
                 if (P[i].Fall > 0f) P[i].Vy -= 9.81f * P[i].Fall * dt;
                 float k = 1f - (float)Math.Exp(-P[i].Drag * dt);
                 P[i].Vx += (WindX * P[i].Wind - P[i].Vx) * k; P[i].Vz += (WindZ * P[i].Wind - P[i].Vz) * k;
-                if (P[i].Sinks && P[i].Age > (P[i].Hold - .08f) * P[i].Life) P[i].Vy -= P[i].Vy * Math.Min(1f, 5f * dt);
+                if (P[i].Sinks && P[i].Age > (P[i].Hold - .10f) * P[i].Life) P[i].Vy += (P[i].Rise * -.25f - P[i].Vy) * Math.Min(1f, 4f * dt);      // rolls over and back down into the column
                 else if (P[i].Fall <= 0f) P[i].Vy += (P[i].Rise - P[i].Vy) * k;
                 P[i].X += P[i].Vx * dt; P[i].Y += P[i].Vy * dt; P[i].Z += P[i].Vz * dt;
                 P[i].Turn += P[i].Spin * dt;
+                if (P[i].Curl > 0f) Roll(ref P[i], dt);
                 if (P[i].CapS > 0f) Cap(ref P[i]);
                 if (P[i].Lands && P[i].Y < P[i].Floor && P[i].Vy < 0f) { P[i].Y = P[i].Floor; P[i].Vx = P[i].Vy = P[i].Vz = P[i].Spin = P[i].Fall = 0f; P[i].Smoke = 0f; }
                 if (P[i].Shape == FxShape.Streak) Aim(ref P[i]);
@@ -414,7 +430,7 @@ namespace RavenfieldController
                 float t = (i + q.R(0f, 1f)) / n;       // 0 = low, 1 = the head
                 var p = Base(q, x + q.N() * s * .22f, y + s * .15f, z + q.N() * s * .22f); float wide = .25f + .75f * t * t;
                 p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.05f + 2.65f * t) * k.SmokeHigh / slow;
-                p.Drag = 1.7f / slow; p.Rise = s * (.01f + .29f * t) * k.SmokeHigh / slow; p.Wind = .5f + t;
+                p.Drag = 1.7f / slow; p.Rise = ((.25f + 1.7f * t) * Math.Min(1f, s / 3f) + s * .22f * t) * k.SmokeHigh; p.Wind = .5f + t; p.Curl = .25f + .16f * s; p.Spin = q.R(-50, 50);      // hot: it keeps climbing and rolling
                 p.Ramp = k.Ramp == Ramp.Soot || i % 3 == 0 ? Ramp.Soot : k.Ramp; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
                 if (q.R(0f, 1f) < k.Pockets) { p.Ramp = Ramp.Blast; p.Step0 = q.R(.1f, .24f); p.Step1 = 1f; p.StepTime = q.R(2.2f, 3.6f) * slow; }      // still burning inside the smoke
                 p.Size = s * (.12f + .085f * t) * q.R(.7f, 1.3f) * fine * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow * k.SmokeLong; p.Hold = .6f;
@@ -517,11 +533,11 @@ namespace RavenfieldController
         // The tall black column over a fire (the title picture). Glows from below where it starts, thins out to grey.
         public static void FireSmoke(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
         {
-            for (int i = Due(q, ref carry, 10f, dt); i > 0; i--)
+            for (int i = Due(q, ref carry, 13f, dt); i > 0; i--)
             {
                 var p = Base(q, x + q.N() * s * .16f, y + s * .75f, z + q.N() * s * .16f);
-                p.Vy = 2.2f + s * .5f; p.Rise = 1.9f + s * .35f; p.Drag = 1.2f; p.Wind = 1f; p.Vx = q.N() * s * .8f; p.Vz = q.N() * s * .8f;
-                p.Ramp = Ramp.Fume; p.Step0 = 0f; p.Step1 = .88f; Climb(ref p, q.R(9.4f, 10.2f), s * q.R(.95f, 1.6f));
+                p.Vy = 5.2f + s * 1.1f; p.Rise = 2.8f + s * .35f; p.Drag = .38f; p.Wind = 1f; p.Vx = q.N() * s * .3f; p.Vz = q.N() * s * .3f; p.Curl = .55f + .28f * s; p.Spin = q.R(-60, 60);
+                p.Ramp = Ramp.Fume; p.Step0 = q.R(.03f, .11f); p.Step1 = .90f; Climb(ref p, q.R(9.4f, 10.2f), s * q.R(.95f, 1.6f) * q.Boil());
                 q.Add(p);
             }
         }
@@ -533,12 +549,12 @@ namespace RavenfieldController
         public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float bad, float dt, ref float carry, float vx = 0f, float vy = 0f, float vz = 0f)
         {
             float fire = EngineFire(bad), lift = .8f * FireSize(fire);
-            for (int i = Due(q, ref carry, 9f + 4f * bad, dt); i > 0; i--)
+            for (int i = Due(q, ref carry, 11f + 4f * bad, dt); i > 0; i--)
             {
                 var p = Base(q, x + q.N() * .08f * s - vx * .12f * lift, y + lift * s, z + q.N() * .08f * s - vz * .12f * lift);      // above and behind the flames, so they show
-                p.Vy = 2.4f + 1.4f * bad + vy * .25f; p.Rise = 2.1f + 1.5f * bad; p.Drag = .8f; p.Vx = q.N() * .22f * s + vx * .25f; p.Vz = q.N() * .22f * s + vz * .25f;
+                p.Vy = 4.4f + 3.4f * bad + vy * .25f; p.Rise = 2.5f + 1.3f * bad; p.Drag = .38f; p.Vx = q.N() * .10f * s + vx * .12f; p.Vz = q.N() * .10f * s + vz * .12f; p.Curl = .5f + .28f * s; p.Spin = q.R(-60, 60);
                 p.Ramp = Ramp.Fume; p.Step0 = fire > 0f ? q.R(.02f, .14f) : SmokeTone(bad) + q.R(-.05f, .05f); p.Step1 = 1f - .10f * bad;
-                Climb(ref p, (q.R(4.8f, 5.2f) + 2.6f * bad) * 1.3f, s * q.R(.75f, 1.15f) * (.85f + .85f * bad));
+                Climb(ref p, (q.R(4.8f, 5.2f) + 2.6f * bad) * 1.3f, s * q.R(.75f, 1.15f) * (.85f + .85f * bad) * q.Boil());
                 if (vx * vx + vy * vy + vz * vz > 9f) { p.Life *= q.R(.72f, 1.1f); p.StepTime = p.Life; p.Hold = .86f; p.Sinks = false; }      // a trail has nothing behind it that would hide the old ones: it breaks up into pale tufts instead of ending in a point
                 q.Add(p);
             }
@@ -564,7 +580,7 @@ namespace RavenfieldController
                 const float slow = .28f;      // it drifts d metres out from its line, mostly on the way up
                 p.Vx = (float)Math.Cos(a) * d * slow; p.Vz = (float)Math.Sin(a) * d * slow; p.Vy = 8.6f * s;
                 p.Rise = q.R(7.4f, 8.2f) * s; p.Drag = slow; p.Wind = .9f; p.Spin = q.R(-14, 14);
-                p.Ramp = ramp; p.Step0 = q.R(0f, .6f); p.Step1 = p.Step0 + .4f; p.Life = q.R(12f, 13.5f); p.StepTime = p.Life; p.Size = s * q.R(1.7f, 3.3f); p.Grow = 13f; p.Hold = .84f;
+                p.Curl = .8f * s; p.Ramp = ramp; p.Step0 = q.R(0f, .6f); p.Step1 = p.Step0 + .4f; p.Life = q.R(12f, 13.5f); p.StepTime = p.Life; p.Size = s * q.R(1.7f, 3.3f); p.Grow = 13f; p.Hold = .84f;
                 q.Add(p);
             }
         }
@@ -579,7 +595,7 @@ namespace RavenfieldController
                 var p = Base(q, x + (float)Math.Cos(a) * d * .15f, y + .3f, z + (float)Math.Sin(a) * d * .15f);
                 float go = 1.9f;      // drag: it ends d metres out, and h metres up
                 float h = q.R(.05f, .78f) * dome * reach;
-                p.Vx = (float)Math.Cos(a) * d * .85f * go; p.Vz = (float)Math.Sin(a) * d * .85f * go; p.Vy = h * go; p.Drag = go; p.Rise = q.R(.02f, .10f); p.Wind = .12f; p.Spin = q.R(-10, 10);
+                p.Vx = (float)Math.Cos(a) * d * .85f * go; p.Vz = (float)Math.Sin(a) * d * .85f * go; p.Vy = h * go; p.Drag = go; p.Rise = q.R(.02f, .10f); p.Wind = .12f; p.Spin = q.R(-22, 22); p.Curl = .32f;
                 p.Ramp = ramp; p.Step0 = q.R(0f, .7f); p.Step1 = p.Step0 + .3f; p.Life = q.R(7f, 10f); p.StepTime = p.Life; p.Size = reach * q.R(.30f, .48f); p.Grow = 1.1f; p.Hold = .72f;
                 q.Add(p);
             }
@@ -589,7 +605,7 @@ namespace RavenfieldController
         public static void Trail(FxSim q, float x, float y, float z, float s)
         {
             var p = Base(q, x + q.N() * .05f, y + q.N() * .05f, z + q.N() * .05f);
-            p.Rise = .25f; p.Drag = 1f; p.Wind = .4f; p.Ramp = Ramp.Exhaust; p.Step1 = 1f; p.Life = q.R(1.1f, 1.8f); p.StepTime = p.Life; p.Size = s * q.R(.8f, 1.25f); p.Grow = .35f; p.Hold = .35f;
+            p.Rise = .5f; p.Drag = 1f; p.Wind = .4f; p.Curl = .35f; p.Ramp = Ramp.Exhaust; p.Step1 = 1f; p.Life = q.R(1.1f, 1.8f); p.StepTime = p.Life; p.Size = s * q.R(.8f, 1.25f); p.Grow = .35f; p.Hold = .35f;
             q.Add(p);
         }
     }

@@ -42,6 +42,13 @@ static class FxTests
             }
             True(top[1] > 1.4f * top[0], "worse damage, larger smoke");
         }
+        // Nick, 1 Jan: smoke must not hang in the air. Everywhere in a column it climbs, and its outline changes from moment to moment.
+        {
+            var sm = new FxSim(900, 5); float due = 0f; for (float t = 0f; t < 14f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, .5f, .02f, ref due); sm.Step(.02f); }
+            float slow = 99f; for (int i = 0; i < sm.Count; i++) if (sm.P[i].Age < .6f * sm.P[i].Life) slow = Math.Min(slow, sm.P[i].Vy); True(slow > 2.4f, "smoke keeps climbing: " + slow);
+            var edge = new float[2][]; for (int k = 0; k < 2; k++) { edge[k] = new float[20]; for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]); int h = (int)sm.P[i].Y; if (h >= 2 && h < 20) edge[k][h] = Math.Max(edge[k][h], sm.P[i].X + r); } for (float t = 0f; t < .5f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, .5f, .02f, ref due); sm.Step(.02f); } }
+            float moved = 0f; for (int h = 2; h < 20; h++) moved += Math.Abs(edge[0][h] - edge[1][h]) / 18f; Console.WriteLine("  smoke outline moves " + moved.ToString("0.00") + " m in half a second"); True(moved > .2f, "the outline billows");
+        }
         // Nick, 1 Jan: light grey for minor damage, darker with the damage, lighter as it drifts off, an engine fire near the end.
         {
             var lo = new float[4]; var hi = new float[4]; float before = 9f; bool darker = true, lighter = true;

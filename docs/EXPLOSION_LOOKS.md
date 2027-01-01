@@ -88,3 +88,12 @@ smoke as it begins dissipating", "as it gets really low in health, an engine fir
 - Engine fire below a sixth of the health (`EngineFire`); on a moving vehicle it streams back, the smoke starts behind it. Smoke lives 30 % longer.
 - Burning vehicles and wrecks use the same colors. Smoke of explosions is unchanged.
 - 0.85.20.443: a car smokes and burns from under its hood (the game does it at the back) unless you sit in it; the flames of a fast vehicle stay in a short closed stream.
+
+## Smoke that billows (1 Jan 2027, 0.85.20.450)
+Nick: "the helicopter smoke kind of hangs in the air if I'm standing still. Shouldn't it be billowing?", then "smoke in general".
+Cause: every lump climbed at the same slow speed, hardly turned, and stopped at the same height, so a standing column looked like a statue.
+- Seen in burning oil on the sea (oOTS61vQnoo): a row of cauliflower bulges from the flames all the way up, each overhanging the one below.
+- Smoke leaves the fire about twice as fast and slows as it climbs. `Curl`: eddies push neighbouring lumps the same way and travel up
+  with the smoke. `Boil`: larger and smaller lumps take turns about once a second and climb as bulges. Top lumps roll over and back down.
+- Used by damaged vehicles, burning vehicles and wrecks, what explosions leave, rocket trails, signal smoke, and gently by smoke grenades
+  (which should keep lying where they cover you). Dust of collapsing houses belongs to the map plugin.
