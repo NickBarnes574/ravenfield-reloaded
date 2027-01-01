@@ -508,8 +508,9 @@ namespace RavenfieldController
                 float mid = 1f - d / (s * .42f);
                 p.Vy = s * q.R(.5f, .9f) + .4f; p.Rise = (s * 1.25f + .8f) * (.7f + .6f * mid); p.Drag = 3f; p.Wind = .35f;
                 p.Vx = -(float)Math.Cos(a) * d * .7f + vx * .85f; p.Vz = -(float)Math.Sin(a) * d * .7f + vz * .85f; p.Vy += vy * .85f;      // on a moving vehicle it streams back
-                p.Ramp = Ramp.Flame; p.Step0 = (1f - mid) * .3f; p.Step1 = 1f; p.Size = s * q.R(.17f, .30f) * (.75f + .4f * mid); p.Grow = .1f; p.Hold = .12f; p.Life = q.R(.55f, 1f) * (float)Math.Sqrt(.6f + s * .4f); p.StepTime = p.Life;
-                q.Add(p);
+                p.Ramp = Ramp.Flame; p.Step0 = (1f - mid) * .3f; p.Step1 = 1f; p.Size = s * q.R(.17f, .30f) * (.75f + .4f * mid); p.Grow = .1f; p.Hold = .12f; p.Life = q.R(.55f, 1f) * (float)Math.Sqrt(.6f + s * .4f);
+                if (vx * vx + vy * vy + vz * vz > 64f) { p.Drag = 1.1f; p.Life *= .6f; }      // fast: a short closed stream, not single balls far behind
+                p.StepTime = p.Life; q.Add(p);
             }
         }
 

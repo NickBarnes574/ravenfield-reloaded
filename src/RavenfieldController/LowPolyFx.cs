@@ -323,7 +323,7 @@ namespace RavenfieldController
 
         // ---------------------------------------------------------------- things that go on
         enum K { Burn, Wreck, Damage, Cloud, Signal, Trail }
-        sealed class Track { public K Kind; public ParticleSystem Ps; public Transform At; public Component Owner; public float Size, C1, C2, Since, Until; public Ramp Ramp; public Vector3 Last; public bool Off; }
+        sealed class Track { public K Kind; public ParticleSystem Ps; public Transform At; public Component Owner; public float Size, C1, C2, Since, Until; public Ramp Ramp; public Vector3 Last, Hood; public int Front; public bool Off; }
         static readonly List<Track> tracks = new List<Track>();
 
         static void Tracks(float dt)
@@ -338,6 +338,7 @@ namespace RavenfieldController
                 if (!on.Value && t.Kind != K.Signal) { ShowAll(t.At.gameObject); tracks.RemoveAt(i); continue; }
                 if (t.Ps != null && !t.Ps.isEmitting && t.Kind != K.Trail) { t.Since = 0f; continue; }      // the game stopped it (repaired, in water, burnt out)
                 var a = t.At.position; t.Since += dt;
+                if (t.Kind == K.Damage || t.Kind == K.Burn && t.Owner is Vehicle) a = Engine(t, a);
                 switch (t.Kind)
                 {
                     case K.Damage:
@@ -404,7 +405,25 @@ namespace RavenfieldController
         }
         // How large its fire and smoke are: from the ground its solid parts cover, so a tank smokes more than a jeep.
         static readonly HashSet<string> sized = new HashSet<string>();
-        static float Width(Vehicle v)
+        // The game lets a jeep smoke at its back, but its engine is under the hood (test of 0.85.20.442). A car's smoke and fire come
+        // from there, unless you sit in it: they would hide the road. Small ones (quads), long trucks and amphibious ones stay as they are.
+        static Vector3 Engine(Track t, Vector3 at)
+        {
+            var v = t.Owner as Vehicle; if (v == null || t.Front == 2) return at;
+            if (t.Front == 0)
+            {
+                t.Front = 2; if (!(v is Car || v is ArcadeCar) || v.IsAmphibious()) return at;
+                var b = Shape(v); var from = Quaternion.Inverse(v.transform.rotation) * (at - v.transform.position);
+                if (b.extents.x < .8f || b.extents.z < 1.7f || b.extents.z > 2.9f || from.z > b.center.z) return at;
+                var local = new Vector3(b.center.x, b.max.y + .5f, b.center.z + b.extents.z * .62f); var ray = new Ray(v.transform.position + v.transform.rotation * local, -v.transform.up); float best = float.MaxValue;
+                foreach (var c in v.GetComponentsInChildren<Collider>()) { RaycastHit hit; if (!c.isTrigger && c.Raycast(ray, out hit, b.size.y + 1f) && hit.distance < best) best = hit.distance; }
+                if (best > b.size.y) return at;
+                t.Hood = local + Vector3.down * best; t.Front = 1;
+            }
+            var me = LocalPlayer.actor; if (me != null && me.IsSeated() && me.seat.vehicle == v) return at;
+            return v.transform.position + v.transform.rotation * t.Hood;
+        }
+        static Bounds Shape(Vehicle v)      // in the vehicle's own directions, from its position, metres
         {
             // From the shape of each part, corner by corner: a part's world bounds depend on which way the vehicle faces, and are
             // empty while it is switched off.
@@ -424,7 +443,11 @@ namespace RavenfieldController
                     if (any) all.Encapsulate(p); else { all = new Bounds(p, Vector3.zero); any = true; }
                 }
             }
-            float x = all.extents.x, z = all.extents.z;
+            return all;
+        }
+        static float Width(Vehicle v)
+        {
+            var all = Shape(v); float x = all.extents.x, z = all.extents.z;
             float w = Mathf.Clamp(Mathf.Sqrt(x * z) * 1.15f, .95f, 3.4f);
             if (sized.Add(v.name)) Plugin.Log.LogInfo("[FX] " + v.name + ": " + x.ToString("0.0") + " x " + z.ToString("0.0") + " m, smoke size " + w.ToString("0.0"));
             return w;
