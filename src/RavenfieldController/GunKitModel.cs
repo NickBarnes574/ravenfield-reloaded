@@ -61,8 +61,8 @@ namespace RavenfieldController
     {
         public const string Rail = "rail", FrontPost = "AR-15 front sight", M14 = "M14", Thread = "5.56 thread", Stanag = "STANAG magazine well", BufferTube = "buffer tube", M4Barrel = "M4 barrel", M249Parts = "M249", OwnPaint = "paint of its own";
         // What pistols have, the same on every one of them (Nick, 1 Jan 2027: "pistol attachments ... will be different than rifle attachments").
-        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240", M16Parts = "M16", SvdParts = "SVD", RpdParts = "RPD", PmParts = "Makarov", M32Parts = "M32";
-        public const string Russian = "Russian side rail";                         // the rail on the left of the AK, the SVD and the RPD, and the small things made for all of them
+        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240", M16Parts = "M16", SvdParts = "SVD", RpdParts = "RPD", PmParts = "Makarov", M32Parts = "M32", PkmParts = "PKM";
+        public const string Russian = "Russian side rail";                         // the rail on the left of the AK, the SVD, the RPD and the PKM, and the small things made for all of them
         public string Id, Name, Model, Setting;                                    // Model: the pieces only this gun has
         public string Also;                                                        // another gun's model file, for the pieces both have alike
         public string Prefab, Carrier, SecondPrefab;                               // the game's gun it stands in for in the lists, the one whose hands and animations it borrows, and that one with a second weapon under it
@@ -515,7 +515,7 @@ namespace RavenfieldController
                 Pair("Ghost", "svd:posp,svdsilencer,svdblack,svdbipod,none,svd20,svdblack,night,gun"),
             },
         };
-        // Ninth and last of the list, the RPD with its drum of 100. It stands in for the M1 GARRET, on the AK's hands and with its sound: the same round, a handle on the
+        // Ninth of the list, the RPD with its drum of 100. It stands in for the M1 GARRET, on the AK's hands and with its sound: the same round, a handle on the
         // right, and the AK's magazine hand holds the drum. The handguard lies just where the left hand is. The bipod is a part (Under), because the cut one has none.
         public static readonly GunSpec RPD = new GunSpec
         {
@@ -541,6 +541,34 @@ namespace RavenfieldController
                 Pair("Ghost", "rpd:pso,rpdsilencer,rpdblack,rpdbipod,none,rpddrum,rpdblack,night,gun"),
             },
         };
+        // The enemy's answer to the M240B (Nick's queue, 1 Jan 2027). The AK's hands as on the RPD; its trigger lies 58 mm further back and 25 mm lower, so the seat is that much
+        // further forward and up. The belt comes in from the right. It stands in for the GREASER and sounds like the HMG. The bipod sits on the gas tube, so every barrel has it (Legs).
+        public static readonly GunSpec PKM = new GunSpec
+        {
+            Id = "pkm", Name = "PKM", Model = "pkm", Also = "ak", Setting = "GunPkm", Prefab = "Grease Gun", Carrier = "AK", SecondPrefab = "AK", SoundFrom = "Machine Gun", Always = true, Heavy = true, NoSightSteps = true, OwnFirst = true, Legs = true,
+            Mounts = new[] { Rail, Russian, PkmParts }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "pkmirons,pkmhider,pkm,none,none,pkmbox,pkmwood,black,own",
+            Top = 0.058f, SightAt = -0.122f, SecondEnd = 0f, StageUp = 0.006f, StageFront = 0.138f, RightUp = 0.030f, GripDown = 0.018f, RestY = -0.015f, RestZ = 0.030f,
+            Magazine = "Magazine", Pull = "Slide", SeatY = -0.187f, SeatZ = 0.032f, BoreAtAim = -0.0378f, LoadFront = 0.001f, FrontIron = new string[0],      // LoadFront: only so that the hand follows GunPart.HandUp under the big box
+            TopPiece = "top_rail", RailsPiece = "rails_pkm", GuardPiece = "guard_pkm", RearUp = "rear_up", RearDown = "rear_down", QuietMuzzle = "pkmsilencer", Rear = 0.712f, SideDown = 0.025f, CamoFrom = -0.71f,
+            Rails = new Dictionary<string, GunRails> { { "pkm", PkmRails() }, { "pkmblack", PkmRails() }, { "pkp", PkmRails() }, { "pkmshort", PkmRails() } },
+            Shots = new GunShots
+            {
+                Damage = 52f, Balance = 75f, Push = 110f, Speed = 825f, Full = 300f, Far = 1000f, Least = 0.65f, Rpm = 650f, Auto = true, Reach = 900f,
+                Rounds = 100, Spare = 300, Resupply = 50, Reload = 5.3f, Raise = 1.5f, Kick = 0.25f, KickRandom = 0.06f, Snap = 0.037f, SnapTime = 0.18f, SnapSpeed = 8f,
+                Spread = 0.0015f, Gain = 0.0018f, MaxHip = 0.041f, MaxAim = 0.0105f, Stay = 0.14f, Calm = 0.5f, Prone = 0.3f,
+            },
+            Ready = new[]
+            {
+                Pair("Standard", "pkm:pkmirons,pkmhider,pkm,none,none,pkmbox,pkmwood,black,own"),
+                Pair("Pecheneg", "pkm:pso,pkmhider,pkp,none,none,pkmbox,pkmblack,black,own"),
+                Pair("Hold the line", "pkm:kashtan,pkmhider,pkp,none,none,pkmcan,pkmblack,black,own"),
+                Pair("Modern", "pkm:kobra,pkmhider,pkmblack,akgrip,akboth,pkmbox,pkmblack,black,own"),
+                Pair("Light", "pkm:kobra,pkmhider,pkmshort,akgrip,aklight,pkmbelt,pkmfold,black,own"),
+                Pair("Ghost", "pkm:pso,pkmsilencer,pkmshort,none,none,pkmbox,pkmblack,night,gun"),
+            },
+        };
+        // The same on all barrels. The left hand holds the block under the barrel's root, 50 mm further forward than on the RPD; a grip sits there too.
+        static GunRails PkmRails() { return new GunRails { UnderOut = 0.064f, SideOut = 0.033f, End = 0.166f, UnderEnd = 0.150f, HandBack = -0.050f, HandUp = 0.018f }; }
         // The same on all barrels. Below: a grip behind the rail's middle, where the left hand is.
         static GunRails RpdRails(string barrel, string guard) { return new GunRails { UnderOut = 0.046f, SideOut = 0.033f, End = 0.170f, UnderEnd = 0.154f, Barrel = barrel, Guard = guard }; }
         // The same on all barrels. Below: a grip where the left hand is.
@@ -611,7 +639,7 @@ namespace RavenfieldController
         };
         // The same on both barrels. Below: a grip where the left hand is, 60 mm ahead of where it holds the M4.
         static GunRails M32Rails() { return new GunRails { UnderOut = 0.040f, SideOut = 0.036f, End = 0.184f, HandBack = -0.060f }; }
-        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240, M16, SVD, RPD, PM, M32 };
+        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240, M16, SVD, RPD, PM, M32, PKM };
     }
 
     // One piece of a build: its name in the gun's or the shared model file, where it goes (metres), how far it is turned around the bore.
@@ -801,6 +829,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Sight, Id = "svdirons", Name = "SVD iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.SvdParts, BuiltIn = true, Line = 0.007f, Raise = -0.1f, Text = "A notch and a post far in front of it. Every Dragunov has them, for when the scope breaks." },
             new GunPart { Slot = GunSlot.Sight, Id = "posp", Name = "POSP 3-9× scope", Zoom = new[] { 3f, 4.5f, 6f, 9f }, Mount = GunSpec.SvdParts, Back = 0.056f, Line = 0.040f, Scope = true, RestY = -0.015f, RestZ = 0.050f, Raise = 0.25f, Aim = 0.85f, Text = "The bigger brother of the PSO-1, three to nine times, with the same marks. Sees further, and takes longer to raise." },
             new GunPart { Slot = GunSlot.Sight, Id = "rpdirons", Name = "RPD iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.RpdParts, BuiltIn = true, Line = 0.007f, Raise = -0.1f, Text = "A notch on top of the cover and a post in a ring, far in front. They fold down under any other sight." },
+            new GunPart { Slot = GunSlot.Sight, Id = "pkmirons", Name = "PKM iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.PkmParts, BuiltIn = true, Line = 0.002f, Raise = -0.1f, Text = "A notch on the cover and a post between two ears, far in front. The notch folds away under any other sight." },
             new GunPart { Slot = GunSlot.Sight, Id = "pmirons", Name = "Makarov iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.PmParts, BuiltIn = true, Line = 0.0022f, Text = "Three dots: put the front one between the two at the back." },
             new GunPart { Slot = GunSlot.Sight, Id = "mp5irons", Name = "MP5 iron sights", Mount = GunSpec.Mp5Parts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = 0.006f, Raise = -0.05f, Text = "A ring at the back, a post in a ring in front. Put one in the other." },
             new GunPart { Slot = GunSlot.Sight, Id = "mp5dot", Name = "Claw mount red dot", Mount = GunSpec.Mp5Parts, Zoom = new[] { 2f }, Line = 0.024f, Raise = 0.05f, Text = "The long tube red dot of the eighties, on the mount made for this gun." },
@@ -850,6 +879,8 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Muzzle, Id = "svdsilencer", Name = "Dragunov silencer", Mount = GunSpec.SvdParts, Length = 0.248f, Quiet = true, Recoil = 0.95f, Raise = 0.12f, Text = "A thick ribbed tube that slides over the muzzle. Your shots don't give you away. Bullets hit less hard past 40 meters." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "rpdnut", Name = "Plain muzzle", Mount = GunSpec.RpdParts, Length = 0.011f, Text = "Only the nut that covers the thread. The standard muzzle." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "rpdsilencer", Name = "PBS-1 silencer", Mount = GunSpec.RpdParts, Length = 0.194f, Quiet = true, Recoil = 0.95f, Raise = 0.1f, Text = "The old thick tube of the Soviet scouts. Your shots don't give you away. Bullets hit less hard past 40 meters." },
+            new GunPart { Slot = GunSlot.Muzzle, Id = "pkmhider", Name = "Flash hider", Mount = GunSpec.PkmParts, Length = 0.050f, Text = "The short one with five slots. The standard muzzle." },
+            new GunPart { Slot = GunSlot.Muzzle, Id = "pkmsilencer", Name = "PKM silencer", Mount = GunSpec.PkmParts, Length = 0.210f, Quiet = true, Recoil = 0.95f, Raise = 0.12f, Text = "A long thick tube. Your shots don't give you away. Bullets hit less hard past 40 meters." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "pmmuzzle", Name = "Plain muzzle", Mount = GunSpec.PmParts, Length = 0.0013f, Text = "Nothing on the barrel. It fits in a coat pocket." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "pmsilencer", Name = "Makarov silencer", Mount = GunSpec.PmParts, Length = 0.150f, Quiet = true, Raise = 0.08f, Text = "A round can that hangs a little low, so the sights stay free. Your shots don't give you away. Bullets hit less hard past 40 meters." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "mp5muzzle", Name = "Plain muzzle", Mount = GunSpec.Mp5Parts, Text = "Nothing on the barrel. Short and quick." },
@@ -885,6 +916,10 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Barrel, Id = "rpdblack", Name = "Long barrel, black", Mount = GunSpec.RpdParts, Length = 0.497f, Text = "The long barrel with a black handguard. It changes nothing else." },
             new GunPart { Slot = GunSlot.Barrel, Id = "rpdshort", Name = "Cut barrel, wood", Mount = GunSpec.RpdParts, Length = 0.306f, Speed = 0.92f, Raise = -0.3f, Aim = 1.3f, Hip = 0.85f, Recoil = 1.1f, Text = "Sawn off in front of the gas block, as scouts did in Vietnam. Light and quick, less accurate far away. No room for the bipod." },
             new GunPart { Slot = GunSlot.Barrel, Id = "rpdshortblack", Name = "Cut barrel, black", Mount = GunSpec.RpdParts, Length = 0.306f, Speed = 0.92f, Raise = -0.3f, Aim = 1.3f, Hip = 0.85f, Recoil = 1.1f, Text = "The sawn off one with a black handguard. Light and quick, less accurate far away. No room for the bipod." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "pkm", Name = "Standard barrel, wood", Mount = GunSpec.PkmParts, Length = 0.430f, Text = "The long barrel with its wooden carry handle. A grip, laser or light brings a metal handguard with rails." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "pkmblack", Name = "Standard barrel, black", Mount = GunSpec.PkmParts, Length = 0.430f, Text = "The long barrel with a black carry handle. It changes nothing else." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "pkp", Name = "Pecheneg barrel", Mount = GunSpec.PkmParts, Length = 0.430f, Raise = 0.15f, Aim = 0.85f, Recoil = 0.92f, Text = "The Pecheneg's thick barrel in a tube that air runs through. Heavier, steadier and more accurate far away." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "pkmshort", Name = "Short barrel", Mount = GunSpec.PkmParts, Length = 0.350f, Speed = 0.96f, Raise = -0.2f, Aim = 1.2f, Hip = 0.9f, Text = "Eight centimeters shorter. Easier to carry through doors, less accurate far away." },
             new GunPart { Slot = GunSlot.Barrel, Id = "pm", Name = "Makarov barrel", Mount = GunSpec.PmParts, Text = "The only one it has." },
             new GunPart { Slot = GunSlot.Barrel, Id = "mp5", Name = "Wide handguard", Mount = GunSpec.Mp5Parts, Length = 0.231f, Text = "The MP5A3 as most people know it." },
             new GunPart { Slot = GunSlot.Barrel, Id = "mp5slim", Name = "Slim handguard", Mount = GunSpec.Mp5Parts, Length = 0.231f, Text = "The older, slimmer one. It changes nothing else." },
@@ -952,6 +987,9 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Magazine, Id = "rpddrum", Name = "100 round drum", Mount = GunSpec.RpdParts, Rounds = 100, HandUp = -0.030f, Text = "A round steel can with the belt rolled up in it. The one it was made for." },
             new GunPart { Slot = GunSlot.Magazine, Id = "rpdbelt", Name = "50 round belt", Mount = GunSpec.RpdParts, Rounds = 50, Reload = 0.75f, Raise = -0.15f, Text = "A loose belt, nothing around it. Quick to change, and soon empty." },
             new GunPart { Slot = GunSlot.Magazine, Id = "rpdbag", Name = "200 round bag", Mount = GunSpec.RpdParts, Rounds = 200, HandUp = -0.030f, Reload = 1.2f, Raise = 0.25f, Text = "Two drums' worth in a soft bag. Heavy, and slow to change." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "pkmbox", Name = "100 round box", Mount = GunSpec.PkmParts, Rounds = 100, Text = "The green steel box that hangs under the gun." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "pkmbelt", Name = "50 round belt", Mount = GunSpec.PkmParts, Rounds = 50, Reload = 0.75f, Raise = -0.2f, Text = "A loose belt, nothing around it. Quick to change, and soon empty." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "pkmcan", Name = "200 round box", Mount = GunSpec.PkmParts, Rounds = 200, HandUp = -0.030f, Reload = 1.2f, Raise = 0.25f, Text = "The big box. You rarely reload, but you feel the weight." },
             new GunPart { Slot = GunSlot.Magazine, Id = "pm8", Name = "8 rounds", Mount = GunSpec.PmParts, Rounds = 8, Text = "The standard magazine, level with the grip." },
             new GunPart { Slot = GunSlot.Magazine, Id = "pm12", Name = "12 rounds", Mount = GunSpec.PmParts, Rounds = 12, Reload = 1.1f, Raise = 0.03f, Text = "Four more rounds. It sticks out below the grip." },
             new GunPart { Slot = GunSlot.Magazine, Id = "mp5mag", Name = "30 rounds", Mount = GunSpec.Mp5Parts, Rounds = 30, Text = "The slim curved magazine." },
@@ -986,6 +1024,9 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Stock, Id = "rpdwood", Name = "Wooden stock", Mount = GunSpec.RpdParts, Text = "The deep wooden stock with its hook for the other hand, and a wooden grip." },
             new GunPart { Slot = GunSlot.Stock, Id = "rpdblack", Name = "Black stock", Mount = GunSpec.RpdParts, Text = "The same shape in black, with a black grip. It changes nothing else." },
             new GunPart { Slot = GunSlot.Stock, Id = "rpdfold", Name = "Folding stock", Mount = GunSpec.RpdParts, Recoil = 1.12f, Raise = -0.1f, Rear = 0.515f, Text = "A light steel frame with a round cheek rest. Quicker to raise, but it kicks a little more." },
+            new GunPart { Slot = GunSlot.Stock, Id = "pkmwood", Name = "Wooden stock", Mount = GunSpec.PkmParts, Text = "The open stock in red wood, with a wooden grip." },
+            new GunPart { Slot = GunSlot.Stock, Id = "pkmblack", Name = "Black stock", Mount = GunSpec.PkmParts, Text = "The same shape in black plastic, with a black grip. It changes nothing else." },
+            new GunPart { Slot = GunSlot.Stock, Id = "pkmfold", Name = "Folding stock", Mount = GunSpec.PkmParts, Recoil = 1.12f, Raise = -0.1f, Rear = 0.649f, Text = "A light steel frame with a round cheek rest. Quicker to raise, but it kicks a little more." },
             new GunPart { Slot = GunSlot.Stock, Id = "pmbrown", Name = "Brown grip", Mount = GunSpec.PmParts, Text = "The red-brown plastic with the star it is known for. It changes nothing else." },
             new GunPart { Slot = GunSlot.Stock, Id = "pmblack", Name = "Black grip", Mount = GunSpec.PmParts, Text = "The same grip in black. It changes nothing else." },
             new GunPart { Slot = GunSlot.Stock, Id = "pmwood", Name = "Wooden grip", Mount = GunSpec.PmParts, Text = "The same grip carved from wood. It changes nothing else." },
@@ -1099,7 +1140,7 @@ namespace RavenfieldController
     // and yes to "enemy marksmen on our maps to carry it").
     internal static class EnemyGunModel
     {
-        // An ordinary rifle gives way to the AK, an automatic one or one with eight shots or more (some carried the M1 GARRET), a marksman's (Marksman) to the Dragunov. Machine gunners, shotguns, silenced guns and launchers stay what they are.
+        // An ordinary rifle gives way to the AK, an automatic one or one with eight shots or more (some carried the M1 GARRET), a marksman's (Marksman) to the Dragunov, a belt-fed gun (Gunner) to the PKM. Shotguns, silenced guns and launchers stay what they are.
         public static bool Ordinary(bool primary, bool normal, bool far, bool auto, int pellets, int rounds, bool loud, bool blast) { return primary && normal && !far && (auto || rounds >= 8) && !blast && loud && pellets <= 1 && rounds > 0 && rounds <= 60; }
         // A gun for far away: a sniper's or a marksman's rifle, whether it loads itself or not.
         public static bool Marksman(bool primary, bool normal, bool far, int pellets, int rounds, bool loud, bool blast) { return primary && normal && far && loud && !blast && pellets <= 1 && rounds > 0 && rounds <= 30; }
@@ -1108,6 +1149,17 @@ namespace RavenfieldController
         // Theirs is the plain one; one in four has the black grip.
         public static readonly string[] SidearmMix = { "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own", "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own", "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmblack,black,own", "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own" };
         public static GunBuild PickSidearm(int seed) { return GunBuild.Parse(SidearmMix[(int)((uint)seed % (uint)SidearmMix.Length)]); }
+        // A machine gun, by its belt. No army brings the game's HMG by itself, so one in ten of those who would get the AK gets the PKM too.
+        public static bool Gunner(bool primary, bool normal, bool auto, int pellets, int rounds, bool loud) { return primary && normal && auto && loud && pellets <= 1 && rounds > 60; }
+        public static bool Belt(int rifles) { return rifles % 10 == 4; }
+        // His machine gun fires no faster than the gun he had.
+        public static float Pace(float ours, float his) { return Math.Max(ours, his); }
+        // Out of five: three in wood, a black one and a Pecheneg with a Kobra (lighter copies: docs/weapons/source/exppkm.py).
+        public static readonly string[] GunnerMix =
+        {
+            "pkm:pkmirons,pkmhider,pkm,none,none,pkmbox,pkmwood,black,own", "pkm:pkmirons,pkmhider,pkm,none,none,pkmbox,pkmwood,black,own", "pkm:kobra,pkmhider,pkp,none,none,pkmbox,pkmblack,black,own", "pkm:pkmirons,pkmhider,pkm,none,none,pkmbox,pkmwood,black,own", "pkm:pkmirons,pkmhider,pkmblack,none,none,pkmbox,pkmblack,black,own",
+        };
+        public static GunBuild PickGunner(int seed) { return GunBuild.Parse(GunnerMix[(int)((uint)seed % (uint)GunnerMix.Length)]); }
         // Theirs shoots slower than yours: an aimed shot about every 1.2 s, or as slow as the gun he had. Two of its bullets kill, and the game lets its soldiers fire as fast as a quick gun can.
         public const float MarksmanPause = 1.2f;
         public static float Pause(float ours, float his) { return Math.Max(MarksmanPause, Math.Max(ours, his)); }

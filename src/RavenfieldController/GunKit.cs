@@ -67,7 +67,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov and the THUMPER our own M32, with parts you choose, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps). Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov, the THUMPER our own M32 and the GREASER our own PKM, with parts you choose, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps). Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -173,7 +173,7 @@ namespace RavenfieldController
         {
             if (id == "gun") return b[GunSlot.Paint] == "own" ? MagazineColors("own", b) : Colors(b[GunSlot.Paint]);
             string mag = b[GunSlot.Magazine]; var c = MagazineOf(id);
-            if (c == null && (mag == "box" || mag == "can200" || mag == "pouch" || mag == "soft100" || mag == "akrust" || mag == "rpdbag" || b.Gun.Pistol)) { var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "sand" : mag == "akrust" ? "bakelite" : mag == "box" || mag == "can200" || mag == "rpdbag" ? "drab" : "tan"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) }; }
+            if (c == null && (mag == "box" || mag == "can200" || mag == "pouch" || mag == "soft100" || mag == "akrust" || mag == "rpdbag" || mag == "pkmbox" || mag == "pkmcan" || b.Gun.Pistol)) { var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "sand" : mag == "akrust" ? "bakelite" : mag == "pkmbox" || mag == "pkmcan" ? "olive" : mag == "box" || mag == "can200" || mag == "rpdbag" ? "drab" : "tan"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) }; }
             return new[] { Theme.Hex((int)(c != null ? c[0] : mag == "30" || mag == "dual" ? 0x5E4F3Cu : 0x26282Cu)) };
         }
 

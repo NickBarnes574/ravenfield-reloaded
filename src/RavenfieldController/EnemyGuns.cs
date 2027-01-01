@@ -1,6 +1,6 @@
 // On our own maps the enemy carries our guns instead of the game's rifles (Nick, 1 Jan 2027: "an AK for the enemy, so they stop carrying
 // the game's own rifles"; his marksmen the Dragunov, Nick the same day). A mix of the AK-74M, the wooden one and the AKS-74U, and of three
-// Dragunovs, and the Makarov as his second gun; who gets one and which: EnemyGunModel in GunKitModel.cs. Machine gunners and rocket soldiers keep theirs.
+// Dragunovs, and the Makarov as his second gun; machine gunners and one rifleman in ten carry the PKM; who gets one and which: EnemyGunModel in GunKitModel.cs. Rocket soldiers keep theirs.
 // Called from GunKit's patches on Actor.SpawnWeapon. Single player.
 using System;
 using UnityEngine;
@@ -10,7 +10,7 @@ namespace RavenfieldController
 {
     internal static class EnemyGuns
     {
-        static int given, marksmen, sidearms; static object match;
+        static int given, marksmen, gunners, sidearms; static object match;
 
         static bool Enemy(Actor a) { int mine = GameManager.PlayerTeam(); return a != null && a.aiControlled && mine >= 0 && mine <= 1 && a.team == 1 - mine; }
         // An enemy on one of our maps, with our guns on.
@@ -22,7 +22,8 @@ namespace RavenfieldController
             var w = e.prefab.GetComponent<Weapon>(); if (w == null || w.configuration == null) return null; var c = w.configuration;
             bool primary = e.slot == WeaponManager.WeaponSlot.Primary, normal = e.type == Entry.LoadoutType.Normal, far = e.distance == Entry.Distance.Far || e.mainRole == Weapon.WeaponRole.Sniper;
             bool blast = c.projectilePrefab == null || c.projectilePrefab.GetComponent<ExplodingProjectile>() != null;
-            if (GunKit.EntryOf(GunSpec.AK) != null && EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.AK;
+            if (GunKit.EntryOf(GunSpec.AK) != null && EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return EnemyGunModel.Belt(given + gunners) && GunKit.EntryOf(GunSpec.PKM) != null ? GunSpec.PKM : GunSpec.AK;
+            if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.PKM) != null && EnemyGunModel.Gunner(primary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return GunSpec.PKM;
             if (GunKit.EntryOf(GunSpec.PM) != null && EnemyGunModel.Sidearm(e.slot == WeaponManager.WeaponSlot.Secondary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.PM;
             return GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.SVD) != null && EnemyGunModel.Marksman(primary, normal, far, c.projectilesPerShot, c.ammo, c.loud, blast) ? GunSpec.SVD : null;
         }
@@ -31,23 +32,23 @@ namespace RavenfieldController
         // had: the game's gun he would have carried.
         public static void Give(Actor a, Weapon w, GunSpec gun, Entry had)
         {
-            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = sidearms = 0; }
-            bool far = gun == GunSpec.SVD;
+            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = gunners = sidearms = 0; }
+            bool far = gun == GunSpec.SVD, belt = gun == GunSpec.PKM;
             try
             {
                 if (gun == GunSpec.PM) { var p = EnemyGunModel.PickSidearm(sidearms); GunKit.DressEnemy(w, p); if (sidearms++ < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + p + " for the " + had.name); return; }
-                var b = far ? EnemyGunModel.PickMarksman(marksmen) : EnemyGunModel.Pick(given); GunKit.DressEnemy(w, b); if (far) Marksmans(w, had);
-                if ((far ? marksmen++ : given++) < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + b + (far ? " for the " + had.name + ", fires from " + w.configuration.effectiveRange.ToString("0") + " m, a shot every " + w.configuration.cooldown.ToString("0.0") + " s" : ""));
+                var b = far ? EnemyGunModel.PickMarksman(marksmen) : belt ? EnemyGunModel.PickGunner(gunners) : EnemyGunModel.Pick(given); GunKit.DressEnemy(w, b); if (far || belt) Uses(w, gun, had);
+                if ((far ? marksmen++ : belt ? gunners++ : given++) < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + b + (far || belt ? " for the " + had.name + ", fires from " + w.configuration.effectiveRange.ToString("0") + " m, a shot every " + w.configuration.cooldown.ToString("0.00") + " s" : ""));
             }
             catch (Exception e) { Plugin.Log.LogWarning("[Guns] enemy " + a.name + " keeps the game's own look: " + e); }
         }
         // It sits on the AK's prefab, whose settings tell the game's soldiers to fight close up. So how he uses it comes from the gun he had, and what it
-        // is good against from the gun ours stands in for (he may have had one against vehicles).
-        static void Marksmans(Weapon w, Entry had)
+        // is good against from the gun ours stands in for (he may have had one against vehicles). The PKM's is the GREASER, which tells nothing about it: there his own.
+        static void Uses(Weapon w, GunSpec gun, Entry had)
         {
-            var c = w.configuration; var his = had.prefab.GetComponent<Weapon>().configuration; var real = GunKit.EntryOf(GunSpec.SVD).prefab.GetComponent<Weapon>().configuration;
-            w.weaponEntry = GunKit.EntryOf(GunSpec.SVD);
-            c.effectiveRange = EnemyGunModel.Range(GunSpec.SVD.Shots.Reach, his.effectiveRange); c.cooldown = EnemyGunModel.Pause(c.cooldown, his.cooldown);
+            var c = w.configuration; var his = had.prefab.GetComponent<Weapon>().configuration; bool far = gun == GunSpec.SVD; var real = far ? GunKit.EntryOf(gun).prefab.GetComponent<Weapon>().configuration : his;
+            w.weaponEntry = GunKit.EntryOf(gun);
+            c.effectiveRange = EnemyGunModel.Range(gun.Shots.Reach, his.effectiveRange); c.cooldown = far ? EnemyGunModel.Pause(c.cooldown, his.cooldown) : EnemyGunModel.Pace(c.cooldown, his.cooldown);
             c.aiAllowedAimSpread = his.aiAllowedAimSpread; c.aiAimSwing = his.aiAimSwing; c.haltStrategy = his.haltStrategy;
             c.diffInfantry = his.diffInfantry; c.diffInfantryGroup = his.diffInfantryGroup; c.diffGroundVehicles = his.diffGroundVehicles; c.diffAir = his.diffAir; c.diffAirFastMover = his.diffAirFastMover;
             c.effInfantry = real.effInfantry; c.effInfantryGroup = real.effInfantryGroup; c.effUnarmored = real.effUnarmored; c.effArmored = real.effArmored; c.effAir = real.effAir; c.effAirFastMover = real.effAirFastMover;
