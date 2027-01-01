@@ -30,16 +30,20 @@ namespace RavenfieldController
             angle = Math.Abs(angle); if (d <= 0f || angle >= Half + Fade || Math.Abs(up) > 2f + 0.15f * d) return 0f;
             return Falls(d, Kill, End) * (angle <= Half ? 1f : (Half + Fade - angle) / Fade);
         }
+        // Why the fan spares somebody, for the log; null = it hits.
+        public static string Spared(float d, float angle, float up) { return Share(d, angle, up) > 0f ? null : d <= 0f || d >= End ? "too far" : Math.Abs(angle) >= Half + Fade ? "beside the fan" : "too high or too low"; }
         public static float Ahead(float d, float angle, float up) { return Damage * Share(d, angle, up); }
 
         // ---------------------------------------------------------------- what sets it off: you, or an enemy on foot who walks in front of it
         public const float TripTo = 7f, TripHalf = 25f, TripUp = 1.5f, Arms = 3f;
+        public static string Ignored(float d, float angle, float up) { return d > TripTo ? "too far" : Math.Abs(angle) > TripHalf ? "beside it" : Math.Abs(up) > TripUp ? "too high or too low" : null; }
         public static bool Trips(float age, float d, float angle, float up) { return age >= Arms && d <= TripTo && Math.Abs(angle) <= TripHalf && Math.Abs(up) <= TripUp; }
 
         // ---------------------------------------------------------------- where it stands
         public static readonly float[] Reach = { 1.1f, 0.8f, 0.5f };      // metres in front of your feet, the first that works
         public const float Steepest = 0.7f, Above = 1.2f, Below = 1f, Stands = 0.105f;     // the ground's normal; how far up and down it looks from your feet; the mine's middle over the ground
         public static bool Holds(bool ground, float normalUp, bool water, bool wall) { return ground && !water && !wall && normalUp >= Steepest; }
+        public static string NoStand(bool ground, float normalUp, bool water, bool wall) { return Holds(ground, normalUp, water, wall) ? null : !ground ? "no ground" : water ? "water" : wall ? "something in between" : "too steep"; }
         public const string NoRoom = "No flat ground here";
 
         // ---------------------------------------------------------------- how the models lie on the game's pieces (docs/weapons/source/fpgad.py). { turn of x, y, z (each 1 or -1), moved by }

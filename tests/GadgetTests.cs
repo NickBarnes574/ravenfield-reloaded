@@ -27,6 +27,11 @@ static class GadgetTests
         check(M.Trips(9f, M.TripTo, M.TripHalf, 0f) && !M.Trips(9f, M.TripTo + 0.1f, 0f, 0f) && !M.Trips(9f, 3f, M.TripHalf + 1f, 0f) && !M.Trips(9f, 3f, 180f, 0f) && !M.Trips(9f, 3f, 0f, 3f), "in front, close, on the same floor");
         check(M.TripTo < M.Kill && M.TripHalf < M.Half, "whoever sets it off is inside its deadly part");
 
+        // The log's reasons agree with the rules.
+        for (float d = 0f; d < 40f; d += 2f) for (float a = 0f; a <= 180f; a += 10f) for (float up = -8f; up <= 8f; up += 2f)
+            if ((M.Spared(d, a, up) == null) != (M.Share(d, a, up) > 0f) || (M.Ignored(d, a, up) == null) != M.Trips(M.Arms, d, a, up)) check(false, "reason at " + d + " m, " + a + " degrees, " + up + " m up");
+        check(M.Spared(40f, 0f, 0f) == "too far" && M.Spared(10f, 90f, 0f) == "beside the fan" && M.Spared(10f, 0f, 9f) == "too high or too low" && M.NoStand(true, 1f, false, false) == null && M.NoStand(true, 0.5f, false, false) == "too steep", "reasons by name");
+
         // Where it stands.
         check(M.Holds(true, 1f, false, false) && M.Holds(true, 0.75f, false, false) && !M.Holds(true, 0.5f, false, false) && !M.Holds(false, 1f, false, false) && !M.Holds(true, 1f, true, false) && !M.Holds(true, 1f, false, true), "flat enough, dry, nothing in between");
         check(M.Reach[0] < M.BackKill && M.Reach.SequenceEqual(M.Reach.OrderByDescending(x => x)), "as far as your arm goes first, then closer");
