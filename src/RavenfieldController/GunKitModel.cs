@@ -1175,8 +1175,8 @@ namespace RavenfieldController
     // and yes to "enemy marksmen on our maps to carry it").
     internal static class EnemyGunModel
     {
-        // An ordinary automatic rifle gives way to the AK, a marksman's (Marksman) to the Dragunov, a belt-fed gun (Gunner) to the PKM. Shotguns, silenced guns and launchers stay what they are.
-        public static bool Ordinary(bool primary, bool normal, bool far, bool auto, int pellets, int rounds, bool loud) { return primary && normal && !far && auto && loud && pellets <= 1 && rounds > 0 && rounds <= 60; }
+        // An ordinary rifle gives way to the AK, an automatic one or one with eight shots or more (some carried the M1 GARRET), a marksman's (Marksman) to the Dragunov, a belt-fed gun (Gunner) to the PKM. Shotguns, silenced guns and launchers stay what they are.
+        public static bool Ordinary(bool primary, bool normal, bool far, bool auto, int pellets, int rounds, bool loud, bool blast) { return primary && normal && !far && (auto || rounds >= 8) && !blast && loud && pellets <= 1 && rounds > 0 && rounds <= 60; }
         // A gun for far away: a sniper's or a marksman's rifle, whether it loads itself or not.
         public static bool Marksman(bool primary, bool normal, bool far, int pellets, int rounds, bool loud, bool blast) { return primary && normal && far && loud && !blast && pellets <= 1 && rounds > 0 && rounds <= 30; }
         // An ordinary pistol, his second gun, gives way to the Makarov: one that fires single shots, loud, nothing that explodes. Machine pistols and silenced ones stay.
@@ -1248,10 +1248,12 @@ namespace RavenfieldController
         public bool OnSides { get { var p = Part(GunSlot.Side); return p != null && (p.Laser || p.Light) && p.Guard == null; } }
 
         // Parts that can't sit beside it (GunPart.Away) go back to what the plain gun has there.
+        static bool Apart(GunPart a, GunPart b) { return Array.IndexOf(a.Away, b.Id) >= 0 || Array.IndexOf(b.Away, a.Id) >= 0; }
         public bool Fit(GunSlot s, string id)
         {
             if (!Gun.Takes(GunKitModel.Find(s, id))) return false;
-            ids[(int)s] = id; var p = Part(s); var plain = Gun.Plain.Split(',');
+            var old = Part(s); ids[(int)s] = id; var p = Part(s); var plain = Gun.Plain.Split(',');
+            if (old != null) for (int i = 0; i < ids.Length && i < plain.Length; i++) if (i != (int)s && ids[i] == "none") { var q = GunKitModel.Find((GunSlot)i, plain[i]); if (q != null && Apart(old, q) && !Apart(p, q)) ids[i] = plain[i]; }      // what only the old part kept off comes back with it
             for (int i = 0; i < ids.Length; i++) if (i != (int)s) { var q = Part((GunSlot)i); if (q != null && (Array.IndexOf(p.Away, q.Id) >= 0 || Array.IndexOf(q.Away, id) >= 0)) ids[i] = plain[i] == q.Id && Gun.Takes(GunKitModel.Find((GunSlot)i, "none")) ? "none" : plain[i]; }      // the RPD comes with its bipod, the cut barrel has none
             return true;
         }

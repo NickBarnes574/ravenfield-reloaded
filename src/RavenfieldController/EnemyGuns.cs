@@ -21,9 +21,9 @@ namespace RavenfieldController
             if (e == null || e.prefab == null || !Carries(a) ) return null;
             var w = e.prefab.GetComponent<Weapon>(); if (w == null || w.configuration == null) return null; var c = w.configuration;
             bool primary = e.slot == WeaponManager.WeaponSlot.Primary, normal = e.type == Entry.LoadoutType.Normal, far = e.distance == Entry.Distance.Far || e.mainRole == Weapon.WeaponRole.Sniper;
-            if (GunKit.EntryOf(GunSpec.AK) != null && EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return EnemyGunModel.Belt(given + gunners) && GunKit.EntryOf(GunSpec.PKM) != null ? GunSpec.PKM : GunSpec.AK;
-            if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.PKM) != null && EnemyGunModel.Gunner(primary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return GunSpec.PKM;
             bool blast = c.projectilePrefab == null || c.projectilePrefab.GetComponent<ExplodingProjectile>() != null;
+            if (GunKit.EntryOf(GunSpec.AK) != null && EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return EnemyGunModel.Belt(given + gunners) && GunKit.EntryOf(GunSpec.PKM) != null ? GunSpec.PKM : GunSpec.AK;
+            if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.PKM) != null && EnemyGunModel.Gunner(primary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return GunSpec.PKM;
             if (GunKit.EntryOf(GunSpec.PM) != null && EnemyGunModel.Sidearm(e.slot == WeaponManager.WeaponSlot.Secondary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.PM;
             return GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.SVD) != null && EnemyGunModel.Marksman(primary, normal, far, c.projectilesPerShot, c.ammo, c.loud, blast) ? GunSpec.SVD : null;
         }
