@@ -57,11 +57,15 @@ public class GunLab : BaseUnityPlugin
             "the game's own PATRIOT", "the game's own PATRIOT GL",        // 10 and 11: to compare with, only when asked for
             "m21:art,m14hider,m21,none,none,m14,walnut,own,own", "m21:m14irons,m14hider,m21,none,none,m14short,walnut,own,own", "m21:holo,m14silencer,m21,bipod,both,m14,marksman,own,own", "m21:combat,m14hider,m21,m26,laser,m14,marksman,woodland,gun", "m21:scope,m14hider,m21,launcher,none,m14,walnut,own,own",        // 12 to 16: the M21, on the SIGNAL DMR
             "m21:m3a,m14hider,m21,bipod,none,m14,marksman,own,own", "m21:mk5,m14hider,m21,bipod,none,m14,marksman,own,own", "m21:atacr,m14hider,m21,bipod,none,m14,marksman,own,own",        // 17 to 19: long range scopes
-            "micro,hider,carbine,vgrip,none,p30,light,black", "holomag,hider,carbine,none,none,p30,light,black", "specter,hider,carbine,none,none,30,light,black", "m21:holomag,m14hider,m21,m26,none,m14,marksman,own,own" };        // 20 to 23: small dot, magnifier, SpecterDR, magnifier with the shotgun
+            "micro,hider,carbine,vgrip,none,p30,light,black", "holomag,hider,carbine,none,none,p30,light,black", "specter,hider,carbine,none,none,30,light,black", "m21:holomag,m14hider,m21,m26,none,m14,marksman,own,own",        // 20 to 23: small dot, magnifier, SpecterDR, magnifier with the shotgun
+            "m249:m249irons,hider,m249,none,none,box,m249,black,own", "m249:combat,hider,m249,vgrip,laser,box,m249,black,own", "m249:holo,silencer,m249short,agrip,both,pouch,para,black,own", "m249:holomag,brake,m249,none,light,box,m249,tan,sand",
+            "m17:m17irons,m17muzzle,m17,none,none,m17mag,m17tan,own,own", "m17:pistoldot,m17muzzle,m17,none,pistollight,m17mag,m17tan,own,own", "m17:pistoldot,pistolsilencer,m17,none,pistollaser,m17long,m17black,night,black", "m17:m17irons,pistolsilencer,m17,none,pistollight,m17mag,m17black,black,black" };        // 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
         var dmr = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "DMR");
+        var hmg = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Machine Gun");
+        var pistol = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "S-IND7");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
         for (int i = 0; i < builds.Length; i++)
@@ -72,7 +76,7 @@ public class GunLab : BaseUnityPlugin
             W("--- " + (i + 1) + ": " + builds[i]);
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
-            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });
             try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
             yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
             var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }
@@ -102,6 +106,12 @@ public class GunLab : BaseUnityPlugin
             }
             w.Reload(); W("reloading " + w.reloading + " in " + c.reloadTime); float s = 0f; int k = 0; foreach (float at in new[] { .25f, .45f, .7f }) { while (s < at * c.reloadTime) { yield return null; s += Time.deltaTime; } yield return Shot(i + 1 + "-h-reload" + k++); }
             while (w.reloading && s < 8f) { yield return null; s += Time.deltaTime; } W("reloaded after " + s.ToString("0.00") + " s, ammo " + w.ammo);
+            if (builds[i].StartsWith("m17:"))
+            {
+                // The last round: the slide stays open, and the longer reload closes it.
+                w.ammo = 1; fire = true; yield return new WaitForSeconds(.1f); yield return Shot(i + 1 + "-k1-last-round"); fire = false; yield return new WaitForSeconds(.4f); yield return Shot(i + 1 + "-k2-empty"); var slide = w.transform.Find("Handle/Top.001"); W("empty: ammo " + w.ammo + ", slide at " + (slide != null ? slide.localPosition.ToString("F4") : "none"));
+                if (!w.reloading) w.Reload(); float e = 0f; while (w.reloading && e < 8f) { yield return null; e += Time.deltaTime; } yield return new WaitForSeconds(1f); W("loaded from empty after " + e.ToString("0.00") + " s, slide at " + (slide != null ? slide.localPosition.ToString("F4") : "none")); yield return Shot(i + 1 + "-k3-loaded");
+            }
             prone = true; yield return new WaitForSeconds(1.5f); yield return Shot(i + 1 + "-i-prone"); prone = false; yield return new WaitForSeconds(1f);
             var cam = new GameObject("outside").AddComponent<Camera>(); cam.CopyFrom(ctrl.fpCamera); cam.cullingMask = ~(1 << 5 | 1 << 18); cam.fieldOfView = 40f; cam.depth = 50f; cam.nearClipPlane = .05f;
             foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;

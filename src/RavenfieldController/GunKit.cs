@@ -35,6 +35,7 @@ namespace RavenfieldController
 
         // Poses of the game's rifle body, from its animations: aiming, and aiming its launcher over the first mark.
         static readonly Vector3 AimPose = new Vector3(0f, -0.0753f, 0.2192f), LauncherPose = new Vector3(0.039f, -0.0725f, 0.1853f);
+        const float MarkAhead = -7f;                             // metres along the body, whose front is -y
         const float LauncherTilt = 1.3f;                         // degrees between the two
         static readonly Vector3 ShellRest = new Vector3(0f, -0.2367f, -0.0424f);    // the loaded shell on the body in those animations
         const int ShotRounds = 5, ShotSpare = 25;                // the M26: a five round magazine and five more
@@ -61,7 +62,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 and the SIGNAL DMR our own M21, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -90,6 +91,10 @@ namespace RavenfieldController
             return name;
         }
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
+        // The game's gun one of ours stands in for; null = ours are off, or it isn't there.
+        public static Entry EntryOf(GunSpec g) { var e = On && WeaponManager.instance != null ? Of(g.Prefab) : null; return e != null && Of(g.Carrier) != null ? e : null; }
+        // No army has the HMG by itself, but our machine gun is yours to take.
+        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return g != null && g.Heavy && !e.hidden; }
         static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
@@ -108,7 +113,7 @@ namespace RavenfieldController
             }
         }
 
-        const int TexW = 512, TexH = 256, Strip = 8, Cell = 12;         // the paint picture: a strip of plain colors, the camouflage above it
+        const int TexW = 512, TexH = 256, Strip = 8, Cell = 10;         // the paint picture: a strip of plain colors, the camouflage above it
         const float CamoZ = -0.45f, CamoY = -0.24f, CamoW = 0.95f, CamoH = 0.46f;    // the side of the gun it covers, metres
         static bool IsCamo(string paint) { return paint == "woodland" || paint == "desert" || paint == "snow" || paint == "night" || paint == "rust"; }
 
@@ -128,12 +133,13 @@ namespace RavenfieldController
                 default: return null;                                                  // black: as the model comes
             }
         }
+        static readonly uint[] PaintedBlack = { 0x2B2E34, 0x24262A };                     // over a gun that comes in another color
 
         // The colors of a paint for the customize screen, darkest use first.
         public static Color[] Colors(string id, GunBuild b)
         {
             if (id != "own") return Colors(id);
-            var g = Model(Shared); var rgb = g.Rgb[g.Colors[b[GunSlot.Stock] == "walnut" ? "wood" : "olive"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) };
+            var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "coyote" : b[GunSlot.Stock] == "walnut" ? "wood" : "olive"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) };
         }
         static Color[] Colors(string id) { var c = PaintOf(id) ?? new uint[] { 0x2B2E34 }; return (IsCamo(id) ? c : c.Take(1)).Select(x => Theme.Hex((int)x)).ToArray(); }
 
@@ -154,26 +160,27 @@ namespace RavenfieldController
         public static Color[] MagazineColors(string id, GunBuild b)
         {
             if (id == "gun") return b[GunSlot.Paint] == "own" ? MagazineColors("own", b) : Colors(b[GunSlot.Paint]);
-            string mag = b[GunSlot.Magazine]; var c = MagazineOf(id) ?? new uint[] { mag == "30" || mag == "dual" ? 0x5E4F3Cu : 0x26282Cu };
-            return new[] { Theme.Hex((int)c[0]) };
+            string mag = b[GunSlot.Magazine]; var c = MagazineOf(id);
+            if (c == null && (mag == "box" || mag == "pouch" || b.Gun.Pistol)) { var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "sand" : mag == "box" ? "drab" : "tan"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) }; }
+            return new[] { Theme.Hex((int)(c != null ? c[0] : mag == "30" || mag == "dual" ? 0x5E4F3Cu : 0x26282Cu)) };
         }
 
-        static readonly string[] MagazinePaint = { "metal", "poly", "tan2" };
-        // magazine: id is "own", a magazine color, or a paint of the gun; it covers the tan of the EPM too.
+        static readonly string[] MagazinePaint = { "metal", "poly", "tan2", "tan", "drab", "sand", "sand2" };
+        // magazine: id is "own", a magazine color, or a paint of the gun; it covers the tan of the EPM, the M249's box and pouch and the floor of the M17's too.
         static Material Paint(GunSpec gun, string id, bool magazine)
         {
             Material m;
             string key = magazine ? "magazine " + id : gun.Id + " " + id; var painted = magazine ? MagazinePaint : gun.Painted;
             if (paints.TryGetValue(key, out m) && m != null) return m;
             var c = PaintOf(id); var g = Model(Shared);      // every model file has the same colors
-            bool camo = IsCamo(id);
+            bool camo = IsCamo(id); if (id == "black" && Array.IndexOf(gun.Mounts, GunSpec.OwnPaint) >= 0) c = PaintedBlack;
             if (magazine) { var one = MagazineOf(id); if (one != null) c = one; else if (id == "own") c = null; }
             var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { name = "Reloaded gun " + id, wrapMode = TextureWrapMode.Clamp, filterMode = camo ? FilterMode.Bilinear : FilterMode.Point };
             var px = new Color[TexW * TexH];
             foreach (var kv in g.Colors)
             {
                 var rgb = g.Rgb[kv.Value]; Color plain = new Color32(rgb[0], rgb[1], rgb[2], 255);
-                if (c != null && !camo && Array.IndexOf(painted, kv.Key) >= 0) plain = Theme.Hex((int)c[kv.Key == "poly" && c.Length > 1 ? 1 : 0]);
+                if (c != null && !camo && Array.IndexOf(painted, kv.Key) >= 0) plain = Theme.Hex((int)c[(kv.Key == "poly" || kv.Key == "sand" || kv.Key == "sand2") && c.Length > 1 ? 1 : 0]);
                 for (int e = 0; e < 2; e++)
                 {
                     var k = plain; if (e == 1) for (int i = 0; i < 3; i++) k[i] = Mathf.Min(1f, k[i] * 1.22f + .03f);   // worn edges
@@ -249,7 +256,7 @@ namespace RavenfieldController
         {
             var root = new GameObject("Reloaded gun").transform; root.SetParent(parent, false); root.gameObject.layer = layer;
             foreach (var p in b.Pieces(prone)) Hang(p, b, root, layer);
-            Hang("handle", b, root, layer); Hang("mag_" + b[GunSlot.Magazine], b, root, layer);
+            Hang(b.Handle, b, root, layer); Hang("mag_" + b[GunSlot.Magazine], b, root, layer);
             if (b.Launcher) Hang(b.SecondPlace("moving_"), b, root, layer);
             Hang(MuzzlePlace(b, b[GunSlot.Muzzle]), b, root, layer);
             return root.gameObject;
@@ -268,6 +275,7 @@ namespace RavenfieldController
         // How the M4 lies in a hand of the game's soldiers, for a soldier on a stage (SquadStage).
         internal static Entry HandGun { get { return Of("AR-15"); } }
         internal static Vector3 InHandSeat { get { return Seat(GunSpec.M4); } }
+        internal static Vector3 InHandShift(GunSpec g) { return g.Pistol ? new Vector3(0f, g.StageUp, 0f) : Quaternion.Inverse(SeatTurn) * (Seat(g) - Seat(GunSpec.M4)); }       // another gun in the same hand, along its own axes
         internal static Quaternion InHandTurn { get { return SeatTurn; } }
 
         static Vector3 Seat(GunSpec g) { return new Vector3(0f, g.SeatY, g.SeatZ); }
@@ -286,7 +294,7 @@ namespace RavenfieldController
         static void Dress(Weapon w, Entry e, Actor a, GunBuild b)
         {
             var gun = b.Gun; int layer = w.gameObject.layer;
-            var body = Child(w.transform, gun.Carrier); var original = Child(e.prefab.transform, gun.Carrier);
+            var body = Child(w.transform, gun.Body ?? gun.Carrier); var original = Child(e.prefab.transform, gun.Body ?? gun.Carrier);
             if (body == null || original == null) throw new Exception("no body on " + e.prefab.name);
             Func<string, Vector3> rest = n => { var t = Child(original, n); return t != null ? t.localPosition : Vector3.zero; };
             var f = new Fitted { W = w, B = b, Body = body, Quiet = b.Stats().Quiet, Plain = w.configuration.reloadTime };      // how long its animation takes
@@ -294,11 +302,13 @@ namespace RavenfieldController
             Own(w, b);
             var hold = Holder(gun, body, Vector3.zero, layer);
             if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
+            foreach (var n in gun.Loose) { var t = Child(w.transform, n); if (t != null) Bare(t); }
+            var pull = Child(body, gun.Pull); var slide = pull != null ? Holder(gun, pull, rest(gun.Pull), layer) : hold;
 
-            foreach (var p in b.Pieces(false)) { var g = Hang(p, b, hold, layer); if (p.Name == "under_bipodup") f.Up = g; if (p.Name == GunBuild.Magnifier) f.Magnifier = g.transform; }
-            if (f.Up != null) { f.Down = Hang(b.Pieces(true).First(p => p.Name == "under_bipod"), b, hold, layer); f.Down.SetActive(false); }
-            var mag = Child(body, gun.Magazine); if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer), layer);
-            var pull = Child(body, gun.Pull); if (pull != null) Hang("handle", b, Holder(gun, pull, rest(gun.Pull), layer), layer);
+            foreach (var p in b.Pieces(false)) { var g = Hang(p, b, p.Rides ? slide : hold, layer); if (p.Name == b.Folding(false)) f.Up = g; if (p.Name == GunBuild.Magnifier) f.Magnifier = g.transform; }
+            if (f.Up != null) { f.Down = Hang(b.Pieces(true).First(p => p.Name == b.Folding(true)), b, hold, layer); f.Down.SetActive(false); }
+            var mag = Child(body, gun.Magazine) ?? Child(w.transform, gun.Magazine); if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer), layer);
+            if (pull != null) Hang(b.Handle, b, slide, layer);
             if (b.Launcher) Second(f, e, original, hold, layer);
 
             // The end of the barrel: our part, and the point the game fires from.
@@ -306,7 +316,7 @@ namespace RavenfieldController
             var point = w.configuration.muzzles != null && w.configuration.muzzles.Length > 0 ? w.configuration.muzzles[0] : null;
             if (point != null && point.IsChildOf(body)) point.position = hold.TransformPoint(new Vector3(0f, 0f, b.Reach));
 
-            Sight(f, body, layer);
+            Sight(f, body, pull, rest(gun.Pull), layer);
             Numbers(f);
             Extras(f, hold);
             Copy(f, e, a);
@@ -348,7 +358,7 @@ namespace RavenfieldController
             c.followupSpreadGain = s.followupSpreadGain; c.followupMaxSpreadHip = s.followupMaxSpreadHip; c.followupMaxSpreadAim = s.followupMaxSpreadAim; c.followupSpreadStayTime = s.followupSpreadStayTime; c.followupSpreadDissipateTime = s.followupSpreadDissipateTime;
             c.kickbackProneMultiplier = s.kickbackProneMultiplier; c.spreadProneMultiplier = s.spreadProneMultiplier; c.followupSpreadProneMultiplier = s.followupSpreadProneMultiplier; c.snapProneMultiplier = s.snapProneMultiplier;
         }
-        // Its sound. Returns what it is, for the log.
+        // Its sound. name = null: a soldier's, without the one only its shooter hears. Returns what it is, for the log.
         static string Sound(Weapon w, Weapon from, string name)
         {
             var c = w.configuration;
@@ -357,7 +367,7 @@ namespace RavenfieldController
             if (mine != null && theirs != null) { mine.clip = theirs.clip; mine.volume = theirs.volume; mine.pitch = theirs.pitch; volume.SetValue(w, theirs.volume); }
             w.audioMode = from.audioMode; w.fireClips = from.fireClips; w.fireSoundDelay = from.fireSoundDelay; w.reflectionSound = from.reflectionSound; w.reflectionVolume = from.reflectionVolume;
             w.playerFireSound = null; var bank = from.playerFireSound;
-            if (bank != null && bank.transform != from.transform && bank.GetComponentInChildren<Weapon>(true) == null)
+            if (name != null && bank != null && bank.transform != from.transform && bank.GetComponentInChildren<Weapon>(true) == null)
             {
                 var copy = UnityEngine.Object.Instantiate(bank.gameObject, w.transform); copy.name = name; copy.SetActive(true);
                 w.playerFireSound = copy.GetComponent<SoundBank>(); GameManager.SetOutputAudioMixer(w.playerFireSound.audioSource, AudioMixer.FirstPerson);
@@ -368,7 +378,8 @@ namespace RavenfieldController
         static void Sounds(Weapon w, Entry real, GunSpec gun)
         {
             var from = real.prefab.GetComponent<Weapon>(); var c = w.configuration; var s = from.configuration;
-            Shot(c, s); c.loud = s.loud; c.forceAutoReload = s.forceAutoReload; c.autoReloadDelay = s.autoReloadDelay; c.aimSensitivityMultiplier = s.aimSensitivityMultiplier; c.applyHeat = false;
+            var round = c.projectilePrefab; Shot(c, s); if (s.projectilePrefab == null || s.projectilePrefab.GetComponent<ExplodingProjectile>() != null) c.projectilePrefab = round;      // the HMG's rounds burst, ours are plain bullets
+            c.loud = s.loud; c.forceAutoReload = s.forceAutoReload; c.autoReloadDelay = s.autoReloadDelay; c.aimSensitivityMultiplier = s.aimSensitivityMultiplier; c.applyHeat = false;
             string clip = Sound(w, from, "Reloaded " + gun.Name + " sound");
             Plugin.Log.LogInfo("[Guns] " + gun.Name + ": sound of " + from.name + " (" + clip + ")");
         }
@@ -390,6 +401,7 @@ namespace RavenfieldController
             c.kickback = g.Kick; c.randomKick = g.KickRandom; c.snapMagnitude = g.Snap; c.snapDuration = g.SnapTime; c.snapFrequency = g.SnapSpeed; c.rattleMagnitude = 0f;
             c.spread = g.Spread; c.followupSpreadGain = g.Gain; c.followupMaxSpreadHip = g.MaxHip; c.followupMaxSpreadAim = g.MaxAim; c.followupSpreadStayTime = g.Stay; c.followupSpreadDissipateTime = g.Calm;
             c.kickbackProneMultiplier = 0.6f; c.spreadProneMultiplier = 1f; c.followupSpreadProneMultiplier = 0.5f; c.snapProneMultiplier = 0.5f;
+            c.kickbackProneMultiplier *= g.Prone; c.followupSpreadProneMultiplier *= g.Prone; c.snapProneMultiplier *= g.Prone;
             calm.SetValue(w, g.MaxHip / Mathf.Max(0.01f, g.Calm));      // the game works this out once, before us
             var p = c.projectilePrefab.GetComponent<Projectile>().configuration;
             Plugin.Log.LogInfo("[Guns] " + b.Gun.Name + ": own numbers, " + p.damage + " damage, " + p.speed + " m/s, " + Mathf.RoundToInt(60f / c.cooldown) + " rpm, " + (c.auto ? "full auto" : "semi-auto") + ", " + c.ammo + "/" + c.spareAmmo + " rounds, reload " + c.reloadTime + " s");
@@ -454,6 +466,7 @@ namespace RavenfieldController
         {
             var b = build.Copy(); if (b.Second != GunSecond.None) b.Fit(GunSlot.Under, GunKitModel.None); var held = w.thirdPersonTransform; if (held == null) return;
             foreach (var x in mates.Keys.Where(x => x == null).ToList()) mates.Remove(x);
+            if (b.Gun.Heavy) { var real = EntryOf(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }      // a machine gun should sound like one
             Bare(held); Own(w, b); var made = Show(b, held, held.gameObject.layer, false).transform; made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
             var f = new Fitted { W = w, B = b, Body = held, Quiet = b.Stats().Quiet }; var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null; if (end == null) return;
             var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
@@ -472,29 +485,38 @@ namespace RavenfieldController
             var held = root != null ? Child(root, w.thirdPersonTransform.name) : null; if (held == null) return;
             Bare(held);
             var made = Show(b, held, held.gameObject.layer, false).transform; made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
-            f.UpOutside = Child(made, "Reloaded under_bipodup"); var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null;
-            if (f.UpOutside != null) { f.DownOutside = Hang(b.Pieces(true).First(p => p.Name == "under_bipod"), b, made, held.gameObject.layer).transform; f.DownOutside.gameObject.SetActive(false); }
+            f.UpOutside = b.Folding(false) != null ? Child(made, "Reloaded " + b.Folding(false)) : null; var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null;
+            if (f.UpOutside != null) { f.DownOutside = Hang(b.Pieces(true).First(p => p.Name == b.Folding(true)), b, made, held.gameObject.layer).transform; f.DownOutside.gameObject.SetActive(false); }
             var ours = made.GetComponentsInChildren<Renderer>(true);
             foreach (var r in ours) { r.shadowCastingMode = alive.shadowCastingMode; r.enabled = alive.enabled; }
             a.weaponImposterRenderers[w] = copy.Concat(ours).ToArray();
         }
 
         // ================================================================ sights
-        static void Sight(Fitted f, Transform body, int layer)
+        // rest: where the pull lies on the body, for a sight that rides on it.
+        static void Sight(Fitted f, Transform body, Transform pull, Vector3 rest, int layer)
         {
             var p = f.B.Part(GunSlot.Sight); var c = f.W.configuration; var g = f.B.Gun;
-            var picture = Child(body, "Sight"); var glass = Child(body, "Sight Glass");
+            var picture = Child(body, "Sight"); var glass = Child(body, "Sight Glass"); var from = Vector3.zero;
+            if (g.Pistol && !p.BuiltIn && pull != null)
+            {
+                // The game's pistol has no sight to borrow these from. Same axes as on its rifle, the mark as far ahead.
+                from = rest;
+                picture = new GameObject("Reloaded sight mark") { layer = layer }.transform; picture.SetParent(pull, false); picture.localPosition = new Vector3(0f, MarkAhead, 0f); picture.localRotation = SeatTurn;
+                picture.gameObject.AddComponent<MeshFilter>(); var lit = picture.gameObject.AddComponent<MeshRenderer>(); lit.shadowCastingMode = ShadowCastingMode.Off; lit.receiveShadows = false;
+                glass = new GameObject("Reloaded sight pane") { layer = layer }.transform; glass.SetParent(pull, false); glass.localRotation = SeatTurn; glass.gameObject.AddComponent<MeshFilter>();      // only the place; what you see of it is made below
+            }
             f.Shift = new Vector3(0f, -g.BoreAtAim - f.B.Line, 0f);
             if (picture != null && glass != null)
             {
-                bool window = p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro";
+                bool small = p.Id == "pistoldot", window = small || p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro";
                 if (!see) { picture.GetComponent<MeshFilter>().sharedMesh = null; glass.GetComponent<MeshFilter>().sharedMesh = null; }
                 else
                 {
                     // Where the pane sits, from the part's zero, and half its size: the window's opening, or the inside of the tube.
-                    float at = window ? -0.015f : p.Id == "micro" ? 0.020f : 0.030f, wide = window ? 0.0166f : p.Id == "micro" ? 0.0110f : 0.0143f, high = window ? 0.0150f : wide;
-                    picture.localPosition = new Vector3(0f, picture.localPosition.y, g.SeatZ + f.B.Line);
-                    glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + at, g.SeatZ + f.B.Line);
+                    float at = small ? -0.0120f : window ? -0.015f : p.Id == "micro" ? 0.020f : 0.030f, wide = small ? 0.0108f : window ? 0.0166f : p.Id == "micro" ? 0.0110f : 0.0143f, high = small ? 0.0106f : window ? 0.0150f : wide;
+                    picture.localPosition = new Vector3(0f, picture.localPosition.y, g.SeatZ + f.B.Line) - from;
+                    glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + at, g.SeatZ + f.B.Line) - from;
                     glass.localScale = new Vector3(wide * 2f, high * 2f, 0.02f); if (!window) glass.GetComponent<MeshFilter>().sharedMesh = Disc();
                     var r = picture.GetComponent<MeshRenderer>();
                     // The game's own material only adds light, so its red is gone before a bright sky. Ours covers what is behind it.
@@ -730,6 +752,12 @@ namespace RavenfieldController
         // ================================================================ game hooks
         public static class Patches
         {
+            // What you may take: the army's list, and always our machine gun.
+            [HarmonyPostfix, HarmonyPatch(typeof(LoadoutUi), "CanUseWeaponEntry")]
+            static void May(Entry __0, ref bool __result) { if (!__result && AlwaysYours(__0)) __result = true; }
+            [HarmonyPostfix, HarmonyPatch(typeof(WeaponSelectionUi), "ShouldRemovePlayerTeamWeapon")]
+            static void Gone(Entry __0, ref bool __result) { if (__result && AlwaysYours(__0)) __result = false; }
+
             // With a launcher fitted you get the game's rifle that has one, and a gun on borrowed hands the rifle it borrows them from.
             [HarmonyPrefix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Take(Actor __instance, ref Entry entry)

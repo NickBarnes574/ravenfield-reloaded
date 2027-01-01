@@ -176,12 +176,14 @@ namespace RavenfieldController
         {
             var a = holders[(int)SquadJob.Gunner];
             if (a == null) return;
-            var entry = ArmyGun(team); string from = entry != null ? "the army" : "all installed weapons"; if (entry == null) entry = BestGun(team);
+            var entry = ArmyGun(team); string from = entry != null ? "the army" : "all installed weapons"; if (entry == null) entry = AnyGun(team);
             if (entry == null) { Plugin.Log.LogInfo("[Roles] no machine gun installed: " + a.name + " keeps his weapon"); return; }
             Rearm(a, entry, from);
         }
         static WeaponManager.WeaponEntry ArmyGun(int team) { return Gun(Primaries(GameManager.instance.gameInfo.team[team].availableWeapons.All())); }
-        internal static WeaponManager.WeaponEntry BestGun(int team) { return ArmyGun(team) ?? Gun(Primaries(WeaponManager.instance.allWeapons)); }
+        // For a squad you chose: our own M249 first, as with the other guns (SquadPlan.Main).
+        internal static WeaponManager.WeaponEntry BestGun(int team) { return GunKit.EntryOf(GunSpec.M249) ?? AnyGun(team); }
+        static WeaponManager.WeaponEntry AnyGun(int team) { return ArmyGun(team) ?? Gun(Primaries(WeaponManager.instance.allWeapons)); }
         static WeaponManager.WeaponEntry Gun(List<WeaponManager.WeaponEntry> all)
         {
             var guns = all.Select(w => w.prefab.GetComponent<Weapon>()).ToList();

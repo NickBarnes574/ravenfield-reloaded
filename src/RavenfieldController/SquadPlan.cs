@@ -139,7 +139,7 @@ namespace RavenfieldController
             var own = Chosen(s, SquadSoldier.Main); if (own != null || s == null) return own; int team = GameManager.PlayerTeam(); if (team < 0 || team > 1) return null;
             if (s.Kind == SquadKind.Gunner) return SquadRoles.BestGun(team);
             var all = (s.Kind == SquadKind.Marksman ? So01Director.FarPrimaries(team) : GameManager.instance.gameInfo.team[team].availableWeapons.All()
-                .Where(w => w != null && w.usableByAi && !w.hidden && w.slot == WeaponManager.WeaponSlot.Primary && w.type != EntryType.AntiArmor && w.distance != Entry.Distance.Far).ToList()).Where(w => w.prefab != null).ToList();
+                .Where(w => w != null && w.usableByAi && !w.hidden && w.slot == WeaponManager.WeaponSlot.Primary && w.type != EntryType.AntiArmor && w.distance != Entry.Distance.Far).ToList()).Where(w => w.prefab != null && !(GunKit.Fits(w) && GunKit.SpecOf(w).Heavy)).ToList();      // the machine gun is the gunner's
             return all.OrderBy(w => GunKit.Fits(w) ? 0 : 1).ThenBy(w => Silencers.CanBeSilent(w.prefab.GetComponent<Weapon>()) ? 0 : 1).ThenBy(w => w.sourceMod == null || w.sourceMod.isOfficialContent ? 0 : 1).ThenBy(w => w.name, StringComparer.Ordinal).FirstOrDefault();
         }
         // The parts on it, null = a gun without parts.

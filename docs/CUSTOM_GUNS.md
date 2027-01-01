@@ -15,7 +15,7 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
-Settings: `Game.CustomGuns` (on), `Game.GunPatriot` and `Game.GunSignalDmr` (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
+Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr` and `Game.GunHmg` (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
 
 Only your own gun, single player only. Soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
@@ -65,24 +65,54 @@ Nick on the first pictures: "it looks kinda short". Side photos agreed: everythi
 
 Status 0.85.20.176: Built, Automated-test verified (parts, builds, model file). Untested in game. `GUNLAB=12,13,14,15,16`.
 
+## The M249
+
+Nick, 1 Jan 2027: more of our own weapons, one at a time. First the M249 for the squad's machine gunner, who has only the game's HMG without Workshop mods. Nick on the pictures: "Looks great!"
+
+- In the lists it stands in for the HMG (prefab "Machine Gun") and has its sound. Like the M21 it borrows the PATRIOT's hands and animations; the belt with its box or pouch moves as the magazine. The HMG's rounds burst, so ours are copies of the PATRIOT's.
+- Its own parts have the mount `M249`: standard and paratrooper barrel, fixed and paratrooper stock, 200 round box, 100 round pouch, its iron sights. From the shared ones it takes the rail sights, muzzles, grips, laser and light.
+- `GunSpec.Not` leaves out what its rails could hold: launchers and the M26, the Harris bipod (it has its own, `Legs`), and the long sniper scopes, which would lie on its rear sight.
+- The plain handguard (`GuardPiece`) gives way to the one with rails (`RailsPiece`) when something hangs on it. The rear sight folds down under another sight (`RearUp`, `RearDown`).
+- `Heavy`: on a squad you chose, the gunner takes it before any other machine gun, and nobody else gets it by default. No army has the HMG by itself, so `LoadoutUi.CanUseWeaponEntry` and `WeaponSelectionUi.ShouldRemovePlayerTeamWeapon` let you take it in any match. Soldiers outside your squad keep the game's HMG.
+- Seat: a compromise between the trigger (52 mm further forward than the M4's) and the grip (35 mm). To check in the game: the left hand lies where the M4's handguard is and this one is deeper, so the palm is inside it.
+
+Triggers (Nick, 1 Jan 2027: "all the triggers look weird on all the guns"): they were straight wedges bent backward. Now every gun and launcher has a thin curved one (`blade` in gk.py) and the M4A1, M21 and M249 a rounder guard (`strap`).
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=24,25,26,27`. To check there: both hands, the ring and post when aiming, the belt while reloading, the bipod lying down, the sound, the squad's gunner (squad screen, fires, reloads, pins enemies), and that the list offers it to you.
+
+## The M17
+
+Nick, 1 Jan 2027: a pistol next, "I'm thinking M17", and "we'd also want to look at pistol attachments because they will be different than rifle attachments". Nick on the pictures: "That's sick I love it".
+
+- It stands in for the game's S-IND7 and uses that one's own hands, animations and sound, so nothing is borrowed. The slide (`Top.001`, the `Pull`) runs back with every shot and stays open on an empty magazine; reloading has two animations, with and without a round left.
+- The S-IND7 is built differently from the PATRIOT: its body is called `Handle` (`GunSpec.Body`), and the magazine and the loose round lie next to it, not in it (`GunSpec.Loose`). All have the same zero.
+- Pistols have mounts of their own, and no rifle has them: `PistolRail` (light, light with laser; they hang below, as one piece in the side slot), `PistolSlide` (ROMEO-M17 red dot), `PistolThread` (flat silencer). A later pistol lists the mounts it has and takes the same parts from attachments.bin.
+- `GunSpec.Pistol`: the sight rides on the slide (`GunPlace.Rides`), the slide loses its cover plate under a red dot (`GunBuild.Handle`), the stock slot is called Frame and the side slot Rail, and the stage stands closer.
+- The game's pistol has no sight picture or glass, so `GunKit.Sight` makes them for the red dot. They move with the slide.
+- Seat measured on the game's hand mesh: `SeatY` -0.172, `SeatZ` 0.092.
+- Colors: coyote slide and tan frame as it comes. A paint covers both, but leaves a black frame black. "Black" on a gun with its own colors now really paints it black; before, it left the M21 in walnut or olive.
+- The model files now have 24 colors, so the cells of the paint picture are 10 pixels wide instead of 12.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=28,29,30,31`. To check there: both hands and the trigger finger, three dots and red dot in the middle when aiming, the slide on a shot and on the last round, both reloads with both magazines, no piece of the old pistol left over, light and laser, silencer and its sound, the outside view, and a squadmate who carries one.
+
 ## Our guns' own numbers
 
 Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); every other soldier carries the game's own.
 
-| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) |
-|---|---|---|---|---|
-| Damage (soldiers have 100) | 34 | 32 | 60 | 38 |
-| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 |
-| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m |
-| Bullet speed | 910 m/s | 400 | 853 m/s | 450 |
-| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 |
-| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 |
-| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 |
-| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 |
-| Kick | 0.17 | 0.18 | 0.7 | 0.35 |
-| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 |
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 |
+|---|---|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 |
 
-Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
+Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
 
