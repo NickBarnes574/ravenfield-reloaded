@@ -87,3 +87,4 @@ smoke as it begins dissipating", "as it gets really low in health, an engine fir
   ship's funnel (2Iocv-gPpow): black at the mouth, thinning to grey; a refinery fire (rwForm_VypE): black and dense while it is close.
 - Engine fire below a sixth of the health (`EngineFire`); on a moving vehicle it streams back, the smoke starts behind it. Smoke lives 30 % longer.
 - Burning vehicles and wrecks use the same colors. Smoke of explosions is unchanged.
+- 0.85.20.443: a car smokes and burns from under its hood (the game does it at the back) unless you sit in it; the flames of a fast vehicle stay in a short closed stream.
