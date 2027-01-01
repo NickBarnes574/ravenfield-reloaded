@@ -86,11 +86,15 @@ namespace RavenfieldController
                 }
                 if (ready && m != null && kind != CrosshairKind.Launcher && Hits(m.position, m.forward, cam, out at)) sway = (at - off).magnitude;
                 // For tuning from the log, once per gun: its rest, and a barrel that stays away from it.
-                steady = v < 0.1f && shot > 1f && sway < 3f ? steady + dt : 0f; away = sway > 25f ? away + dt : 0f;
+                steady = v < 0.1f && shot > 1f && sway < 3f ? steady + dt : 0f; 
                 if (steady > 1f && told.Add(key + " rest")) Plugin.Log.LogInfo("[Crosshair] " + key + " at rest points " + off.x.ToString("0") + ", " + off.y.ToString("0") + " px off the middle, looking " + Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x).ToString("0") + " deg down, spread " + w.GetCurrentSpreadMagnitude().ToString("0.0000"));
-                if (away > 1.5f && told.Add(key + " away")) Plugin.Log.LogInfo("[Crosshair] " + key + ": barrel " + sway.ToString("0") + " px from its rest for 1.5 s, last shot " + shot.ToString("0.0") + " s ago, speed " + v.ToString("0.0"));
             }
-            open = M.Open(open, M.OpenFor(M.SpreadPixels(w.GetCurrentSpreadMagnitude(), cam.fieldOfView), sway, a.IsSeated() ? 0f : v, grounded), dt);
+            float spread = M.SpreadPixels(w.GetCurrentSpreadMagnitude(), cam.fieldOfView), calm = M.SpreadPixels(w.configuration.spread, cam.fieldOfView);
+            open = M.Open(open, M.OpenFor(spread, sway, a.IsSeated() ? 0f : v, grounded), dt);
+            // For tuning from the log, once per gun: what keeps it open when you stand still and don't fire.
+            away = shoots && v < 0.1f && Reticles.SinceShot(w) > 1f && open > calm + 10f ? away + dt : 0f;
+            if (away > 1f && told.Add(key + " open")) Plugin.Log.LogInfo("[Crosshair] " + key + " stays open at " + open.ToString("0") + " px: barrel " + sway.ToString("0") + " from its rest, spread " + spread.ToString("0") + " (calm " + calm.ToString("0") + "), on the ground " + grounded
+                + ", reloading " + held.reloading + "/" + w.reloading + ", unholstered " + held.unholstered + "/" + w.unholstered + ", rounds " + w.ammo + ", last shot " + Reticles.SinceShot(w).ToString("0.0") + " s ago, still for " + still.ToString("0.0") + " s");
         }
 
         // How a gun is held when nothing moves it: its muzzle seen from the eye, and its barrel against the hold (the game's own

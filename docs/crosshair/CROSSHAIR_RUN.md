@@ -12,9 +12,10 @@ Fixed in 0.85.20.391, not run yet: Thumper, Hydra and Javelin tilt their tube up
 
 Nick on 0.85.20.397 (31 Dec): "the crosshair works good, but sometimes it will get stuck halfway if I'm running/walking and shoot before it has time to set". Cause: it waited in place while you fired, also when the gun was still coming up from a sprint. 0.85.20.399: it always sits at the gun's calm rest (learned per gun while nothing moves it), the barrel's movement only opens it. Trial in the separate copy (1 Jan): the bug happened in .397 (M4 47 px off after 5 s) and is gone in .399 (4 px; M21 and RK-44 1 px); hip shots within 2 px.
 0.85.20.400: a gun's rest is only learned while it lies still (the M4's first draw moved it up to 15 px for half a second), and the M4 and M21 no longer share one. NOT RUN IN GAME.
+Trial of 0.85.20.400 (1 Jan): M4 and M21 first draw within 0.5 px, 0 px off after sprints. Open: the M4 opens to about 24 px during its reload and was still open 5 s after the last shot; not intended, cause unknown, 0.85.20.401 only adds the log line for it.
 
 ## What to look at
-0. Sprint, stop and fire at once, hold the trigger until empty, let it reload; the same out of a walk and out of aiming. It must sit in its usual place the whole time and close again. A `[Crosshair] ...: barrel N px from its rest for 1.5 s` line means the gun itself stays off.
+0. Sprint, stop and fire at once, hold the trigger until empty, let it reload; the same out of a walk and out of aiming. It must sit in its usual place the whole time and close again. A `[Crosshair] ... stays open at N px` line (0.85.20.401) says what holds it open.
 1. `[Crosshair]` lines in the log: the shape per weapon, and how far each barrel points from the middle at rest. A large number (over 30) needs a look.
 2. Fire single shots from the hip at a wall at 10 m and at 50 m, level and looking 30 degrees down: do they land in the crosshair?
 3. Walk, turn, jump, hold the trigger, reload, switch weapons: it should open and close calmly and never wander.
