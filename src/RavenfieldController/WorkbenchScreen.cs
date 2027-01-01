@@ -77,7 +77,7 @@ namespace RavenfieldController
         // ---------------------------------------------------------------- the list
         void Rebuild(Func<Row, bool> focus)
         {
-            TitleText.text = "WORKBENCH"; SubText.text = Called + (page != Page.Parts ? "" : open.HasValue ? "  ·  " + M.SlotNames[(int)open.Value] : "  ·  " + M.Describe(build));
+            TitleText.text = "WORKBENCH"; SubText.text = Called + (page != Page.Parts ? "" : open.HasValue ? "  ·  " + build.Gun.SlotName(open.Value) : "  ·  " + M.Describe(build));
             Kit.Clear(TabRow); Kit.Glyph(TabRow, "LB");
             for (int i = 0; i < PageNames.Length; i++) { var to = (Page)i; Kit.Tab(TabRow, PageNames[i], to == page, () => Go(to)); }
             Kit.Glyph(TabRow, "RB");
@@ -90,14 +90,14 @@ namespace RavenfieldController
                 foreach (var k in M.SavedFor(build.Gun, mine)) made.Add(new Row { Name = k.Key, Build = k.Value, Mine = true });
                 foreach (var k in M.ReadyFor(build.Gun)) made.Add(new Row { Name = k.Key, Build = k.Value });
             }
-            else { var s = page == Page.Paint ? GunSlot.Paint : open.Value; caption.text = M.SlotNames[(int)s].ToUpperInvariant(); foreach (var p in build.Gun.Parts(s)) made.Add(new Row { Slot = s, Part = p }); }
+            else { var s = page == Page.Paint ? GunSlot.Paint : open.Value; caption.text = build.Gun.SlotName(s).ToUpperInvariant(); foreach (var p in build.Gun.Parts(s)) made.Add(new Row { Slot = s, Part = p }); }
             foreach (var r in made)
             {
                 var row = r; KitListItem it;
                 if (r.Save) it = KitControls.ListItem(list, r.Name, null, IconId.Save);
                 else if (r.Build != null) it = KitControls.ListItem(list, r.Name, r.Mine ? "Yours" : "Ready made");
                 else if (r.Part != null) { it = KitControls.ListItem(list, r.Part.Name); it.Status.text = r.Part.Short; }
-                else it = KitControls.ListItem(list, build.Part(r.Slot).Name, M.SlotNames[(int)r.Slot]);
+                else it = KitControls.ListItem(list, build.Part(r.Slot).Name, build.Gun.SlotName(r.Slot));
                 bool on = r.Part != null ? build[r.Slot] == r.Part.Id : r.Build != null && r.Build == build.ToString();
                 var go = it.gameObject;
                 it.Title.rectTransform.offsetMax = new Vector2(r.Part != null ? -120f : -56f, it.Title.rectTransform.offsetMax.y);      // long part names; the check and the zoom stay free

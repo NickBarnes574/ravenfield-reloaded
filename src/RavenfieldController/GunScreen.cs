@@ -37,6 +37,7 @@ namespace RavenfieldController
         static void Aim(GunBuild b, GunSlot? slot)
         {
             float end = b.Part(GunSlot.Barrel).Length; whole = slot == null;
+            if (b.Gun.Pistol) { Small(b, slot); return; }
             switch (slot)
             {
                 case GunSlot.Sight: lookWanted = new Vector3(0f, 0.045f, -0.08f); farWanted = 1.0f; yawWanted = -35f; pitchWanted = 14f; break;
@@ -47,6 +48,19 @@ namespace RavenfieldController
                 case GunSlot.Magazine: case GunSlot.MagazineColor: lookWanted = new Vector3(0f, -0.12f, -0.05f); farWanted = 1.15f; yawWanted = -25f; pitchWanted = 4f; break;
                 case GunSlot.Stock: lookWanted = new Vector3(0f, -0.04f - 0.4f * (b.Gun.Rear - 0.43f), -0.65f * b.Gun.Rear); farWanted = 1.1f + (b.Gun.Rear - 0.43f) * 2f; yawWanted = -18f; pitchWanted = 8f; break;
                 default: lookWanted = new Vector3(0f, -0.045f, (b.Reach - b.Gun.Rear) * 0.5f + 0.045f); farWanted = 1.42f + (b.Reach + b.Gun.Rear - 0.734f) * 1.62f; yawWanted = -28f; pitchWanted = 8f; break;
+            }
+        }
+
+        // A pistol: a quarter of a rifle's length, but as tall.
+        static void Small(GunBuild b, GunSlot? slot)
+        {
+            switch (slot)
+            {
+                case GunSlot.Sight: lookWanted = new Vector3(0f, 0.012f, -0.13f); farWanted = 0.42f; yawWanted = -35f; pitchWanted = 14f; break;
+                case GunSlot.Muzzle: lookWanted = new Vector3(0f, -0.010f, b.Reach * 0.5f - 0.02f); farWanted = 0.42f + b.Reach * 0.6f; yawWanted = -42f; pitchWanted = 6f; break;
+                case GunSlot.Side: lookWanted = new Vector3(0f, -0.035f, -0.045f); farWanted = 0.42f; yawWanted = -40f; pitchWanted = 2f; break;
+                case GunSlot.Magazine: case GunSlot.MagazineColor: lookWanted = new Vector3(0f, -0.085f, -0.15f); farWanted = 0.42f; yawWanted = -25f; pitchWanted = 4f; break;
+                default: lookWanted = new Vector3(0f, -0.055f, (b.Reach - b.Gun.Rear) * 0.5f); farWanted = 0.62f + b.Reach * 1.2f; yawWanted = -28f; pitchWanted = 8f; break;
             }
         }
 
@@ -97,7 +111,7 @@ namespace RavenfieldController
             try
             {
                 Put(b); light.Level(InLists); cam.targetTexture = tmp; cam.backgroundColor = Theme.Clear;
-                float len = b.Reach + b.Gun.Rear; Pose(len / 1.9f / 2f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), new Vector3(0f, -0.045f, (b.Reach - b.Gun.Rear) * 0.5f), 0f, 0f);
+                bool small = b.Gun.Pistol; float len = small ? Mathf.Max(0.37f, b.Reach + b.Gun.Rear) : b.Reach + b.Gun.Rear; Pose(len / 1.9f / 2f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), new Vector3(0f, small ? -0.058f : -0.045f, (b.Reach - b.Gun.Rear) * 0.5f), 0f, 0f);      // a pistol is half as tall as it is long
                 cam.Render(); RenderTexture.active = tmp;
                 t = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = "Reloaded gun picture", wrapMode = TextureWrapMode.Clamp }; t.ReadPixels(new Rect(0, 0, W, H), 0, 0); t.Apply(false, true);
             }
