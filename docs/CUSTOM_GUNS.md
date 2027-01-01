@@ -15,7 +15,7 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
-Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
+Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5`, `Game.GunSkorpion` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
 
 Your own gun, those of a squad you chose, and the AK of the enemy on our own maps ("The AK"); single player only. Other soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
@@ -141,24 +141,38 @@ First of Nick's list, 1 Jan 2027: "MP5, Skorpion, Mossberg 590A1, AT4 rocket lau
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=44,45,46,47,48,49`. To check there: nothing of the PATRIOT left over, both hands on each front (the K's left hand on its grip, not in front of the muzzle; no stretched arm), post inside the rear ring when aiming, the red dot in the middle of its tube, the scope, the magazine during the reload and the left hand coming back, the silencer and the SD's sound (and the SD with the silencer switch off), the light from the handguard, and the outside view.
 
+## The Skorpion
+
+Second of Nick's list, 1 Jan 2027. They named no version, so it is the vz. 61. Nick on the pictures: "Looks great".
+
+- It stands in for the game's AUTOMATICO (prefab `Beretta`), in the slot for sidearms, and keeps that one's hands, animations and sound. The two guns of the AUTOMATICO AKIMBO stay the game's. `Always`, `OwnFirst`, `NoSightSteps`.
+- Why that one: its left hand holds a grip in front of the trigger guard, just where our magazine hangs, and its slide goes back as far as our cocking knobs (65 mm).
+- Zero is the muzzle, not the receiver's front: barrel length 0. Seat on the hand mesh: `SeatY` -0.150, `SeatZ` 0.073; aiming, the body lies 0.101 under the eye.
+- `GunSpec.LoadFront`: the game's magazine goes into the grip, ours 109 mm further forward. While it loads, `GunKit.Loading` moves the left hand as far as our magazine lies from the game's, turned along with it, and only while the hand is away from where it holds the gun. `GunPart.HandUp` on a magazine: how much higher it is held then (10 rounds 45 mm higher, 30 rounds 40 mm lower).
+- `GunSpec.Small`: the customize screen looks from as close as at a pistol. `GunPart.Rear`: a stock that ends somewhere else than the gun says, for the framing.
+- Its own parts have the mount `Skorpion`: iron sights, long slim silencer, a light or a light with a laser on a collar under the nose (`Guard`: one piece, no side to choose), 10, 20 and 30 rounds, stock folded, out or off, each with the wooden or a black grip. A rail sight brings a rail over the cover, and the rear sight lies down. Left out: sniper scopes, the holographic sight with the magnifier (it would swing into the folded stock), grips, launchers, bipod and the rifles' lasers and lights: there is no handguard to hang them on.
+- Model: `skorpion.py`, `expsk.py`, then `fixfaces.py`; `fpsk.py` shows it in the game's hands. About 6,000 to 11,600 triangles by build. No new colors.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=50,51,52`. To check there: nothing of the AUTOMATICO left over, the left hand on the magazine, the reload with each magazine (hand under it, no jump when it leaves and comes back), the knobs running back in their slots, post in the notch when aiming, the red dot, the silencer's sound, the light, the stock out beside the right arm, and the outside view.
+
 ## Our guns' own numbers
 
 Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); the enemy on our own maps has the AK's. Every other soldier carries the game's own.
 
-| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 |
-|---|---|---|---|---|---|---|---|---|---|
-| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 |
-| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 |
-| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m |
-| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 |
-| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute |
-| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 |
-| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s |
-| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s |
-| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 |
-| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 |
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 | Skorpion |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 | 24 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 | 5, from about 55 m 6, at 120 m 9 |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m | 25 m, 50% at 120 m |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 | 320 m/s |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute | 850 a minute |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 | 20 + 120 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s | 2.0 s |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s | 0.4 s |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 | 0.1 |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 | 0.0028 |
 
-Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
+Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Skorpion (Wikipedia, 1 Jan 2027) 320 m/s, 850 rounds a minute, 10 or 20 rounds, effective to 50 to 150 m. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
 
