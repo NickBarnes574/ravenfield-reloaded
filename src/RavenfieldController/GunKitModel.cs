@@ -599,6 +599,13 @@ namespace RavenfieldController
         public static bool In(float u) { return u >= In2; }
     }
 
+    // The game's conditions for a soldier's rocket, in the order that matters (AiActorController.AiFire), for the log.
+    internal static class RocketWait
+    {
+        public const string Calm = "waits, the crew hasn't noticed anyone yet", Empty = "loading", Blind = "no clear view", Settling = "still aiming", Running = "running", Free = "may fire";
+        public static string Why(bool may, bool loaded, bool sees, bool settled, bool running) { return !may ? Calm : !loaded ? Empty : !sees ? Blind : !settled ? Settling : running ? Running : Free; }
+    }
+
     internal struct GunStats
     {
         public float Recoil, Hip, Aim, Reload, Prone, Raise; public int Rounds, Spare; public float Speed; public float[] Zoom; public bool Quiet, EverySecondReload;

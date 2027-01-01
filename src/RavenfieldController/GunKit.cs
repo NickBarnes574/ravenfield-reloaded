@@ -45,7 +45,7 @@ namespace RavenfieldController
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
             public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public Vector3[] MarkAt; public Color[] MarkLit; public Vector2 PaneHalf; public bool Window; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
             public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift; public Binoculars.Arm Right; public Quaternion RightUpper, RightFore; public bool NextUp; public float Swap; public Transform[] Loaded; public Transform Pull, Bolt, ShellOf, ShellOurs; public Vector3 PullRest; public Renderer ShellLook;      // a pump gun (Pumped)
-            public Transform[] Bones; public Vector3[] RestAt; public Quaternion[] RestTurn, WasTurn; public bool Loads; public float Since, U, Mix;      // a rocket from the front (Loading)
+            public Transform[] Bones; public Vector3[] RestAt, WasAt, PutAt; public Quaternion[] RestTurn, WasTurn, PutTurn; public bool Loads; public float Since, U, Mix, Raise; public Vector3 RightAt; public Quaternion RightTurn;      // a rocket from the front (Loading)
                 // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
             public readonly BurstModel Burst = new BurstModel();
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
@@ -350,7 +350,7 @@ namespace RavenfieldController
             Numbers(f);
             Extras(f, hold);
             Copy(f, e, a);
-            if (gun.Front) Front(f, original);
+            if (gun.Front) Front(f, e.prefab.transform);
             if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) { f.Left = Arm(w.transform, ".L"); if (f.Left != null) f.Left.Push = gun.PushArm; }
             if (gun.RightUp != 0f) f.Right = Arm(w.transform, ".R");
             if (gun.Rocket != null && gun.Rocket.Thrown) { w.reloadAudio = null; f.Pace = 1f; }      // the sound of a rocket going in
@@ -544,6 +544,20 @@ namespace RavenfieldController
             var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
             Numbers(f); mates[w] = f; w.FindRenderers(true);
             Plugin.Log.LogInfo("[Guns] " + (w.user != null ? w.user.name : "a squadmate") + ": " + b);
+        }
+
+        // Why a soldier of the squad with one of our launchers up doesn't fire (RocketWait), for the log. He holds it as soon as he has picked a vehicle, long before he may use it.
+        static float nextWatch; static int watched; static readonly System.Reflection.FieldInfo settle = AccessTools.Field(typeof(AiActorController), "acquireTargetAction");
+        static void Watch()
+        {
+            if (mates.Count == 0 || Time.time < nextWatch && nextWatch - Time.time < 11f || watched >= 200) return; nextWatch = Time.time + 10f;
+            foreach (var x in mates)
+            {
+                var w = x.Key; if (w == null || x.Value.B.Gun.Rocket == null || w.user == null || w.user.dead || w.user.activeWeapon != w) continue;
+                var ai = w.user.controller as AiActorController; if (ai == null || !ai.HasSpottedTarget() || ai.target.dead) continue; var t = ai.target;
+                watched++; Plugin.Log.LogInfo("[Guns] " + w.user.name + ", " + x.Value.B.Gun.Name + " up, " + Vector3.Distance(w.user.Position(), t.Position()).ToString("0") + " m from " + t.name + (t.IsSeated() ? " in " + t.seat.vehicle.name : " on foot") + ": "
+                    + RocketWait.Why(ai.squad == null || ai.squad.MayEngageTarget(t), w.ammo > 0 && !w.reloading, ActorManager.ActorsCanSeeEachOther(w.user, t), ((TimedAction)settle.GetValue(ai)).TrueDone(), ai.IsSprinting()));
+            }
         }
 
         // An enemy's gun (EnemyGuns): one mesh for each distance, and our numbers. Nothing on it ever changes, so nothing is kept of it.
@@ -784,7 +798,7 @@ namespace RavenfieldController
         // ================================================================ every frame (Plugin.LateUpdate, after the animations)
         public static void Tick()
         {
-            TorchForMatch(); EmptyTubes.Tick(); if (guns.Count == 0) return;
+            TorchForMatch(); EmptyTubes.Tick(); Watch(); if (guns.Count == 0) return;
             if (guns.Keys.Any(w => w == null)) foreach (var w in guns.Keys.Where(w => w == null).ToList()) { Drop(guns[w]); guns.Remove(w); }
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)
@@ -799,8 +813,9 @@ namespace RavenfieldController
                 w.transform.localPosition = f.Shift * up + new Vector3(f.B.RestX, f.B.RestY, f.B.RestZ) * (1f - up) + (turnTo > 0f ? AltShift(f) * turnTo : Vector3.zero);
                 if (turnTo > 0f || f.AltMoved) { w.transform.localRotation = Quaternion.Slerp(Quaternion.identity, AltTurn, turnTo); f.AltMoved = turnTo > 0f; }
                 Load(f); if (f.Loaded != null) Launcher(f, f == held);
+                if (f.Bones != null && (f.Mix > 0f || f.Raise > 0f)) Undo(f);
                 if (f.Left != null && f == held) Lift(f, w.reloading && !f.B.Gun.Thrown && f.Bones == null); if (f.B.Gun.RightUp != 0f && f.Right != null && f == held) Bring(f.Right, f.Body.forward * f.B.Gun.RightUp, Quaternion.identity, ref f.RightUpper, ref f.RightFore); if (f.Pull != null && f == held) Pumped(f, w.reloading); if (f.Right != null && f == held) Tilt(f);
-                if (f.Bones != null) Loading(f, f == held);
+                if (f.Bones != null) { Loading(f, f == held); Raising(f, f == held); }
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;
 
                 if (f.View != null) f.View.Raised = Mathf.Max(f.Aim, f.AltAim);
@@ -922,11 +937,36 @@ namespace RavenfieldController
         // ---------------------------------------------------------------- the reload of a rocket that goes in from the front (FrontLoad has the moves)
         // The game's animation under it puts a round in from behind. So for the reload both arms and the gun leave it: everything starts from the prefab's own pose, which
         // is the one the hands stand still in, and is moved from there. In and out of it the two are mixed for a moment.
-        static void Front(Fitted f, Transform original)
+        static void Front(Fitted f, Transform prefab)
         {
-            var mine = Child(f.W.transform, "Armature"); var rest = Child(original, "Armature"); var body = Child(original, f.Body.name); f.Left = Arm(f.W.transform, ".L"); f.Right = Arm(f.W.transform, ".R"); if (mine == null || rest == null || f.Left == null || f.Right == null) { Plugin.Log.LogWarning("[Guns] " + f.B.Gun.Name + ": other hands than the game's, its own reload stays"); return; }
+            var mine = Child(f.W.transform, "Armature"); var rest = Child(prefab, "Armature"); var body = Child(prefab, f.Body.name); f.Left = Arm(f.W.transform, ".L"); f.Right = Arm(f.W.transform, ".R"); if (mine == null || rest == null || body == null || f.Left == null || f.Right == null) { Plugin.Log.LogWarning("[Guns] " + f.B.Gun.Name + ": other hands than the game's, its own reload stays"); return; }
             var a = mine.GetComponentsInChildren<Transform>(true); var b = rest.GetComponentsInChildren<Transform>(true); if (!a.Select(x => x.name).SequenceEqual(b.Select(x => x.name))) { Plugin.Log.LogWarning("[Guns] " + f.B.Gun.Name + ": hands changed, the game's reload stays"); return; }
-            f.Bones = new[] { f.Body }.Concat(a).ToArray(); b = new[] { body }.Concat(b).ToArray(); f.RestAt = b.Select(x => x.localPosition).ToArray(); f.RestTurn = b.Select(x => x.localRotation).ToArray(); f.WasTurn = new Quaternion[b.Length];
+            f.Bones = new[] { f.Body }.Concat(a).ToArray(); b = new[] { body }.Concat(b).ToArray(); f.RestAt = b.Select(x => x.localPosition).ToArray(); f.RestTurn = b.Select(x => x.localRotation).ToArray(); f.WasTurn = new Quaternion[b.Length]; f.PutTurn = new Quaternion[b.Length]; f.WasAt = new Vector3[b.Length]; f.PutAt = new Vector3[b.Length];
+            var hand = Binoculars.Deep(rest, "Hand.R"); f.RightAt = body.InverseTransformPoint(hand.position); f.RightTurn = Quaternion.Inverse(body.rotation) * hand.rotation;
+        }
+        // What the animator doesn't write again still is as Loading left it (Bring has the same trouble): back to how it was, before anything looks at it.
+        static void Undo(Fitted f)
+        {
+            for (int i = 0; i < f.Bones.Length; i++)
+            {
+                if (f.Bones[i].localRotation.Equals(f.PutTurn[i])) f.Bones[i].localRotation = f.WasTurn[i];
+                if (f.Bones[i].localPosition.Equals(f.PutAt[i])) f.Bones[i].localPosition = f.WasAt[i];
+            }
+        }
+        // While it comes up the game's right hand is at the sight of its own launcher, beside ours. So it stays on the grip, until the gun is up.
+        static void Raising(Fitted f, bool held)
+        {
+            f.Raise = !held || f.Mix > 0f ? 0f : Mathf.MoveTowards(f.Raise, f.W.unholstered ? 0f : 1f, f.W.unholstered ? Time.deltaTime / LiftSeconds : 1f); if (f.Raise <= 0f) return;
+            Save(f); Place(f.Right, f.Body.TransformPoint(f.RightAt), f.Body.rotation * f.RightTurn, Vector3.zero, 0f); Blend(f, Mathf.SmoothStep(0f, 1f, f.Raise));
+        }
+        static void Save(Fitted f) { for (int i = 0; i < f.Bones.Length; i++) { f.WasTurn[i] = f.Bones[i].localRotation; f.WasAt[i] = f.Bones[i].localPosition; } }
+        static void Blend(Fitted f, float mix)
+        {
+            for (int i = 0; i < f.Bones.Length; i++)
+            {
+                f.Bones[i].localRotation = Quaternion.Slerp(f.WasTurn[i], f.Bones[i].localRotation, mix); f.Bones[i].localPosition = Vector3.Lerp(f.WasAt[i], f.Bones[i].localPosition, mix);
+                f.PutTurn[i] = f.Bones[i].localRotation; f.PutAt[i] = f.Bones[i].localPosition;
+            }
         }
         static Vector3 V(V3 v) { return new Vector3(v.X, v.Y, v.Z); }
         static void Loading(Fitted f, bool held)
@@ -936,9 +976,9 @@ namespace RavenfieldController
             f.Loads = on; if (on) { f.Since += Time.deltaTime; f.U = Mathf.Clamp01(f.Since / Mathf.Max(0.3f, w.configuration.reloadTime)); }
             bool was = f.Mix > 0f; f.Mix = held ? Mathf.MoveTowards(f.Mix, on ? 1f : 0f, Time.deltaTime / FrontLoad.Blend) : 0f;
             var rocket = f.Loaded[0];
-            if (f.Mix <= 0f) { if (!was) return; rocket.localPosition = Vector3.zero; for (int i = 1; i < f.Bones.Length; i++) f.Bones[i].localPosition = f.RestAt[i]; return; }
-            float u = f.U, mix = Mathf.SmoothStep(0f, 1f, f.Mix); var root = w.transform; var bodyAt = f.Body.localPosition;
-            for (int i = 0; i < f.Bones.Length; i++) { f.WasTurn[i] = f.Bones[i].localRotation; f.Bones[i].localPosition = f.RestAt[i]; f.Bones[i].localRotation = f.RestTurn[i]; }
+            if (f.Mix <= 0f) { if (!was) return; rocket.localPosition = Vector3.zero; return; }
+            float u = f.U, mix = Mathf.SmoothStep(0f, 1f, f.Mix); var root = w.transform; Save(f);
+            for (int i = 0; i < f.Bones.Length; i++) { f.Bones[i].localPosition = f.RestAt[i]; f.Bones[i].localRotation = f.RestTurn[i]; }
 
             // How the hands lie on the gun, in its own axes; then the gun goes where it is loaded and they go with it.
             var seat = Seat(f.B.Gun); var at = f.Body.TransformPoint(seat); var back = Quaternion.Inverse(f.Body.rotation * SeatTurn);
@@ -952,7 +992,7 @@ namespace RavenfieldController
             var onRocket = ahead + turn * (V(FrontLoad.Hand(u)) + across * (left - V(FrontLoad.Grip))); float k = FrontLoad.OnRocket(u);
             Place(f.Left, Vector3.Lerp(at + turn * left, onRocket, k) + root.rotation * V(FrontLoad.Swing(u)), Quaternion.Slerp(turn * leftTurn, turn * across * leftTurn, k), root.TransformPoint(V(FrontLoad.Shoulder)), FrontLoad.Reaching(u));
 
-            for (int i = 0; i < f.Bones.Length; i++) { f.Bones[i].localRotation = Quaternion.Slerp(f.WasTurn[i], f.Bones[i].localRotation, mix); f.Bones[i].localPosition = Vector3.Lerp(i == 0 ? bodyAt : f.RestAt[i], f.Bones[i].localPosition, mix); }
+            Blend(f, mix);
             rocket.position = f.Body.TransformPoint(seat) + turn * new Vector3(0f, 0f, FrontLoad.Ahead(u)) + root.rotation * V(FrontLoad.Below(u));
             bool seen = w.ammo > 0 || f.Loads && FrontLoad.Seen(u), home = w.ammo > 0 || f.Loads && FrontLoad.In(u); if (rocket.gameObject.activeSelf != seen) rocket.gameObject.SetActive(seen);
             for (int i = 1; i < f.Loaded.Length; i++) if (f.Loaded[i] != null && f.Loaded[i].gameObject.activeSelf != home) f.Loaded[i].gameObject.SetActive(home);

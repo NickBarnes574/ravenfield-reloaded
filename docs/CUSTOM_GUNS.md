@@ -228,7 +228,17 @@ Fixed on the way: `GunBuild.LeftBack` moved the left hand forward, not back (`Gu
 
 Model: `rpg.py`, `exprpg.py`, then `fixfaces.py`; `binlook.py` shows the finished file as the game draws it, `fprpg.py` the gun in the game's hands at any moment of the reload. About 8,500 triangles with its scope.
 
-Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=60,61,62,63` puts a tank 200 m in front of you and fires at it, one rocket kind each. To check there: nothing of the SLAM-R left over, both hands on their grips, the scope's picture and marks, post in the notch and on the target, the dot in the glass, smoke out of the back, where the rocket lands at 200 m, three hits for a tank with the standard one and two with the tandem, no jump at the start and the end of the reload, no open sleeve in view, the rocket going in straight, the sound, the outside view and a squadmate carrying it, and the workbench and list pictures of something this long.
+Status: Implemented, Built, Automated-test verified. First run in 0.85.20.487: rockets, damage at 200 m (three and two hits), scope marks, outside and list pictures are right; the hands and the reload were not. `GUNLAB=60,61,62,63` puts a tank 200 m in front of you and fires at it, one rocket kind each. To check there: nothing of the SLAM-R left over, both hands on their grips, the scope's picture and marks, post in the notch and on the target, the dot in the glass, smoke out of the back, where the rocket lands at 200 m, three hits for a tank with the standard one and two with the tandem, no jump at the start and the end of the reload, no open sleeve in view, the rocket going in straight, the sound, the outside view and a squadmate carrying it, and the workbench and list pictures of something this long.
+
+Fixed after that run, UNTESTED IN GAME:
+- Our reload never started: `Front` looked for the hands in the prefab's body instead of in the prefab, and the game's own reload ran with a left hand moved for ours. It gets the prefab now. The log must not say "other hands than the game's" any more.
+- From the hip the left hand drifted off its wrist, the same fault as on the AT4 (`Bring`), until only the sleeve was in view. Fixed there. Our reload left its marks in the same way; `Undo` takes them back each frame.
+- While it came up, the game's right hand was at the sight of its own launcher, beside ours. It stays on the grip now (`Raising`).
+
+### Soldiers and launchers
+Why nobody of the squad fired either launcher at a crewed tank for a minute (from the game's code, not yet seen in the game): in Spec Ops your squad has the rule OnlyAlerted (`SpecOpsMode`, `Squad.MayEngageTarget`). A soldier picks the tank and takes the launcher up at once, but fires only when its crew is alert, and a calm crew doesn't see soldiers who follow you. So they wait for each other until you fire, are seen, or open fire with "On my shot". It is the game's stealth rule, it is the same for every gun, and it stays. Their rockets are fine: anti-tank rating, "preferred" against armor, one rocket loaded, aim of 1.5 m plus the size of the vehicle.
+Soldiers never take a launcher against men on foot as long as their rifle will do, so a mission without enemy or friendly vehicles sees none fired. The Javelin goes another way in the game's code (lock), and the rescued pilot isn't in your squad, so the rule doesn't bind them.
+To test it, alert the crew (`Squad.SetAlert`) and give them a few seconds to aim. Every 10 s the log says what each one with our launcher up waits for (`RocketWait`, "[Guns] ... up, 95 m from ...").
 
 ## The M240B
 
