@@ -114,7 +114,7 @@ namespace RavenfieldController
         // ---------- the numbers ----------
         static void Numbers(MountSpec m, Weapon w)
         {
-            var g = m.Shots; var c = w.configuration; if (m.Rocket != null) Launches(m, w); else Bullets(m, w);
+            var g = m.Shots; var c = w.configuration; if (m.Rocket != null) Launches(m, w); else { Bullets(m, w); Cases.On(m.Id, w); }
             c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.ammo = g.Rounds; c.spareAmmo = g.Spare; c.reloadTime = g.Reload; c.effectiveRange = g.Reach; c.aimFov = m.AimFov;
             c.heatGainPerShot = m.HeatShot; c.heatDrainRate = m.HeatLost;
             if (w.reloadAudio == null) Clatter(w);
