@@ -92,6 +92,24 @@ namespace RavenfieldController
         }
         static float[] Cool(float g) { return new[] { g * 0.94f, g * 0.98f, g * 1.08f }; }
 
+        // The few letters a sight's screen shows, as strokes: x, y of each corner, 1 = the letter's width and height. x0 = the left end, y0 = the middle.
+        static readonly Dictionary<char, float[][]> Letters = new Dictionary<char, float[][]>
+        {
+            { 'W', new[] { new[] { 0f, 1f, 0.22f, 0f, 0.5f, 0.65f, 0.78f, 0f, 1f, 1f } } }, { 'H', new[] { new[] { 0f, 0f, 0f, 1f }, new[] { 1f, 0f, 1f, 1f }, new[] { 0f, 0.5f, 1f, 0.5f } } },
+            { 'T', new[] { new[] { 0f, 1f, 1f, 1f }, new[] { 0.5f, 1f, 0.5f, 0f } } }, { 'O', new[] { new[] { 0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f, 0f, 0f } } }, { 'F', new[] { new[] { 0f, 0f, 0f, 1f, 1f, 1f }, new[] { 0f, 0.5f, 0.8f, 0.5f } } },
+            { 'V', new[] { new[] { 0f, 1f, 0.5f, 0f, 1f, 1f } } }, { 'N', new[] { new[] { 0f, 0f, 0f, 1f, 1f, 0f, 1f, 1f } } }
+        };
+        const float Wide = 0.62f, Apart = 0.95f;      // a letter's width and the step to the next, in heights
+        public static float Long(string t, float h) { return h * (Apart * (t.Length - 1) + Wide); }
+        public void Word(string t, float x0, float y0, float h, float half, float[] c, float a = 1f)
+        {
+            for (int i = 0; i < t.Length; i++)
+            {
+                float[][] all; if (!Letters.TryGetValue(t[i], out all)) continue; float x = x0 + i * Apart * h, y = y0 - h / 2f;
+                foreach (var k in all) for (int j = 2; j < k.Length; j += 2) Line(x + k[j - 2] * Wide * h, y + k[j - 1] * h, x + k[j] * Wide * h, y + k[j + 1] * h, half, c, a);
+            }
+        }
+
         // Small numbers beside the marks, drawn as strokes. x = the middle.
         static readonly string[] Strokes = { "abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg" };
         public void Number(int n, float x, float y, float h, float half, float[] c, float a = 1f)
@@ -183,6 +201,18 @@ namespace RavenfieldController
             return p;
         }
 
+        // The same two for a screen with round corners instead of a lens (the Javelin's, the AN/PAS-13's): half its width and height, its corners.
+        public static ScopePicture WindowShadow(float w, float h, float r)
+        {
+            var p = new ScopePicture(); p.Window(w, h, r, -0.10f, -0.03f, 0f, 0f, 0f, 0.35f); p.Window(w, h, r, -0.03f, 0.015f, 0f, 0f, 0.35f, 1f); p.Window(w, h, r, 0.015f, 9f, 0f, 0f, 1f, 1f);
+            return p;
+        }
+        public static ScopePicture WindowHousing(float w, float h, float r)
+        {
+            var p = new ScopePicture(); p.Window(w, h, r, 0.10f, 0.118f, 0.022f, 0.055f, 0f, 1f); p.Window(w, h, r, 0.118f, 0.136f, 0.055f, 0.10f, 1f, 1f); p.Window(w, h, r, 0.136f, 0.15f, 0.10f, 0.022f, 1f, 1f); p.Window(w, h, r, 0.15f, 8f, 0.022f, 0.016f, 1f, 1f);
+            return p;
+        }
+
         static readonly float[] Room = { 0.1f, 0.2f, 0.5f, 1f, 2f, 5f, 10f, 20f, 50f };
         // The finest marks with at least this much room between them, in mils.
         public static float Every(float mil, float room) { foreach (var r in Room) if (r * mil >= room) return r; return Room[Room.Length - 1]; }
@@ -197,6 +227,8 @@ namespace RavenfieldController
             if (id == "pso") { Pso(p, m, w); return p; }
             if (id == "pgo") { Pgo(p, m, w); return p; }
             if (id == "kashtan") { Kashtan(p, m, w); return p; }
+            if (id == "mgo") { Mgo(p, m, w); return p; }
+            if (id == "pas13") { Thermal(p, m, fov, soft); return p; }
             bool tree = id == "mk5" || id == "atacr", dots = id == "m3a", ring = id == "scope";
             float end = tree ? 0.62f : dots ? 0.52f : 0.55f, gap = ring ? 0.05f : tree ? 0.022f : 0f;
             // Heavy posts from the rim, thin lines to the middle. The long range scopes leave the top open.
@@ -352,6 +384,42 @@ namespace RavenfieldController
             Arrow(p, 2.2f * m, 3.4f * m, 4.2f * m, w * 1.6f, Black);
             for (int i = 0; i < 3; i++) Arrow(p, -(3.6f + 4.6f * i) * m, (2.5f - 0.4f * i) * m, (2.5f - 0.3f * i) * m, w * 1.3f, Black);
             p.Line(0f, -17f * m, 0f, -1.01f, w, Black); foreach (float s in new[] { -1f, 1f }) { p.Line(s * 8f * m, 0f, s * 20f * m, 0f, w, Black); p.Line(s * 20f * m, 0f, s * 1.01f, 0f, 0.009f, Black); }
+        }
+
+        // The machine gun's scope: a lit dot in a broken ring, and a line to lead somebody who runs: a mark every five mils (half a meter at 100 m).
+        static void Mgo(ScopePicture p, float mil, float w)
+        {
+            p.Glow(0f, 0f, 0.030f, Lit, 0.20f); p.Dot(0f, 0f, 0.0075f, Lit);
+            foreach (float s in new[] { 0.20f, 1.77f, 3.34f, 4.91f }) p.Arc(0.11f, s, s + 1.17f, 0.0040f, Black);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                p.Line(s * 0.14f, 0f, s * 0.56f, 0f, w, Black); p.Line(s * 0.56f, 0f, s * 1.01f, 0f, 0.010f, Black);
+                for (int i = 1; i * 5f * mil < 0.55f; i++) { float x = s * i * 5f * mil, h = i % 2 == 0 ? 0.028f : 0.015f; if (Math.Abs(x) > 0.145f) p.Line(x, -h, x, h, w, Black); }
+            }
+            p.Line(0f, -0.14f, 0f, -0.60f, w, Black); p.Line(0f, -0.60f, 0f, -1.01f, 0.010f, Black);
+            for (int i = 0; i < 4; i++) { float half = 0.062f - 0.010f * i, y = -0.20f - 0.09f * i; p.Line(-half, y, half, y, w, Black); }
+        }
+
+        // The AN/PAS-13's little screen: 4 to 3, white is hot. A cross open in the middle with a mark every five or ten mils, and what it is set to.
+        // Everything has a dark edge, or it is lost on something warm.
+        public const float ThermalWide = 1.10f, ThermalHigh = 0.825f, ThermalCorner = 0.11f;
+        static readonly float[] Screen = { 0.93f, 0.94f, 0.95f };
+        // More than this many degrees from top to bottom: the wide setting.
+        const float ThermalNarrow = 10f;
+        static void Thermal(ScopePicture p, float mil, float fov, float soft)
+        {
+            bool wide = fov > ThermalNarrow; float half = Math.Max(0.0022f, soft * 0.45f), every = wide ? 10f : 5f, gap = 0.045f, x1 = 0.50f, y1 = 0.40f;
+            foreach (var edge in new[] { true, false })
+            {
+                var c = edge ? Black : Screen; float w = edge ? half + 0.0035f : half, a = edge ? 0.5f : 0.95f;
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    p.Line(s * gap, 0f, s * x1, 0f, w, c, a); p.Line(0f, s * gap, 0f, s * y1, w, c, a);
+                    for (int i = 1; i * every * mil < x1; i++) { float at = i * every * mil, h = i % 2 == 0 ? 0.030f : 0.016f; if (at < gap + 0.01f) continue; p.Line(s * at, -h, s * at, h, w, c, a); if (at < y1) p.Line(-h, s * at, h, s * at, w, c, a); }
+                }
+                p.Dot(0f, 0f, edge ? 0.0085f : 0.0050f, c, a);
+                p.Word("WHT HOT", -ThermalWide + 0.08f, ThermalHigh - 0.10f, 0.050f, w, c, a); p.Word(wide ? "WFOV" : "NFOV", ThermalWide - 0.08f - ScopePicture.Long("WFOV", 0.050f), ThermalHigh - 0.10f, 0.050f, w, c, a);
+            }
         }
 
         // The ACOG: a red arrow, and shorter lines below it for shots further away.

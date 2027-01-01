@@ -60,12 +60,12 @@ namespace RavenfieldController
         static readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
         static readonly Dictionary<Weapon, Fitted> guns = new Dictionary<Weapon, Fitted>(), mates = new Dictionary<Weapon, Fitted>();      // yours, your squadmates'
         static Material dotReticle, spot, pane; static Mesh windowGlass, lensGlass;
-        static Mesh disc;
+        static Mesh disc; static ScopePicture[] screen;
         static readonly FieldInfo altSights = AccessTools.Field(typeof(Weapon), "hasAlternateSightModes"), smoothSights = AccessTools.Field(typeof(Weapon), "notifySmoothSightMode");
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1 the DAGGER our own AT4 and the SLAM-R our own RPG-7, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7 and the SUPERNOVA our own M240B, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -167,12 +167,12 @@ namespace RavenfieldController
         {
             if (id == "gun") return b[GunSlot.Paint] == "own" ? MagazineColors("own", b) : Colors(b[GunSlot.Paint]);
             string mag = b[GunSlot.Magazine]; var c = MagazineOf(id);
-            if (c == null && (mag == "box" || mag == "pouch" || mag == "akrust" || b.Gun.Pistol)) { var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "sand" : mag == "akrust" ? "bakelite" : mag == "box" ? "drab" : "tan"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) }; }
+            if (c == null && (mag == "box" || mag == "can200" || mag == "pouch" || mag == "soft100" || mag == "akrust" || b.Gun.Pistol)) { var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "sand" : mag == "akrust" ? "bakelite" : mag == "box" || mag == "can200" ? "drab" : "tan"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) }; }
             return new[] { Theme.Hex((int)(c != null ? c[0] : mag == "30" || mag == "dual" ? 0x5E4F3Cu : 0x26282Cu)) };
         }
 
         static readonly string[] MagazinePaint = { "metal", "poly", "tan2", "tan", "drab", "sand", "sand2", "bakelite" };
-        // magazine: id is "own", a magazine color, or a paint of the gun; it covers the tan of the EPM, the M249's box and pouch and the floor of the M17's too.
+        // magazine: id is "own", a magazine color, or a paint of the gun; it covers the tan of the EPM, the M249's box and pouch, the M240B's pack and can and the floor of the M17's too.
         static Material Paint(GunSpec gun, string id, bool magazine)
         {
             Material m;
@@ -321,7 +321,7 @@ namespace RavenfieldController
             if (body == null || original == null) throw new Exception("no body on " + e.prefab.name);
             Func<string, Vector3> rest = n => { var t = Child(original, n); return t != null ? t.localPosition : Vector3.zero; };
             var f = new Fitted { W = w, B = b, Body = body, Quiet = b.Stats().Quiet, Plain = w.configuration.reloadTime };      // how long its animation takes
-            if (gun.Borrows) Sounds(w, chosen, gun);
+            if (gun.Borrows) Sounds(w, Heard(gun) ?? chosen, gun);
             Own(w, b);
             var hold = Holder(gun, body, Vector3.zero, layer);
             if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
@@ -346,7 +346,7 @@ namespace RavenfieldController
             Extras(f, hold);
             Copy(f, e, a);
             if (gun.Front) Front(f, original);
-            if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) f.Left = Arm(w.transform, ".L");
+            if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) { f.Left = Arm(w.transform, ".L"); if (f.Left != null) f.Left.Push = gun.PushArm; }
             if (gun.RightUp != 0f) f.Right = Arm(w.transform, ".R");
             if (gun.Rocket != null && gun.Rocket.Thrown) { w.reloadAudio = null; f.Pace = 1f; }      // the sound of a rocket going in
             if (b.Part(GunSlot.Stock).HandTilt != 0f) f.Right = Arm(w.transform, ".R");
@@ -417,6 +417,8 @@ namespace RavenfieldController
             }
             return (mine != null && mine.clip != null ? mine.clip.name : "none") + (bank != null ? " + bank" : "");
         }
+        // The game's gun one of ours sounds like; null = it isn't there.
+        static Entry Heard(GunSpec g) { var e = g.SoundFrom != null ? Of(g.SoundFrom) : null; return e ?? EntryOf(g); }
         // A gun on borrowed hands sounds like the game's gun it stands in for, and its round looks like that one's.
         static void Sounds(Weapon w, Entry real, GunSpec gun)
         {
@@ -531,7 +533,7 @@ namespace RavenfieldController
         {
             var b = build.Copy(); if (b.Second != GunSecond.None) b.Fit(GunSlot.Under, GunKitModel.None); var held = w.thirdPersonTransform; if (held == null) return;
             foreach (var x in mates.Keys.Where(x => x == null).ToList()) mates.Remove(x);
-            if (b.Gun.Heavy || b.Gun.Fifty) { var real = EntryOf(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }      // a machine gun should sound like one, and so should a .50
+            if (b.Gun.Heavy || b.Gun.Fifty) { var real = Heard(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }      // a machine gun should sound like one, and so should a .50
             Bare(held); Own(w, b); var made = Show(b, held, held.gameObject.layer, false).transform; Sit(made, b.Gun, Vector3.zero, true);
             var f = new Fitted { W = w, B = b, Body = held, Quiet = b.Stats().Quiet }; var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null; if (end == null) return;
             var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
@@ -632,6 +634,7 @@ namespace RavenfieldController
                 c.sightModes = new Weapon.SightMode[1]; altSights.SetValue(f.W, true); Zoomed(f);
             }
             f.View = new ScopeView { W = f.W, Zoom = f.Zoom ?? new ScopeZoom(p.Zoom), Open = !p.Scope, Marks = (fov, soft) => ScopeModel.Marks(id, fov, soft) }; if (tube) f.View.Objects.Add(f.Scope); Scopes.Add(f.View);
+            if (p.Heat) { var view = f.View; view.Frame = screen ?? (screen = new[] { ScopeModel.WindowShadow(ScopeModel.ThermalWide, ScopeModel.ThermalHigh, ScopeModel.ThermalCorner), ScopeModel.WindowHousing(ScopeModel.ThermalWide, ScopeModel.ThermalHigh, ScopeModel.ThermalCorner) }); view.Changed = there => HeatView.Set(view, there && LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null, true); }
             if (f.Kind != GunSecond.Shotgun || f.Alt == null) return;
             f.Alt.configuration.sightModes = new Weapon.SightMode[0]; altSights.SetValue(f.Alt, false); smoothSights.SetValue(f.Alt, false);       // no distance marks
             if (tube) { f.AltScope = Behind(f); f.Alt.configuration.scopeAimObject = f.AltScope; f.View.Objects.Add(f.AltScope); }
@@ -832,8 +835,13 @@ namespace RavenfieldController
         // A hand of the borrowed animations, moved by so much and turned. upper, fore: how the arm was left the last time.
         static void Bring(Binoculars.Arm a, Vector3 by, Quaternion turned, ref Quaternion leftUpper, ref Quaternion leftFore)
         {
+            if (by == Vector3.zero && a.Pushed) { a.Upper.localPosition = a.From; a.Pushed = false; }
             if (by == Vector3.zero || a.Upper.localRotation == leftUpper && a.Fore.localRotation == leftFore) return;      // the animation stood still since: already moved
+            if (a.Pushed) { a.Upper.localPosition = a.From; a.Pushed = false; }
             var turn = turned * a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
+            // Too far for the arm: the shoulder comes along, as with the Javelin; you don't see it.
+            float reach = (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, hand)) * JavelinModel.ArmPart, more = Vector3.Distance(shoulder, to) - reach;
+            if (a.Push && more > 0f) { a.From = a.Upper.localPosition; a.Pushed = true; var step = (to - shoulder).normalized * more; a.Upper.position += step; shoulder = a.Upper.position; elbow = a.Fore.position; }
             float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var way = to - shoulder; float far = Mathf.Min(way.magnitude, (upper + fore) * 0.995f); way.Normalize();
             float along = (upper * upper - fore * fore + far * far) / (2f * far); var side = Vector3.ProjectOnPlane(elbow - shoulder, way).normalized;
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));

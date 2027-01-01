@@ -39,11 +39,15 @@ static class ScopeTests
         }
         foreach (var p in new[] { ScopeModel.Housing(), ScopeModel.Shadow(), ScopeModel.Housing(0.6f) }) check(p.Points.Any(v => v.X > 4f) && p.Triangles.All(t => t < p.Points.Count), "eyepiece: it covers the corners");
 
+        foreach (var p in new[] { ScopeModel.WindowHousing(ScopeModel.ThermalWide, ScopeModel.ThermalHigh, ScopeModel.ThermalCorner), ScopeModel.WindowShadow(ScopeModel.ThermalWide, ScopeModel.ThermalHigh, ScopeModel.ThermalCorner) }) check(p.Points.Any(v => v.X > 4f) && p.Triangles.All(t => t < p.Points.Count), "heat sight: its frame covers the corners");
+        check(Math.Abs(ScopeModel.ThermalWide / ScopeModel.ThermalHigh - 4f / 3f) < 1e-3f && ScopeModel.ThermalHigh < 1f / ScopeModel.LensHeight && ScopePicture.Long("WFOV", 1f) > ScopePicture.Long("WHT", 1f), "heat sight: a 4 to 3 screen that fits");
+        check(ScopeModel.Marks("pas13", GunKitModel.Fov(3.3f)).Points.Count != ScopeModel.Marks("pas13", GunKitModel.Fov(10f)).Points.Count, "heat sight: the wide and the narrow setting look different");
+
         // SCOPES_OUT=folder writes the pictures as triangles, for looking at them without the game (tools/scope_preview.py).
         var dir = Environment.GetEnvironmentVariable("SCOPES_OUT");
         if (dir != null)
         {
-            Dump(dir, "housing", ScopeModel.Housing()); Dump(dir, "shadow", ScopeModel.Shadow());
+            Dump(dir, "housing", ScopeModel.Housing()); Dump(dir, "shadow", ScopeModel.Shadow()); Dump(dir, "pas13-housing", ScopeModel.WindowHousing(ScopeModel.ThermalWide, ScopeModel.ThermalHigh, ScopeModel.ThermalCorner)); Dump(dir, "pas13-shadow", ScopeModel.WindowShadow(ScopeModel.ThermalWide, ScopeModel.ThermalHigh, ScopeModel.ThermalCorner));
             foreach (var id in new[] { "holo", "reddot", "micro", "kobra" }) Dump(dir, "float-" + id, ScopeModel.Floating(id, ScopeModel.Pixel(30f, 720))); Dump(dir, "glass-square", ScopeModel.Glass(true)); Dump(dir, "glass-round", ScopeModel.Glass(false));
             foreach (var s in GunKitModel.For(GunSlot.Sight).Where(s => s.Scope || s.Magnifier)) foreach (var x in s.Zoom) Dump(dir, s.Id + "-" + x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), ScopeModel.Marks(s.Id, GunKitModel.Fov(x), 1f / 500f));
         }

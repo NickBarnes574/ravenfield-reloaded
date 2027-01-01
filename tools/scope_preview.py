@@ -20,7 +20,8 @@ def draw(img, pic):
 def view(folder, bg, name, crop):
     b = Image.open(bg).convert('RGB'); w = int(b.width * crop); h = w * 9 // 16; cx, cy = b.width // 2, int(b.height * .47)
     img = np.asarray(b.crop((cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2)).resize((W * S, H * S), Image.LANCZOS)).astype('f4') / 255
-    for n in (name, 'shadow', 'housing'): draw(img, load(f'{folder}/{n}.tri'))
+    own = 'pas13-' if name.startswith('pas13') else ''      # a screen, not a lens
+    for n in (name, own + 'shadow', own + 'housing'): draw(img, load(f'{folder}/{n}.tri'))
     return Image.fromarray((img.clip(0, 1) * 255).astype('u1')).resize((W, H), Image.BOX)
 if __name__ == '__main__':
     folder, bg, out, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]; c = 2 if len(names) > 1 else 1; sheet = Image.new('RGB', (W * c, H * -(-len(names) // c)))

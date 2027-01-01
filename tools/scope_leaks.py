@@ -11,8 +11,10 @@ for k in range(u('H')[0]):
 R=[('sight_specter',0,38,-78,17.4,1,20),('sight_specter',0,38,66,21,-1,20),('moving_magnifier',-15,34,-56,16.4,1,20),('moving_magnifier',-15,34,47.6,18,-1,20),
  ('sight_combat',0,36,-74,16,1,16),('sight_combat',0,36,82,21,-1,18),('sight_scope',0,37,-118,18,1,14),('sight_scope',0,37,125,18.4,-1,14),
  ('sight_art',0,30,-162,18,1,16),('sight_art',0,30,166,20.6,-1,16),('sight_m3a',0,36,-158,20.4,1,20),('sight_m3a',0,36,170,25,-1,20),
- ('sight_mk5',0,40,-176,22.6,1,20),('sight_mk5',0,40,218,30,-1,20),('sight_atacr',0,41,-182,23.8,1,20),('sight_atacr',0,41,262,31.6,-1,20)]
+ ('sight_mk5',0,40,-176,22.6,1,20),('sight_mk5',0,40,218,30,-1,20),('sight_atacr',0,41,-182,23.8,1,20),('sight_atacr',0,41,262,31.6,-1,20),
+ ('sight_mgo',0,40,-72,14,1,14),('sight_mgo',0,40,84,22,-1,14),('sight_pas13',0,54,-136,16,1,16),('sight_pas13',0,54,115,30,-1,18)]
 for name,x,y,z,r,s,n in R:
+    if name not in P: continue
     v,t=P[name]; v=v-np.array([x,y,z]); A,B,C=v[t[:,0]],v[t[:,1]],v[t[:,2]]; near=(np.minimum(np.minimum(A[:,2]*s,B[:,2]*s),C[:,2]*s)<45); A,B,C=A[near],B[near],C[near]; e1=B-A; e2=C-A; N=np.cross(e1,e2); out=[]
     th=np.linspace(0,2*np.pi,361)[:-1]+.003; seg=np.pi*2/n; edge=r*np.cos(seg/2)/np.cos((th%seg)-seg/2)     # the rim is a polygon with a corner at half a step
     th2=th+seg/2; O=np.concatenate([np.stack([edge*k*np.cos(th2),edge*k*np.sin(th2),0*th],1) for k in(.90,.94,.97,.985,.995,.999)])

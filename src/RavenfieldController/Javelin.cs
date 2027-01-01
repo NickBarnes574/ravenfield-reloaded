@@ -139,7 +139,7 @@ namespace RavenfieldController
         // Every frame (Plugin.LateUpdate: after the animations, before Scopes).
         public static void Tick()
         {
-            if (tubes.Count == 0) { if (HeatView.On) HeatView.Set(null); return; }
+            if (tubes.Count == 0) { HeatView.Set(tubes, null); return; }
             tubes.RemoveAll(x => x.W == null); var held = Held;
             foreach (var t in tubes)
             {
@@ -151,7 +151,7 @@ namespace RavenfieldController
                 var k = w.targetTracker; if (k != null) cone.SetValue(k, Mathf.Cos(M.Cone(GunKitModel.Fov(zoom.At), k.HasVehicleTarget()) * Mathf.Deg2Rad));
             }
             bool look = held != null && Scopes.Behind(held.W);
-            HeatView.Set(look && M.Heat(zoom.To) ? LocalPlayer.controller.fpCamera : null);
+            HeatView.Set(tubes, look && M.Heat(zoom.To) ? LocalPlayer.controller.fpCamera : null);      // another sight's picture stays
             if (display != null && display.activeSelf) { if (look) Draw(held); else Show(false); }
         }
 
