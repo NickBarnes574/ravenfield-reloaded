@@ -172,7 +172,7 @@ namespace RavenfieldController
                 barrel.localPosition = new Vector3(0f, 0f, -back * m.Kickback); cover.localRotation = Quaternion.Euler(p.Cover * r.CoverAngle, 0f, 0f); handle.localPosition = new Vector3(0f, 0f, -p.Handle * r.Draw);
                 can.localPosition = new Vector3(-p.CanOut, -p.CanDown, 0f); if (can.gameObject.activeSelf != p.Can) can.gameObject.SetActive(p.Can);
                 for (int i = 0; i < belts.Length; i++) { bool on = p.Belt && i == step; if (belts[i].activeSelf != on) belts[i].SetActive(on); }
-                Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(-.05f, .02f, -.44f) - Vector3.forward * .12f, box = can.localPosition + new Vector3(-.2f, -.08f, -.05f), knob = handle.localPosition + new Vector3(.12f, -.01f, -.33f);
+                Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(-.05f, .02f, m.LatchZ) - Vector3.forward * .12f, box = can.localPosition + new Vector3(-.2f, -.08f, m.BoxZ), knob = handle.localPosition + new Vector3(.12f, -.01f, -.33f);
                 if (left != null) left.position = hold.TransformPoint(Vector3.Lerp(leftRest, p.LeftAt == 1 ? box : latch, p.Left)); if (right != null) right.position = hold.TransformPoint(Vector3.Lerp(rightRest, knob, p.Right));
             }
             catch (Exception e) { Off(e); }
