@@ -34,7 +34,7 @@ static class ShotPathTests
         Ok(Math.Abs(M.Extra(.007f, .003f) - .004f) < 1e-6f, "only what is missing is added");
 
         // The path
-        var r = new Random(5); float widest = 0f, slip = 0f, sum = 0f, apart = 0f; int n = 0; float lx = 0f, ly = 0f;
+        var r = new Random(5); float widest = 0f, lowest = 0f, slip = 0f, sum = 0f, apart = 0f; int n = 0; float lx = 0f, ly = 0f;
         for (int i = 0; i < 300; i++)
         {
             var p = new SwayPath(SwayKind.Rocket, 200f, r); float x, y, px = 0f, py = 0f;
@@ -43,12 +43,14 @@ static class ShotPathTests
             {
                 p.At(t, t * 200f, out x, out y);
                 widest = Math.Max(widest, (float)Math.Sqrt(x * x + y * y));
+                lowest = Math.Min(lowest, y);
                 slip = Math.Max(slip, (float)Math.Sqrt((x - px) * (x - px) + (y - py) * (y - py)) / 2f); px = x; py = y;
             }
             p.At(.5f, 100f, out x, out y); sum += (float)Math.Sqrt(x * x + y * y); n++;
             if (i > 0) apart += (float)Math.Sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly)); lx = x; ly = y;
         }
         Ok(widest < 2.8f, "never far off the line: " + widest);
+        Ok(lowest > -.65f, "a flat shot from the shoulder stays off the ground: " + lowest);
         Ok(slip < .25f, "never flies sideways: " + slip);
         Ok(sum / n > .3f && sum / n < 1f, "a little off at 100 m: " + sum / n);
         Ok(apart / (n - 1) > .4f, "no two rockets alike: " + apart / (n - 1));

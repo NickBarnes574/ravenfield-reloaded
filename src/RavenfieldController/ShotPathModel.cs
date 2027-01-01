@@ -31,7 +31,8 @@ namespace RavenfieldController
             float turned = phase + turn * t + hurry * S(1.7f * t + p4);                       // speeds up and slows down
             float s = swirl * (.75f + .25f * S(breathe * t + p3)), w = 1f - swirl;             // the circle widens and narrows
             x = a * (s * S(turned + 1.5708f) + w * S(slow1 * t + p1));
-            y = a * (s * S(turned) + w * S(slow2 * t + p2));
+            float v = s * S(turned) + w * S(slow2 * t + p2);
+            y = a * (.65f * v + .35f * (float)Math.Sqrt(v * v + .01f));                       // up in full, down only a third: a flat shot must not dive into the ground
         }
         static float S(float v) { return (float)Math.Sin(v); }
     }
