@@ -1314,7 +1314,7 @@ namespace RavenfieldController
         public static bool Marksman(bool primary, bool normal, bool far, int pellets, int rounds, bool loud, bool blast) { return primary && normal && far && loud && !blast && pellets <= 1 && rounds > 0 && rounds <= 30; }
         // An ordinary pistol, his second gun, gives way to the Makarov: one that fires single shots, loud, nothing that explodes. Machine pistols and silenced ones stay.
         public static bool Sidearm(bool secondary, bool normal, bool auto, int pellets, int rounds, bool loud, bool blast) { return secondary && normal && !auto && loud && !blast && pellets <= 1 && rounds >= 5 && rounds <= 30; }
-        // An automatic with a silencer, not one for far away, gives way to the AS Val: he stays as hard to hear as he was.
+        // An automatic with a silencer, not one for far away, gives way to the AS Val: he stays as hard to hear as he was. The game lists its silenced guns as Stealth, not Normal; EnemyGuns lets both through here.
         public static bool Quiet(bool primary, bool normal, bool far, bool auto, int pellets, int rounds, bool loud, bool blast) { return primary && normal && !far && auto && !loud && !blast && pellets <= 1 && rounds > 0 && rounds <= 60; }
         // Out of four: two plain ones, one with the black stock and one VSS with its scope (lighter copies: docs/weapons/source/expval.py).
         public static readonly string[] QuietMix =
