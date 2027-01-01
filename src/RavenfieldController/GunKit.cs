@@ -44,7 +44,8 @@ namespace RavenfieldController
         {
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
             public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public Vector3[] MarkAt; public Color[] MarkLit; public Vector2 PaneHalf; public bool Window; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
-            public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift;      // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
+            public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift; public Binoculars.Arm Right; public Quaternion RightUpper, RightFore; public Transform Pull, Bolt, ShellOf, ShellOurs; public Vector3 PullRest; public Renderer ShellLook;      // a pump gun (Pumped)
+                // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public GameObject Scope; public ScopeZoom Zoom; public ScopeView View; public float ZoomTo; public string ZoomName;
         }
@@ -63,7 +64,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5 and the AUTOMATICO our own Skorpion, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion and the 76 EAGLE our own Mossberg 590A1, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -324,8 +325,9 @@ namespace RavenfieldController
 
             foreach (var p in b.Pieces(false)) { var g = Hang(p, b, p.Rides ? slide : hold, layer); if (p.Name == b.Folding(false)) f.Up = g; if (p.Name == GunBuild.Magnifier) f.Magnifier = g.transform; }
             if (f.Up != null) { f.Down = Hang(b.Pieces(true).First(p => p.Name == b.Folding(true)), b, hold, layer); f.Down.SetActive(false); }
-            var mag = Child(body, gun.Magazine) ?? Child(w.transform, gun.Magazine); if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer), layer);
-            if (pull != null) Hang(b.Handle, b, slide, layer);
+            var mag = Child(body, gun.Magazine) ?? Child(w.transform, gun.Magazine); if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer), layer); else if (gun.Pump) Hang("mag_" + b[GunSlot.Magazine], b, hold, layer);
+            var handle = pull != null ? Hang(b.Handle, b, slide, layer).transform : null;
+            if (gun.Pump && pull != null) Pump(f, body, pull, rest(gun.Pull), handle, hold, layer);
             if (b.Launcher) Second(f, e, original, hold, layer);
 
             // The end of the barrel: our part, and the point the game fires from.
@@ -337,11 +339,23 @@ namespace RavenfieldController
             Numbers(f);
             Extras(f, hold);
             Copy(f, e, a);
-            if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) f.Left = LeftArm(w.transform);
+            if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) f.Left = Arm(w.transform, ".L");
             if (gun.LoadFront != 0f && mag != null && mag.parent == body) { f.Mag = mag; var still = Child(original, gun.Magazine); f.MagRest = still != null ? still.localRotation : mag.localRotation; }
             guns[w] = f;
             w.FindRenderers(false); if (f.AltScope != null) HideForAlt(f);                                                  // so hiding, showing and the scope know our pieces
             Plugin.Log.LogInfo("[Guns] " + e.name + ": " + b + ", " + hold.GetComponentsInChildren<MeshFilter>(true).Sum(x => x.sharedMesh != null ? x.sharedMesh.triangles.Length / 3 : 0) + " triangles on the body");
+        }
+
+        // A pump gun's moving pieces: what the game's animations move and ours hang on, the round in the hand, and where the empty ones fly out.
+        static void Pump(Fitted f, Transform body, Transform pull, Vector3 rest, Transform bolt, Transform hold, int layer)
+        {
+            var g = f.B.Gun; f.Pull = pull; f.PullRest = rest; f.Bolt = bolt; f.ShellOf = Child(body, "Shell"); f.Right = Arm(f.W.transform, ".R");
+            if (f.ShellOf != null)
+            {
+                f.ShellOurs = new GameObject("Reloaded round in the hand") { layer = layer }.transform; f.ShellOurs.SetParent(body, false); f.ShellOurs.localRotation = SeatTurn;
+                f.ShellLook = Hang("shell", f.B, f.ShellOurs, layer).GetComponent<Renderer>(); f.ShellLook.forceRenderingOff = true;
+            }
+            var empty = f.W.configuration.casingParticles; if (g.Port != null && empty != null) foreach (var x in empty) if (x != null && x.transform.IsChildOf(body)) x.transform.position = hold.TransformPoint(new Vector3(g.Port[0], g.Port[1], g.Port[2]));
         }
 
         // ================================================================ the weapon under the barrel
@@ -416,7 +430,7 @@ namespace RavenfieldController
         static void Own(Weapon w, GunBuild b, bool tell = true)
         {
             var g = b.Gun.Shots; var c = w.configuration; if (g == null) return;
-            c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = 1; w.displayName = b.Gun.Name;
+            c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = g.Pellets; w.displayName = b.Gun.Name;
             Repeats(w, g.Auto); c.cooldown = 60f / g.Rpm; c.effectiveRange = g.Reach; c.ammo = w.ammo = g.Rounds; c.spareAmmo = w.spareAmmo = g.Spare; c.resupplyNumber = g.Resupply; c.reloadTime = g.Reload; c.unholsterTime = g.Raise;
             c.kickback = g.Kick; c.randomKick = g.KickRandom; c.snapMagnitude = g.Snap; c.snapDuration = g.SnapTime; c.snapFrequency = g.SnapSpeed; c.rattleMagnitude = 0f;
             c.spread = g.Spread; c.followupSpreadGain = g.Gain; c.followupMaxSpreadHip = g.MaxHip; c.followupMaxSpreadAim = g.MaxAim; c.followupSpreadStayTime = g.Stay; c.followupSpreadDissipateTime = g.Calm;
@@ -424,7 +438,7 @@ namespace RavenfieldController
             c.kickbackProneMultiplier *= g.Prone; c.followupSpreadProneMultiplier *= g.Prone; c.snapProneMultiplier *= g.Prone;
             calm.SetValue(w, g.MaxHip / Mathf.Max(0.01f, g.Calm));      // the game works this out once, before us
             if (!tell) return; var p = c.projectilePrefab.GetComponent<Projectile>().configuration;
-            Plugin.Log.LogInfo("[Guns] " + b.Gun.Name + ": own numbers, " + p.damage + " damage, " + p.speed + " m/s, " + Mathf.RoundToInt(60f / c.cooldown) + " rpm, " + (c.auto ? "full auto" : "semi-auto") + ", " + c.ammo + "/" + c.spareAmmo + " rounds, reload " + c.reloadTime + " s");
+            Plugin.Log.LogInfo("[Guns] " + b.Gun.Name + ": own numbers, " + p.damage + " damage" + (g.Pellets > 1 ? " x " + g.Pellets : "") + ", " + p.speed + " m/s, " + Mathf.RoundToInt(60f / c.cooldown) + " rpm, " + (c.auto ? "full auto" : "semi-auto") + ", " + c.ammo + "/" + c.spareAmmo + " rounds, reload " + c.reloadTime + " s");
         }
 
         // The gun's own round: a copy of the game's, so no other gun's shots change. Kept, one for each speed.
@@ -681,6 +695,7 @@ namespace RavenfieldController
             c.unholsterTime = Mathf.Max(0.3f, c.unholsterTime + s.Raise);
             f.Reload = c.reloadTime *= s.Reload;
             if (s.Rounds > 0) { c.ammo = s.Rounds; f.W.ammo = s.Rounds; }
+            c.spareAmmo += s.Spare; f.W.spareAmmo += s.Spare;
         }
 
         static void Extras(Fitted f, Transform hold)
@@ -747,7 +762,7 @@ namespace RavenfieldController
                 float up = Mathf.SmoothStep(0f, 1f, f.Aim); var g = f.B.Gun;
                 w.transform.localPosition = f.Shift * up + new Vector3(g.RestX, g.RestY, g.RestZ) * (1f - up) + (turnTo > 0f ? AltShift(f) * turnTo : Vector3.zero);
                 if (turnTo > 0f || f.AltMoved) { w.transform.localRotation = Quaternion.Slerp(Quaternion.identity, AltTurn, turnTo); f.AltMoved = turnTo > 0f; }
-                Load(f); if (f.Left != null && f == held) Lift(f, w.reloading);
+                Load(f); if (f.Left != null && f == held) Lift(f, w.reloading); if (f.Pull != null && f == held) Pumped(f, w.reloading);
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;
 
                 if (f.View != null) f.View.Raised = Mathf.Max(f.Aim, f.AltAim);
@@ -771,9 +786,9 @@ namespace RavenfieldController
         // The left hand of borrowed animations lies where their rifle's handguard is. On a gun with another shape it is lifted to where ours has something
         // to hold: shoulder, elbow and wrist stay joined, the elbow stays on its side, the hand keeps its turn. Let go for the reload, which has its own way.
         const float LiftSeconds = 0.25f;
-        static Binoculars.Arm LeftArm(Transform root)
+        static Binoculars.Arm Arm(Transform root, string side)
         {
-            var a = new Binoculars.Arm { Left = true, Upper = Binoculars.Deep(root, "Arm.L"), Fore = Binoculars.Deep(root, "Arm.L.001"), Hand = Binoculars.Deep(root, "Hand.L") };
+            var a = new Binoculars.Arm { Left = side == ".L", Upper = Binoculars.Deep(root, "Arm" + side), Fore = Binoculars.Deep(root, "Arm" + side + ".001"), Hand = Binoculars.Deep(root, "Hand" + side) };
             return a.Upper != null && a.Fore != null && a.Hand != null && a.Hand.IsChildOf(a.Fore) && a.Fore.IsChildOf(a.Upper) ? a : null;
         }
         static void Lift(Fitted f, bool away)
@@ -781,14 +796,37 @@ namespace RavenfieldController
             f.Lift = Mathf.MoveTowards(f.Lift, away ? 0f : 1f, Time.deltaTime / LiftSeconds); var a = f.Left;
             var by = (f.Body.forward * f.B.LeftUp - f.Body.up * f.B.LeftBack) * Mathf.SmoothStep(0f, 1f, f.Lift);      // the body's forward is the gun's up, its up the gun's forward
             if (f.Mag != null && f.Lift < 1f) by += Loading(f, a.Hand.position) * Mathf.SmoothStep(0f, 1f, 1f - f.Lift);
-            if (by == Vector3.zero || a.Upper.localRotation == f.LeftUpper && a.Fore.localRotation == f.LeftFore) return;      // the animation stood still since: already lifted
+            Bring(a, by, ref f.LeftUpper, ref f.LeftFore);
+        }
+        // A hand of the borrowed animations, moved by so much. upper, fore: how the arm was left the last time.
+        static void Bring(Binoculars.Arm a, Vector3 by, ref Quaternion leftUpper, ref Quaternion leftFore)
+        {
+            if (by == Vector3.zero || a.Upper.localRotation == leftUpper && a.Fore.localRotation == leftFore) return;      // the animation stood still since: already moved
             var turn = a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
             float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var way = to - shoulder; float far = Mathf.Min(way.magnitude, (upper + fore) * 0.995f); way.Normalize();
             float along = (upper * upper - fore * fore + far * far) / (2f * far); var side = Vector3.ProjectOnPlane(elbow - shoulder, way).normalized;
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
             a.Upper.rotation = Quaternion.FromToRotation(elbow - shoulder, bent - shoulder) * a.Upper.rotation;
             a.Fore.rotation = Quaternion.FromToRotation(a.Hand.position - a.Fore.position, to - a.Fore.position) * a.Fore.rotation;
-            a.Hand.position = to; a.Hand.rotation = turn; f.LeftUpper = a.Upper.localRotation; f.LeftFore = a.Fore.localRotation;
+            a.Hand.position = to; a.Hand.rotation = turn; leftUpper = a.Upper.localRotation; leftFore = a.Fore.localRotation;
+        }
+
+        // A pump gun after the animations. The bolt follows the forend only as far as it goes. The game lays the first round of an empty gun into a port that lies
+        // higher than ours, so there the right hand and the round come down to our port. A round that is in the tube, or behind the closed bolt, is not drawn.
+        const float HandNear = 0.12f, HandFar = 0.30f, RoundFar = -0.15f, RoundIn = -0.02f, InTube = -0.042f;      // on the body: how far back the hand is at the port and away from it; how high the round is on its way there; from where up it is inside the tube
+        static void Pumped(Fitted f, bool loading)
+        {
+            var g = f.B.Gun; float back = f.Pull.localPosition.y - f.PullRest.y;      // the body's y runs back, its z up
+            if (f.Bolt != null) f.Bolt.localPosition = new Vector3(0f, 0f, Mathf.Max(0f, back - g.BoltBack));
+            bool open = loading && back > 0.03f;
+            if (open && f.Right != null)
+            {
+                float near = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(HandFar, HandNear, f.Body.InverseTransformPoint(f.Right.Hand.position).y)) * Mathf.InverseLerp(0.03f, 0.06f, back);
+                Bring(f.Right, -f.Body.forward * g.PortUp * near, ref f.RightUpper, ref f.RightFore);
+            }
+            if (f.ShellOurs == null) return;
+            var at = f.ShellOf.localPosition; if (open) at.z -= g.PortUp * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RoundFar, RoundIn, at.z));
+            f.ShellOurs.localPosition = at; f.ShellOurs.localRotation = f.ShellOf.localRotation * SeatTurn; f.ShellLook.forceRenderingOff = !(loading && (open || at.z < InTube));
         }
 
         // While it loads, the left hand carries our magazine as the animation carries the game's: moved as far as our magazine lies from the game's, and turned
@@ -835,7 +873,7 @@ namespace RavenfieldController
         // ================================================================ game hooks
         public static class Patches
         {
-            // What you may take: the army's list, and always our machine gun, AK, Barrett, MP5, Skorpion and Javelin.
+            // What you may take: the army's list, and always our machine gun, AK, Barrett, MP5, Skorpion, Mossberg and Javelin.
             [HarmonyPostfix, HarmonyPatch(typeof(LoadoutUi), "CanUseWeaponEntry")]
             static void May(Entry __0, ref bool __result) { if (!__result && AlwaysYours(__0)) __result = true; }
             [HarmonyPostfix, HarmonyPatch(typeof(WeaponSelectionUi), "ShouldRemovePlayerTeamWeapon")]

@@ -438,12 +438,14 @@ namespace RavenfieldController
             Func<float, string, string> num = (v, unit) => v.ToString("0.0#", CultureInfo.InvariantCulture) + unit;
             plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
             row("Full damage up to", full(a).ToString("0", CultureInfo.InvariantCulture) + " m", full(b).ToString("0", CultureInfo.InvariantCulture) + " m", full(b) - full(a));
-            Func<GunStats, float> at = s => c.Damage * c.At(100f) * (s.Quiet ? SilencerModel.DamageAt(100f) : 1f);
-            row("Damage at 100 m", Mathf.Round(at(a)).ToString("0", CultureInfo.InvariantCulture), Mathf.Round(at(b)).ToString("0", CultureInfo.InvariantCulture), at(b) - at(a));
+            float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet ? SilencerModel.DamageAt(far) : 1f);
+            string each = c.Pellets > 1 ? " × " + c.Pellets : ""; row(far == 100f ? "Damage at 100 m" : "Damage at 50 m", Mathf.Round(at(a)).ToString("0", CultureInfo.InvariantCulture) + each, Mathf.Round(at(b)).ToString("0", CultureInfo.InvariantCulture) + each, at(b) - at(a));
             plain("Fire rate", EquipmentQuery.FireRateText(it));
             row("Bullet speed", speed(a).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b) - speed(a));
             row("Magazine", rounds(a) + " rounds", rounds(b) + " rounds", rounds(b) - rounds(a));
-            row("Reload", num(reload(a), " s"), num(reload(b), " s"), reload(a) - reload(b));
+            if (a.Spare != 0 || b.Spare != 0) row("Spare ammo", c.Spare + a.Spare + " rounds", c.Spare + b.Spare + " rounds", b.Spare - a.Spare);
+            if (c.Each > 0f) row("Each shell you load", num(c.Each * a.Reload, " s"), num(c.Each * b.Reload, " s"), a.Reload - b.Reload);
+            else row("Reload", num(reload(a), " s"), num(reload(b), " s"), reload(a) - reload(b));
             row("Zoom", M.ZoomText(a.Zoom), M.ZoomText(b.Zoom), b.Zoom[b.Zoom.Length - 1] - a.Zoom[a.Zoom.Length - 1]);
             row("Time to raise", num(raise(a), " s"), num(raise(b), " s"), raise(a) - raise(b));
             row("Recoil", Percent(a.Recoil), Percent(b.Recoil), a.Recoil - b.Recoil);

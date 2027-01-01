@@ -32,7 +32,7 @@ static class SilencerTests
         // Which guns.
         Eq(SilencerFit.Yes, M.Fit(Gun("RK-44")), "a rifle takes one");
         var g = Gun("PATRIOT TAC"); g.Loud = false; Eq(SilencerFit.Quiet, M.Fit(g), "the game's silenced guns are silent already");
-        g = Gun("EAGLE"); g.Pellets = 8; Eq(SilencerFit.No, M.Fit(g), "shotgun");
+        g = Gun("EAGLE"); g.Pellets = 8; Eq(SilencerFit.No, M.Fit(g), "shotgun"); g.Made = true; Eq(SilencerFit.Yes, M.Fit(g), "our own shotgun has one made for it");
         g = Gun("Hydra"); g.Bullet = false; Eq(SilencerFit.No, M.Fit(g), "launcher");
         g = Gun("Smoke"); g.Bullet = false; g.Loud = false; Eq(SilencerFit.No, M.Fit(g), "a grenade is not a silenced gun");
         g = Gun("Mounted"); g.HandGun = false; Eq(SilencerFit.No, M.Fit(g), "mounted gun");

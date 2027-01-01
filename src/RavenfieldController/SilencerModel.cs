@@ -20,6 +20,7 @@ namespace RavenfieldController
         public bool HandGun;            // carried in the primary or secondary slot, not mounted, thrown or a blade
         public bool AntiTank;
         public int Pellets = 1, Muzzles = 1;
+        public bool Made;               // one of our own guns: a silencer was made for it, a shotgun's too
     }
 
     internal enum SilencerFit { Yes, Quiet, No }
@@ -44,7 +45,7 @@ namespace RavenfieldController
         {
             if (g == null || !g.HandGun || !g.Bullet) return SilencerFit.No;
             if (!g.Loud) return SilencerFit.Quiet;
-            if (g.AntiTank || g.Pellets != 1 || g.Muzzles != 1) return SilencerFit.No;
+            if (g.AntiTank || g.Pellets != 1 && !g.Made || g.Muzzles != 1) return SilencerFit.No;
             string n = (g.Name ?? "").ToLowerInvariant();
             return Revolvers.Any(n.Contains) ? SilencerFit.No : SilencerFit.Yes;
         }

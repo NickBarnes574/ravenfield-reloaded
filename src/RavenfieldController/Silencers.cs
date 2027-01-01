@@ -186,7 +186,7 @@ namespace RavenfieldController
                 Bullet = p != null && p.GetType() == typeof(Projectile),
                 AntiTank = p != null && p.armorDamage >= Vehicle.ArmorRating.AntiTank || e != null && e.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor,
                 HandGun = !w.IsMeleeWeapon() && !w.IsMountedWeapon() && !(w is ThrowableWeapon) && (e == null || e.slot == WeaponManager.WeaponSlot.Primary || e.slot == WeaponManager.WeaponSlot.Secondary),
-                Pellets = c != null ? c.projectilesPerShot : 1, Muzzles = c != null && c.muzzles != null ? c.muzzles.Length : 0,
+                Pellets = c != null ? c.projectilesPerShot : 1, Made = GunKit.Dressed(w), Muzzles = c != null && c.muzzles != null ? c.muzzles.Length : 0,
             };
         }
 

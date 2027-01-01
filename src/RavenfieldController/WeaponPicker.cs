@@ -215,7 +215,7 @@ namespace RavenfieldController
             if (!GunKit.Fits(e)) return;
             var s = GunKit.BuildOf(e).Stats();
             var g = GunKit.SpecOf(e).Shots;      // our gun's own numbers
-            it.Damage = g.Damage; it.Pellets = 1; it.FireRate = g.Rpm; it.Auto = g.Auto; it.Spare = g.Spare;
+            it.Damage = g.Damage; it.Pellets = g.Pellets; it.FireRate = g.Rpm; it.Auto = g.Auto; it.Spare = g.Spare + s.Spare;
             it.Magazine = s.Rounds > 0 ? s.Rounds : g.Rounds; it.Reload = g.Reload * s.Reload; it.Zoom = s.Zoom[s.Zoom.Length - 1];
             if (s.Quiet) it.Sound = "Silencer fitted";
         }
