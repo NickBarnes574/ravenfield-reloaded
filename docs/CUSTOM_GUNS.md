@@ -2,6 +2,8 @@
 
 Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the Bacon Loadout Editor. First gun: the PATRIOT as our own M4.
 
+Guns on a stand (the M2): [MOUNTED_GUNS.md](MOUNTED_GUNS.md).
+
 | File | What |
 | --- | --- |
 | `GunKitModel.cs` | slots, parts, their numbers, what fits together, saved builds (pure, `tests/GunKitTests.cs`) |
@@ -15,13 +17,7 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
-<<<<<<< HEAD
-Guns on a stand (the M2): [MOUNTED_GUNS.md](MOUNTED_GUNS.md).
-
-Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5`, `Game.GunSkorpion`, `Game.GunMossberg`, `Game.GunAt4`, `Game.GunRpg7`, `Game.GunM16`, `Game.GunSvd`, `Game.GunRpd` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
-=======
 Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5`, `Game.GunSkorpion`, `Game.GunMossberg`, `Game.GunAt4`, `Game.GunRpg7`, `Game.GunM16`, `Game.GunSvd`, `Game.GunRpd`, `Game.GunMakarov`, `Game.GunM32`, `Game.GunPkm` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
->>>>>>> origin/claude/project-thread-d7n5as
 
 Your own gun, those of a squad you chose, and the AK of the enemy on our own maps ("The AK"); single player only. Other soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
