@@ -15,9 +15,13 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
+<<<<<<< HEAD
 Guns on a stand (the M2): [MOUNTED_GUNS.md](MOUNTED_GUNS.md).
 
 Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5`, `Game.GunSkorpion`, `Game.GunMossberg`, `Game.GunAt4`, `Game.GunRpg7`, `Game.GunM16`, `Game.GunSvd`, `Game.GunRpd` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
+=======
+Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5`, `Game.GunSkorpion`, `Game.GunMossberg`, `Game.GunAt4`, `Game.GunRpg7`, `Game.GunM16`, `Game.GunSvd`, `Game.GunRpd`, `Game.GunMakarov`, `Game.GunM32`, `Game.GunPkm` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
+>>>>>>> origin/claude/project-thread-d7n5as
 
 Your own gun, those of a squad you chose, and the AK of the enemy on our own maps ("The AK"); single player only. Other soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
@@ -108,7 +112,7 @@ Nick, 1 Jan 2027: "an AK for the enemy, so they stop carrying the game's own rif
 - The PSO-1's eyepiece reaches so far back that it covered the right 40% of the screen from the hip (run with .472), so the gun is held 50 mm further away and 15 mm lower while you don't aim (`GunPart.RestY`, `RestZ`, added to the gun's own).
 - `Always`: you can take it whatever your army brings, like the M249.
 
-The enemy (`EnemyGuns.cs`, rules in `EnemyGunModel`): on our own maps only (`OwnMaps.Is`), single player. An AI soldier of the other team whose main weapon is an ordinary automatic rifle gets the AK instead; marksmen get the Dragunov (below); gunners, shotguns, silenced guns and launchers keep theirs. They open fire from no further than with the game's AK (`effectiveRange` stays). Ten builds take turns: two AK-74M, two with a Kobra, three in wood, two AKS-74U, one black one. Each is one mesh per distance (about 8,000, 2,300 and 200 triangles; `mid_` and `far_` pieces in ak.bin), in a LODGroup, shared by all soldiers with that build.
+The enemy (`EnemyGuns.cs`, rules in `EnemyGunModel`): on our own maps only (`OwnMaps.Is`), single player. An AI soldier of the other team whose main weapon is an ordinary rifle (automatic, or eight rounds or more, like the M1 GARRET) gets the AK instead; marksmen get the Dragunov and machine gunners the PKM (both below); shotguns, silenced guns and launchers keep theirs. They open fire from no further than with the game's AK (`effectiveRange` stays). Ten builds take turns: two AK-74M, two with a Kobra, three in wood, two AKS-74U, one black one. Each is one mesh per distance (about 8,000, 2,300 and 200 triangles; `mid_` and `far_` pieces in ak.bin), in a LODGroup, shared by all soldiers with that build.
 
 Status: run in the gun lab and on Mountain Base with 0.85.20.472 (docs/weapons/tests/javelin-ak-0.85.20.472.txt in the project files): all seven builds and the enemy's AK fine. UNTESTED IN GAME since: how the PSO-1 is held from the hip (`GUNLAB=38`). Not seen yet: a dropped AK, the bolt moving. All builds: `GUNLAB=34,35,36,37,38,39,40`. What to check on each: both hands on each, notch and post in line when aiming, the Kobra's dot inside its window, both scopes, the magazine and the bolt while reloading, nothing of the old rifle left over, silencers, light and laser. On our own map: enemies with the AK near, at 15 m and far, their shots and flash at the muzzle, a picked up or dropped one, the log's "[Guns] enemy" lines, and the frame time next to the build before.
 
@@ -307,24 +311,83 @@ Model: `rpd.py`, `exprpd.py`, then `fixfaces.py`. About 11,400 to 15,000 triangl
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=78,79,80,81,82`. To check there: nothing of the M1 GARRET left over and the AK's sound, no "ping" of an empty clip, both hands on the gun, the left hand under the drum while reloading, the hand on the bolt handle, post in the notch (78), the loose belt and the cut barrel (79), the 1P78 and the bag (80), the folding stock with the Russian grip, light and laser (81), the PSO-1 with the silencer (82), the bipod folding down, and the outside view.
 
+## The Makarov
+
+Eleventh of the list, 1 Jan 2027: "a pistol for the enemy, to match your M17" (our idea, Nick: "That sounds great").
+
+- It stands in for the game's INGRESS 700 (prefab `Walther_ppk`), a small pistol of the same shape, and keeps that one's hands, sound and animations. The slide runs back 43 mm with every shot; that gun has no animation for a slide that stays open on an empty magazine.
+- The INGRESS 700's slide and magazine are 0.8954 times the size of its body: `GunSpec.PartScale` puts ours back to full size. The model others see is a bigger one with the same zero: `Outside`. Its arms have one bone more than the other guns' (`Wrist`), so nothing here moves a hand (`LeftUp`, `RightUp`, `LoadFront` stay 0).
+- Seat against the game's own arms and clips outside the game (`fppm.py`): `SeatY` -0.105, `SeatZ` 0.025, full size. Both hands close around the grip, and the loading hand reaches the magazine's floor.
+- Its own pieces (`pm.bin`, mount `Makarov`): iron sights with three dots, a plain muzzle and a round silencer that hangs 2.4 mm low, a light and a light with laser clamped to the trigger guard (one piece, as on the Skorpion), 8 or 12 rounds (the PMM's magazine), the red-brown grip with the star, a black and a wooden one. From the pistol parts it takes the red dot (`PistolSlide`), on a plate in the rear sight's place. It has no rail and no thread of the M17's size.
+- `OwnColors`: the brown of the grip is not in the shared list, which is full. So the magazine has no color slot and takes the gun's paint. `StockWord` and `SideWord`: the slots are called Grip and Light.
+- Our choices: the gun it stands in for, the modern parts and every number.
+
+The enemy's sidearm: on our own maps (`EnemyGuns.cs`) an AI soldier of the other team whose second gun is an ordinary pistol (single shots, loud, 5 to 30 rounds, nothing that explodes) gets the Makarov instead. Three of four have the brown grip, one the black. Nobody gets a pistol who had none, and machine pistols and silenced ones stay. The game's soldiers draw it when their rifle is empty. One mesh per distance (`mid_`, `far_`), in the gun's own colors. He opens fire from as far away as before.
+
+Model: `pm.py`, `exppm.py`, then `fixfaces.py`. 5,400 triangles as issued, 7,700 with everything on; the enemy's 1,700 and 130 further away.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=83,84,85,86`. To check there: nothing of the INGRESS 700 left over, both hands and the trigger finger, slide and magazine in full size and in line with the frame (also while the slide runs back and the magazine is out), three dots in line when aiming (83), the red dot in the middle and riding on the slide, the light (84), the silencer with the irons over it, the laser, the long magazine in the hand (85), the camouflage (86), and the outside view. On our own map: the log's "[Guns] enemy ... pm:" lines, an enemy with an empty rifle who draws it, its place in his hand near and far, flash at the muzzle.
+
+## The M32
+
+Thirteenth of the list, 1 Jan 2027, one of our ideas Nick said yes to: "six 40 mm shots, for when one under the barrel isn't enough".
+
+- It stands in for the game's `Thumper` (single shot grenade launcher) and keeps its sound and its grenades (`RocketFrom`), but sits in the PATRIOT's hands (`Carrier`): the Thumper's are made for a gun that breaks open. `Also` = "m4" for the two M4 stocks, and the small shared things (RVG, AFG, laser, light, holographic sight, M68, T-2) fit its rails. Launchers and the bipod don't.
+- Its own pieces (`m32.bin`, mount `M32`): two barrels (300 mm, and 200 mm like the M32A1), frame, cylinder, the M2A1 sight, three grenades, each lying in the cylinder, in the hand and in flight, and the empty case. The frame and the barrel are in every build, so they are pieces of the gun and not parts.
+- Three grenades in the magazine slot, which is called Grenades here. The smoke one is the game's own smoke grenade with our model (`GunRocket.From`). Our choices:
+
+| | Direct | Blast | Deadly for soldiers, hurt | Meant for |
+|---|---|---|---|---|
+| M433, dual purpose, standard | 350 | 180 to 7 m | 4 m, 9 m | soldiers, light vehicles |
+| M406, fragments | 120 | 180 to 9 m | 6 m, 12 m | soldiers in the open |
+| M713, smoke | 20 | none | none | a cloud where it lands |
+
+- The sight (`ScopeModel.Floating("m2a1")`): the dot is for 100 m, the numbered lines for 50 and 150, the small dots for 75 and 125. Worked out from the speed and fall of the round, the same for all three.
+- The cylinder turns 60 degrees after each shot, and what lies in it is what you have: loaded rounds, empty cases, open chambers (`GunKit.Cylinder`).
+- The reload is our own, as on the RPG-7. `DrumLoad` (pure, tested) holds the moves, drawn first with `drumload.py`: the same numbers, change both. The front half turns up to the left, the empty cases fall, the left hand puts in one round for each that is missing and you still have, the cylinder turning on, and it closes. So the time depends on how many you load: 2.47 s for one, 0.62 s more for each, 5.57 s for six. Stopped halfway, nothing is loaded.
+- Sound of the reload: the Thumper's, held at the middle until the last round is in, with the click of the M1 GARRET for each round.
+- `GripDown`: without a grip below, the left hand goes up 22 mm to the frame.
+
+Model: `m32.py`, `expm32.py`, then `fixfaces.py`; `fpm32.py` shows it in the game's hands at any moment of the reload. No new colors.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=87,88,89`: a tank 100 m in front of you, one shot, loading two, one shot, loading all six. To check there: nothing of the PATRIOT or the Thumper left over (the PATRIOT's muzzle flash), both hands on the gun, the dot in the pane and the round on the tank, the lines of the sight, the cylinder turning after a shot, no jump at the start and the end of the reload (the log must not say "other hands than the game's"), the hand in the cylinder as it pushes, the sound and its pauses, the smoke (89), and the outside view.
+
+## The PKM
+
+Number 14 of Nick's queue, 1 Jan 2027: the enemy's counterpart to the M240B, heavier than the RPD. Yours to carry too.
+
+- It stands in for the GREASER (prefab `Grease Gun`), with the AK's hands and reload and the HMG's sound.
+- From the AK's file (`GunSpec.Russian`, `GunSpec.Also` = "ak"): Kobra, 1P78, PSO-1, RK-1 grip, Klesh light, Perst laser. Picatinny sights, grips, lights and lasers fit too.
+- Its own pieces (`pkm.bin`, mount `PKM`): the standard barrel with a wooden or black carry handle, the Pecheneg's barrel, a short one; the 100 round box, a loose belt of 50, a big box of 200; wooden, black or folding stock; flash hider and silencer; iron sights. Every barrel has the bipod, which sits on the gas tube (`Legs`), so it isn't a part.
+- The belt comes in from the right, as on the real one.
+- Hands, set against the AK's arms and clips outside the game (`fppkm.py`): the left hand 50 mm further forward and 18 mm higher, on the block under the barrel (`HandBack`, `HandUp` in `PkmRails`; not raised on bare rails or a front grip), the right hand 30 mm up the grip, the loading hand 30 mm lower under the big box. The charging handle sits about 10 mm further forward than on the real one, where the game's hand pulls.
+- `Heavy`: the squad's gunner may have it, the others don't get it by chance.
+- Our choices: the short barrel, the folding stock, the silencer, the black version, and every number.
+
+The enemy (`EnemyGuns.cs`, rules in `EnemyGunModel`, our maps only, single player): an AI soldier of the other team whose main weapon is a loud automatic gun with more than 60 rounds gets the PKM. No army brings the game's HMG by itself, so one in ten of those who would get the AK carries it too (our choice). Out of five: three in wood, one black, one Pecheneg with a Kobra, one mesh per distance (`mid_` and `far_` pieces in pkm.bin). He opens fire from no further and fires no faster than with the gun he had.
+
+Model: `pkm.py`, `exppkm.py`, then `fixfaces.py`. No new colors.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=90,91,92,93,94`. To check there: nothing of the GREASER left over and the HMG's sound, both hands on the gun, the left hand on the block and during the reload, the hand on the charging handle, post in the notch beside the carry handle (90), the Pecheneg barrel with the PSO-1 (91), the 1P78 and the loading hand under the big box (92), the loose belt in the air while reloading, the folding stock, grip, light and laser on the short barrel (93), the silencer at night (94), the bipod folding down, and the outside view. On our own map: the log's "[Guns] enemy ... pkm:" lines (which gun it replaced, range, seconds a shot), how many carry it, and how hard they hit you: two bullets kill at 650 a minute.
+
 ## Our guns' own numbers
 
 Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); the enemy on our own maps has the AK's. Every other soldier carries the game's own.
 
-| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 | Skorpion | Mossberg 590A1 | AT4 | RPG-7 | M240B | M16A4 | Dragunov SVD | RPD |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 | 24 | 25 a pellet, 9 pellets | 2,000 direct, blast 300 | 1,500 direct, blast 300; the other rockets above | 52 | 34 | 64 | 42 |
-| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 | 5, from about 55 m 6, at 120 m 9 | 4 pellets up to 15 m, 6 at 30 m, 8 at 50 m | 1 near the blast | 1 near the blast | 2, from about 380 m 3 | 3, from about 220 m 4 | 2, from about 740 m 3 | 3, from about 460 m 4 |
-| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m | 25 m, 50% at 120 m | 15 m, 25% at 70 m | any distance | any distance | 300 m, 65% at 1,000 m | 200 m, 60% at 600 m | 300 m, 70% at 900 m | 200 m, 60% at 700 m |
-| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 | 320 m/s | 400 m/s | 290 m/s | 220 m/s, heavy rockets 176 | 853 m/s, short barrel 810 | 948 m/s | 830 m/s, SVDS 810 | 735 m/s, cut barrel 676 |
-| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute | 850 a minute | 85 at most, one per pull | one a tube | one, then the reload | 650 a minute | 800 a minute, bursts of three or one per pull | 300 at most, one per pull | 650 a minute |
-| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 | 20 + 120 | 9 + 27, short tube 6 | 1 + 2 | 1 + 3 | 100 + 300; belt 50, can 200 | 30 + 180 | 10 + 60, long magazine 20 | 100 + 300; belt 50, bag 200 |
-| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s | 2.0 s | 0.6 s a shell | 3.2 s | 4.5 s | 5.5 s, belt 4.1, can 6.6 | 2.6 s | 2.7 s | 4.8 s, belt 3.6, bag 5.8 |
-| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s | 0.4 s | 0.8 s | 1 s | 1 s, with irons 0.9 | 1.7 s, with the PAS-13 2.0 | 0.95 s | 0.95 s, with the PSO-1 1.1, the POSP 1.2 | 1.2 s |
-| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 | 0.1 | 2.6 | 1.2 | 1 | 0.24, about a fifth of that lying down | 0.15 | 0.75 | 0.19, about a fifth of that lying down on its bipod |
-| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 | 0.0028 | 0.014, each pellet | 0.001 | 0.0015 | 0.0013 | 0.0007 | 0.0004 | 0.0016 |
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 | Skorpion | Mossberg 590A1 | AT4 | RPG-7 | M240B | M16A4 | Dragunov SVD | RPD | Makarov | M32 | PKM |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 | 24 | 25 a pellet, 9 pellets | 2,000 direct, blast 300 | 1,500 direct, blast 300; the other rockets above | 52 | 34 | 64 | 42 | 26 | 350 direct, blast 180; the other grenades above | 52 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 | 5, from about 55 m 6, at 120 m 9 | 4 pellets up to 15 m, 6 at 30 m, 8 at 50 m | 1 near the blast | 1 near the blast | 2, from about 380 m 3 | 3, from about 220 m 4 | 2, from about 740 m 3 | 3, from about 460 m 4 | 4, past 25 m 5 to 8 | 1 near the blast | 2, from about 380 m 3 |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m | 25 m, 50% at 120 m | 15 m, 25% at 70 m | any distance | any distance | 300 m, 65% at 1,000 m | 200 m, 60% at 600 m | 300 m, 70% at 900 m | 200 m, 60% at 700 m | 20 m, 50% at 90 m | any distance | 300 m, 65% at 1,000 m |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 | 320 m/s | 400 m/s | 290 m/s | 220 m/s, heavy rockets 176 | 853 m/s, short barrel 810 | 948 m/s | 830 m/s, SVDS 810 | 735 m/s, cut barrel 676 | 315 m/s | 76 m/s | 825 m/s, short barrel 792 |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute | 850 a minute | 85 at most, one per pull | one a tube | one, then the reload | 650 a minute | 800 a minute, bursts of three or one per pull | 300 at most, one per pull | 650 a minute | 450 at most, one per pull | 120 at most, one per pull | 650 a minute |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 | 20 + 120 | 9 + 27, short tube 6 | 1 + 2 | 1 + 3 | 100 + 300; belt 50, can 200 | 30 + 180 | 10 + 60, long magazine 20 | 100 + 300; belt 50, bag 200 | 8 + 40, long magazine 12 | 6 + 18 | 100 + 300; belt 50, big box 200 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s | 2.0 s | 0.6 s a shell | 3.2 s | 4.5 s | 5.5 s, belt 4.1, can 6.6 | 2.6 s | 2.7 s | 4.8 s, belt 3.6, bag 5.8 | 1.6 s | 2.5 s for one, 5.6 s for six | 5.3 s, belt 4.0, big box 6.4 |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s | 0.4 s | 0.8 s | 1 s | 1 s, with irons 0.9 | 1.7 s, with the PAS-13 2.0 | 0.95 s | 0.95 s, with the PSO-1 1.1, the POSP 1.2 | 1.2 s | 0.3 s | 1.1 s, short barrel 0.95 | 1.5 s, big box 1.75 |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 | 0.1 | 2.6 | 1.2 | 1 | 0.24, about a fifth of that lying down | 0.15 | 0.75 | 0.19, about a fifth of that lying down on its bipod | 0.27 | 1.8 | 0.25, about a third of that lying down |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 | 0.0028 | 0.014, each pellet | 0.001 | 0.0015 | 0.0013 | 0.0007 | 0.0004 | 0.0016 | 0.0034 | 0.003 | 0.0015 |
 
-Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Skorpion (Wikipedia, 1 Jan 2027) 320 m/s, 850 rounds a minute, 10 or 20 rounds, effective to 50 to 150 m. AT4 (Wikipedia, 1 Jan 2027): 84 mm, 290 m/s, 102 cm long, 6.7 kg. RPG-7 (Wikipedia, 1 Jan 2027): 40 mm tube, 95 cm long; its speeds here are our choice. M240B (Wikipedia, 1 Jan 2027): 853 m/s, 550 to 650 rounds a minute, 12.5 kg, effective to 800 m from its bipod; the M240L's barrel is 102 mm shorter. Dragunov (Wikipedia, 1 Jan 2027): 830 m/s, 10 rounds, 1,225 mm long with a 620 mm barrel, effective to 800 m with its scope; SVDS 810 m/s, 565 mm barrel. RPD (modernfirearms.net, 1 Jan 2027): 735 m/s, 650 rounds a minute, 1,037 mm long with a 520 mm barrel, 7.4 kg, effective to about 800 m. M16A4 (from memory, not looked up): 948 m/s, 20 inch barrel, 1 m long, single shots and bursts of three. Mossberg 590A1: 41 inches long, 20, 18.5 or 14 inch barrel, 8 or 5 shells in the tube and one in the barrel; 00 buckshot holds 9 pellets and leaves the barrel at about 400 m/s. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
+Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Skorpion (Wikipedia, 1 Jan 2027) 320 m/s, 850 rounds a minute, 10 or 20 rounds, effective to 50 to 150 m. AT4 (Wikipedia, 1 Jan 2027): 84 mm, 290 m/s, 102 cm long, 6.7 kg. RPG-7 (Wikipedia, 1 Jan 2027): 40 mm tube, 95 cm long; its speeds here are our choice. M240B (Wikipedia, 1 Jan 2027): 853 m/s, 550 to 650 rounds a minute, 12.5 kg, effective to 800 m from its bipod; the M240L's barrel is 102 mm shorter. Dragunov (Wikipedia, 1 Jan 2027): 830 m/s, 10 rounds, 1,225 mm long with a 620 mm barrel, effective to 800 m with its scope; SVDS 810 m/s, 565 mm barrel. Makarov (weaponsystems.net and modernfirearms.net, 1 Jan 2027): 315 m/s, 8 rounds (PMM 12), 161 mm long with a 93.5 mm barrel, 730 g, effective to about 25 m. RPD (modernfirearms.net, 1 Jan 2027): 735 m/s, 650 rounds a minute, 1,037 mm long with a 520 mm barrel, 7.4 kg, effective to about 800 m. PKM: measured on drawings about 1,192 mm long; 825 m/s, 645 mm barrel, 650 rounds a minute and 7.5 kg from memory, not confirmed on a page. Pecheneg (Wikipedia, 1 Jan 2027): 1,200 mm, 658 mm barrel, 8.2 kg, 600 to 800 rounds a minute. M32 (from memory, not looked up): 40 mm low velocity grenades at 76 m/s, six shots. M16A4 (from memory, not looked up): 948 m/s, 20 inch barrel, 1 m long, single shots and bursts of three. Mossberg 590A1: 41 inches long, 20, 18.5 or 14 inch barrel, 8 or 5 shells in the tube and one in the barrel; 00 buckshot holds 9 pellets and leaves the barrel at about 400 m/s. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
 
@@ -351,7 +414,7 @@ Now: the view opens from its middle in 0.16 s, the zoom glides, and shots go exa
 | Mark 5HD | 5 to 25 | numbered marks, wind dots |
 | ATACR | 7 to 35 | the same, finer, lit middle |
 | M145 (M240B) | 3.4, fixed | lit dot in a broken ring, a mark every 5 mils to the sides |
-| PSO-1 (AK-74, Dragunov, RPD) | 4, fixed | arrows, side marks, the distance curve |
+| PSO-1 (AK-74, Dragunov, RPD, PKM) | 4, fixed | arrows, side marks, the distance curve |
 | POSP (Dragunov) | 3 to 9 | the PSO-1's |
 | AN/PAS-13 (M240B) | 3.3 or 10 | heat picture, white cross with a mark every 10 or 5 mils |
 
@@ -373,6 +436,8 @@ Nick, 30 Dec 2026: "Can you also give the same treatment you did to the sniper s
 - The glass has a light tint, a dark rim and a hint of sky on its coating (`ScopeModel.Glass`).
 - New: Micro T-2 (small red dot), EXPS3 with a 5× magnifier, SpecterDR (1.5× or 4×, one lever). The zoom controls are those of the scopes: while you aim over the EXPS3, zooming in swings the magnifier behind it, zooming out swings it away.
 - Iron sights keep their look, they only got the smooth zoom.
+
+- The M2A1 of the M32 has marks for the distance, see "The M32".
 
 Preview pictures: project files docs/weapons/optics-1. Status 0.85.20.310: Built, Automated-test verified. Untested in game. `GUNLAB=0,2,20,21,22,23`.
 
@@ -439,3 +504,33 @@ Nick, 30 Dec 2026: "I want to create our own good looking binoculars that match 
 - Zoom steps, colors and the 4,000 m are our choices.
 
 Status 0.85.20.270: Built, Automated-test verified. Untested in game.
+
+## The hand grenades
+
+From the weapon list of 1 Jan 2027 (suggested by Claude, approved by Nick): an M67 for your side and an RGD-5 for the enemy, in place of the game's frag grenade.
+
+| File | What |
+| --- | --- |
+| `assets/weapons/grenades.bin`, `assets/art/m67.png` | body, lever and pin of both (our own shapes, about 2,000 triangles each, colors of their own) and the picture for the lists |
+| `Grenades.cs` | our models on the game's grenade, in the hand, on soldiers and in flight; our numbers; the lever that flies off |
+| `GrenadeModel.cs` | who gets which, numbers, how the model sits in the hand (pure, `tests/GrenadeTests.cs`) |
+| `EmptyTubes.Toss` | the falling lever, shared with the empty launchers |
+
+- The game's grenade is still underneath: slot, hands, throw, sounds and explosion picture. Its left hand pulls our pin, because the pin hangs on the game's own. In flight there is no pin and no lever.
+- You carry the M67 on every map, whichever side you play. Soldiers get ours on our own maps only, like the enemy's guns: your side the M67, the enemy the RGD-5. Smoke grenades stay the game's.
+- Saved choices and presets keep working: the item keeps its real name, the lists say M67.
+- Off with `Game.CustomGuns`, and in co-op, like our guns.
+
+| | M67 | RGD-5 | the game's |
+| --- | --- | --- | --- |
+| Fuse | 4 s | 3.5 s | 3.5 s |
+| Damage in the middle | 200 | 170 | 200 |
+| Deadly for a fresh soldier to | 6 m | 4.5 m | 6 m |
+| Harmless from | 15 m | 12 m | 12 m |
+| Carried | 1 + 2 | 1 + 2 | 1 + 2 |
+
+Our choices, after the real ones: the M67 is the heavier one, deadly to 5 m with a 4 to 5.5 s fuse; the RGD-5 is deadly to 3 m with 3.2 to 4.2 s (Wikipedia, "M67 grenade" and "RGD-5"). How far you throw is the game's for both.
+
+To check in the game (`GUNLAB=grenades`): the grenade in the hand and the pin coming out with the left hand, the lever flying off and lying down, the color in the sun, a soldier 5 m from the blast dead and one at 9 m alive, the RGD-5 in a soldier's hand, the M67 on the loadout screen and in the lists. On one of our maps: the log names who got which (`[Grenades]`).
+
+Status: Built, Automated-test verified. Untested in game.

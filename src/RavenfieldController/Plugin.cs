@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.500";
+        public const string Version = "0.85.20.503";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -296,6 +296,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Binoculars.Patches));     // our own binoculars instead of the squad leader kit
             harmony.PatchAll(typeof(Javelin.Patches));        // our own Javelin instead of the SCALPEL
+            harmony.PatchAll(typeof(Grenades.Patches));       // our own M67 and RGD-5 instead of the frag grenade
             harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
