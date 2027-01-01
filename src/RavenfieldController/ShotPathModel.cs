@@ -7,34 +7,63 @@ namespace RavenfieldController
 {
     internal enum SwayKind { None, Rocket, Wire, Homing }
 
-    // One rocket's own path: a corkscrew and a slower wander, all drawn at random when it is fired. Offsets are meters
-    // sideways (X) and up (Y) from the path it would fly without this.
+    internal enum Stretch { Straight, Zigzag, Corkscrew, Curve, Wave }
+
+    // One rocket's own path, all drawn at random when it is fired (Nick, 1 Jan: not always the corkscrew). The flight is a
+    // chain of stretches, each straight, zigzagging (at any slant), corkscrewing, a slow curve or a rise and dip, flowing into each other; about one in
+    // five flies nearly straight all the way. Offsets are meters sideways (X) and up (Y) from the path without this.
     internal sealed class SwayPath
     {
-        readonly float cap, turn, phase, swirl, slow1, slow2, p1, p2, breathe, p3, hurry, p4;
+        struct Part { public Stretch Kind; public float From, Size, Across, Rise; }
+
+        readonly float cap, turn, phase, zig, zigAt, wave, waveAt, slow1, slow2, p1, p2, hurry, p4;
+        readonly Part[] parts;
+        readonly float blend;
+        public readonly bool Calm;
 
         public SwayPath(SwayKind kind, float speed, Random r)
         {
             Func<float, float, float> R = (a, b) => a + (b - a) * (float)r.NextDouble();
-            float rate = Math.Max(7f, Math.Min(17f, 6.283f * speed / R(45f, 85f)));      // a full turn every 45 to 85 m
-            turn = r.Next(2) == 0 ? rate : -rate;
-            cap = Math.Min(ShotPathModel.Cap(kind) * R(.7f, 1.15f), ShotPathModel.MaxSlip * Math.Max(0f, speed) / rate);   // a slow rocket must not fly sideways
-            phase = R(0f, 6.283f); swirl = R(.35f, .7f);
-            slow1 = R(1.5f, 4f); slow2 = R(1.5f, 4f); p1 = R(0f, 6.283f); p2 = R(0f, 6.283f);
-            breathe = R(1.2f, 2.6f); p3 = R(0f, 6.283f); hurry = R(.3f, .9f); p4 = R(0f, 6.283f);
+            speed = Math.Max(0f, speed); float perMeter = 1f / Math.Max(20f, speed);              // seconds per meter
+            float rate = Clamp(6.283f * speed / R(45f, 85f), 7f, 17f);                         // a full turn every 45 to 85 m
+            turn = r.Next(2) == 0 ? rate : -rate; zig = Clamp(6.283f * speed / R(50f, 95f), 6f, 15f);
+            cap = Math.Min(ShotPathModel.Cap(kind) * R(.7f, 1.15f), ShotPathModel.MaxSlip * speed / rate);      // a slow rocket must not fly sideways
+            phase = R(0f, 6.283f); zigAt = R(0f, 6.283f);
+            wave = Clamp(6.283f * speed / R(70f, 130f), 4f, 12f); waveAt = R(0f, 6.283f);
+            slow1 = R(1.2f, 3f); slow2 = R(1.2f, 3f); p1 = R(0f, 6.283f); p2 = R(0f, 6.283f); hurry = R(.3f, .9f); p4 = R(0f, 6.283f);
+            blend = 30f * perMeter; Calm = r.Next(5) == 0;
+            parts = new Part[12]; float at = 0f; int last = -1;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int k; do k = r.Next(5); while (k == last); last = k; float slant = R(0f, 3.1416f);          // level, slanted or up and down
+                parts[i] = new Part { Kind = Calm ? Stretch.Curve : (Stretch)k, From = at, Size = Calm ? R(.1f, .3f) : R(.55f, 1f), Across = (float)Math.Cos(slant), Rise = (float)Math.Sin(slant) };
+                at += R(45f, 130f) * perMeter;
+            }
         }
+
+        public Stretch Kind(float t) { int i = parts.Length - 1; while (i > 0 && t < parts[i].From) i--; return parts[i].Kind; }
 
         // t = seconds since the motor pushes, flown = meters since then.
         public void At(float t, float flown, out float x, out float y)
         {
-            float a = cap * ShotPathModel.Grow(flown, cap);
-            float turned = phase + turn * t + hurry * S(1.7f * t + p4);                       // speeds up and slows down
-            float s = swirl * (.75f + .25f * S(breathe * t + p3)), w = 1f - swirl;             // the circle widens and narrows
-            x = a * (s * S(turned + 1.5708f) + w * S(slow1 * t + p1));
-            float v = s * S(turned) + w * S(slow2 * t + p2);
-            y = a * (.65f * v + .35f * (float)Math.Sqrt(v * v + .01f));                       // up in full, down only a third: a flat shot must not dive into the ground
+            float a = cap * ShotPathModel.Grow(flown, cap), h = 0f, v = 0f, uneven = hurry * S(1.7f * t + p4);      // speeds up and slows down
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var p = parts[i]; if (t < p.From) break;
+                float w = i == 0 ? 1f : Ease((t - p.From) / blend);
+                if (i + 1 < parts.Length) w -= Ease((t - parts[i + 1].From) / blend);
+                if (w <= 0f) continue;
+                w *= p.Size;
+                if (p.Kind == Stretch.Corkscrew) { float c = phase + turn * t + uneven; h += .7f * w * S(c + 1.5708f); v += .7f * w * S(c); }
+                else if (p.Kind == Stretch.Zigzag) { float z = .7f * w * (float)Math.Asin(.94f * S(zigAt + zig * t + uneven)) / 1.2226f; h += z * p.Across; v += z * p.Rise; }      // straight legs, rounded corners
+                else if (p.Kind == Stretch.Curve) { h += w * S(slow1 * t + p1); v += .7f * w * S(slow2 * t + p2); }
+                else if (p.Kind == Stretch.Wave) { v += w * S(waveAt + wave * t + uneven); h += .25f * w * S(slow1 * t + p1); }
+            }
+            x = a * h; y = a * (.65f * v + .35f * (float)Math.Sqrt(v * v + .01f));             // up in full, down only a third: a flat shot must not dive into the ground
         }
         static float S(float v) { return (float)Math.Sin(v); }
+        static float Ease(float k) { k = Clamp(k, 0f, 1f); return k * k * (3f - 2f * k); }
+        static float Clamp(float v, float a, float b) { return Math.Max(a, Math.Min(b, v)); }
     }
 
     internal static class ShotPathModel
