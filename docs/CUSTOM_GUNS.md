@@ -15,7 +15,7 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
-Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5`, `Game.GunSkorpion`, `Game.GunMossberg` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
+Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg`, `Game.GunAk`, `Game.GunMp5`, `Game.GunSkorpion`, `Game.GunMossberg`, `Game.GunAt4` and so on, one per gun (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
 
 Your own gun, those of a squad you chose, and the AK of the enemy on our own maps ("The AK"); single player only. Other soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
@@ -172,24 +172,47 @@ Third of Nick's list, 1 Jan 2027. Nick on the pictures: "That looks awesome".
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=53,54,55,56`. To check there: nothing of the 76 EAGLE left over, the forend in the left hand, the bolt running back in its port after a shot, shells going into the tube from below, the first shell of an empty gun going into the port and not over it, blade in the ring when aiming, the red dots, the light and laser riding on the forend, the silencer's sound, how wide nine pellets spread, and the outside view.
 
+## The AT4
+
+Fourth of Nick's list, 1 Jan 2027, and the first launcher with parts. Nick on the pictures: "the AT4 looks great".
+
+- It stands in for the game's DAGGER (prefab `SMAW`) and keeps that one's hands, animations, sound and smoke. `Always`, `OwnFirst`, `NoSightSteps`. Enemy soldiers with a DAGGER keep the game's.
+- One rocket a tube, two more tubes to carry. No lock: it flies where you aim.
+- Our choices: direct hit 2,000 (tank 4,000 health: two; APC 1,900: one; the DAGGER has 1,000), blast 300 up to 7 m as the DAGGER (`BlastModel` decides what it does to soldiers), 290 m/s as the real one (the DAGGER 190), 3.2 s to the next tube.
+- Sights: its own ring and post, left of the tube, or a rail clamped on for the holographic sight, the M68 or the T-2; then the iron sights fold under their covers. Paints like the other guns. Nothing else to choose, so the workbench shows two lists.
+
+New in `GunSpec`, for any launcher (the next one only has to fill them in):
+- `Rocket` (`GunRocket`): blast, the distance the sights are set for, and whether the tube is thrown away. Two pieces go with the part in the magazine slot: `mag_<id>` is what you see of a loaded rocket, gone after the shot (`GunKit.Launcher`), and `rocket_<id>` is the rocket in flight (`GunBuild.Flight`, `GunKit.Flying`), its middle at zero, front along z.
+- `GunRocket.Zero`: the rocket falls on its way, so it leaves a little upward and is back on the line of sight at that distance (`Patches.Arc`).
+- `GunRocket.Thrown`: the reload throws the tube away (`TubeSwap`, `GunKit.Launcher`). It starts as the game's reload, which lowers the muzzle, goes down out of the view, and the next one comes up with the game's animation of taking out a weapon. The sound of a rocket going in is off. The empty tube falls beside you and lies there for 90 s (`EmptyTubes.cs`): no collider, only to look at.
+- `SightX`: a line of sight beside the bore. `BoreAside`: how far right of the eye the game's piece is when aiming.
+- `BodyScale`: the game's launcher is a mesh at 0.624 of its size; ours hangs on it in metres all the same (`GunKit.Sit`).
+- `RightUp`: lifts the right hand, as `LeftUp` the left. The game's hands hold two grips under a thinner tube.
+- `OwnColors`: its model file has a list of colors of its own (the shared one holds 28 and 27 are used). Shared parts on it, the red dots, keep their colors and take no paint.
+- `QuietMuzzle = null`: no silencer.
+
+Model: `at4.py`, `expat4.py`, then `fixfaces.py`; `fpat4.py` shows it in the game's hands at any moment. About 5,200 triangles with its iron sights, 6,400 with a red dot, the rocket 1,070.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=57,58,59` puts a tank 200 m in front of you and fires until it is dead. To check there: nothing of the DAGGER left over, both hands on the tube, post in the ring and on the target, the dot in the glass, front cover and brown plate gone after the shot, where the rocket hits at 200 m, two hits for the tank, the tube leaving the view without a jump and the next one coming up, the empty one on the ground, the outside view, and the workbench and list pictures of something this long.
+
 ## Our guns' own numbers
 
 Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); the enemy on our own maps has the AK's. Every other soldier carries the game's own.
 
-| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 | Skorpion | Mossberg 590A1 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 | 24 | 25 a pellet, 9 pellets |
-| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 | 5, from about 55 m 6, at 120 m 9 | 4 pellets up to 15 m, 6 at 30 m, 8 at 50 m |
-| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m | 25 m, 50% at 120 m | 15 m, 25% at 70 m |
-| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 | 320 m/s | 400 m/s |
-| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute | 850 a minute | 85 at most, one per pull |
-| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 | 20 + 120 | 9 + 27, short tube 6 |
-| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s | 2.0 s | 0.6 s a shell |
-| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s | 0.4 s | 0.8 s |
-| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 | 0.1 | 2.6 |
-| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 | 0.0028 | 0.014, each pellet |
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 | M107 | MP5 | Skorpion | Mossberg 590A1 | AT4 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 | 150 | 28 | 24 | 25 a pellet, 9 pellets | 2,000 direct, blast 300 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 | 1, past about 1,600 m 2 | 4, from about 80 m 5, at 200 m 8 | 5, from about 55 m 6, at 120 m 9 | 4 pellets up to 15 m, 6 at 30 m, 8 at 50 m | 1 near the blast |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m | 600 m, 60% at 1,800 m | 50 m, 50% at 200 m | 25 m, 50% at 120 m | 15 m, 25% at 70 m | any distance |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 | 853 m/s, short barrel 793 | 400 m/s, SD 288, K 376 | 320 m/s | 400 m/s | 290 m/s |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute | 120 at most, one per pull | 800 a minute | 850 a minute | 85 at most, one per pull | one a tube |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 | 10 + 40 | 30 + 180 | 20 + 120 | 9 + 27, short tube 6 | 1 + 2 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s | 4 s | 2.3 s | 2.0 s | 0.6 s a shell | 3.2 s |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s | 1.6 s, with the Mark 5HD 1.95 | 0.55 s | 0.4 s | 0.8 s | 1 s |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 | 1, about a quarter of that lying down | 0.1 | 0.1 | 2.6 | 1.2 |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 | 0.0002 | 0.0018 | 0.0028 | 0.014, each pellet | 0.001 |
 
-Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Skorpion (Wikipedia, 1 Jan 2027) 320 m/s, 850 rounds a minute, 10 or 20 rounds, effective to 50 to 150 m. Mossberg 590A1: 41 inches long, 20, 18.5 or 14 inch barrel, 8 or 5 shells in the tube and one in the barrel; 00 buckshot holds 9 pellets and leaves the barrel at about 400 m/s. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
+Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. M107 (Wikipedia, 1 Jan 2027) 853 m/s, 1,800 m, 10 rounds, 29 or 20 inch barrel. MP5 (Wikipedia, 1 Jan 2027) 400 m/s, 800 rounds a minute, 15 or 30 rounds, effective to 200 m. Skorpion (Wikipedia, 1 Jan 2027) 320 m/s, 850 rounds a minute, 10 or 20 rounds, effective to 50 to 150 m. AT4 (Wikipedia, 1 Jan 2027): 84 mm, 290 m/s, 102 cm long, 6.7 kg. Mossberg 590A1: 41 inches long, 20, 18.5 or 14 inch barrel, 8 or 5 shells in the tube and one in the barrel; 00 buckshot holds 9 pellets and leaves the barrel at about 400 m/s. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
 

@@ -86,6 +86,46 @@ public class GunLab : BaseUnityPlugin
         foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         var at0 = me.CenterPosition(); o.transform.position = at0 + look * new Vector3(-2f, .6f, 1.5f); o.transform.LookAt(at0 + Vector3.up * .3f); yield return null; yield return Shot(nr + "-n-outside"); Destroy(o.gameObject); if (tank != null) Destroy(tank.gameObject);
     }
+    // The AT4: carried, aimed at a tank 200 m away (the distance its sights are set for), the shot, the rocket from behind, the tube thrown away and the next one coming up, the second shot.
+    IEnumerator At4(int nr, string build, Vector3 from)
+    {
+        aim = fire = prone = false; W("--- " + nr + ": " + build); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
+        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "SMAW"); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        var look = Quaternion.identity; var at = from; bool found = false; RaycastHit h;
+        foreach (float far in new[] { 200f, 160f, 120f, 240f }) for (int a = 0; a < 360 && !found; a += 5)
+        {
+            look = Quaternion.Euler(0f, a, 0f); var q = from + look * Vector3.forward * far; if (!Physics.Raycast(q + Vector3.up * 150f, Vector3.down, out h, 400f, 1) || h.normal.y < .95f) continue; at = h.point;
+            found = !Physics.Linecast(from + Vector3.up * 1.6f, at + Vector3.up * 1.5f, 1); if (found) W("tank " + far + " m away at " + a + " degrees");
+        }
+        if (!found) { W("no free sight from the spawn point"); yield break; }
+        var tank = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Tank], at + Vector3.up * .5f, look * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>();
+        me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+        yield return new WaitForSeconds(.5f); yield return Shot(nr + "-a-raising"); yield return new WaitForSeconds(2.5f);
+        var w = me.activeWeapon; if (w == null) { W("no weapon"); yield break; }
+        var c = w.configuration; var hands = ctrl.fpViewModelCamera; W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", reload " + c.reloadTime + ", round " + c.projectilePrefab.name + ", muzzle " + hands.transform.InverseTransformPoint(c.muzzles[0].position).ToString("F3"));
+        foreach (var r in w.GetComponentsInChildren<Renderer>(true)) if (r.enabled && r.name.StartsWith("Reloaded") && !r.isVisible) W("  not seen: " + r.name);
+        yield return Shot(nr + "-b-hip"); float t = 0f;
+        for (int n = 1; n <= 2; n++)
+        {
+            aim = true; for (t = 0f; t < 1.2f; t += Time.deltaTime) { Aim(ctrl, tank); yield return null; } W("aimed: gun shift " + w.transform.localPosition.ToString("F4") + ", main fov " + ctrl.fpCamera.fieldOfView); yield return Shot(nr + "-c" + n + "-aiming");
+            float had = tank.health; fire = true; yield return null; yield return null; fire = false; var m = FindObjectsOfType<Rocket>().FirstOrDefault(x => x.enabled); W("rocket: " + (m != null ? m.name + ", ours " + (m.GetComponent<MeshFilter>().sharedMesh != null ? m.GetComponent<MeshFilter>().sharedMesh.name : "no mesh") : "none")); yield return Shot(nr + "-d" + n + "-fired");
+            var last = Vector3.zero; float flew = 0f; bool seen = false; var cam = new GameObject("chase").AddComponent<Camera>(); cam.CopyFrom(ctrl.fpCamera); cam.fieldOfView = 40f; cam.depth = 50f; cam.enabled = false; aim = false;
+            while (m != null && m.enabled && flew < 5f)
+            {
+                last = m.transform.position; if (flew > .1f && !seen) { seen = true; cam.transform.position = last - m.transform.forward * 2.5f + Vector3.up * .5f; cam.transform.rotation = m.transform.rotation; cam.enabled = true; yield return null; yield return Shot(nr + "-e" + n + "-flight"); cam.enabled = false; }
+                flew += Time.deltaTime; yield return null;
+            }
+            Destroy(cam.gameObject); W("flew " + flew.ToString("0.00") + " s, ended " + Vector3.Distance(from, last).ToString("0") + " m out, " + (tank != null ? (last - tank.targetLockPoint.position).ToString("F1") + " from the tank's middle; tank " + had + " to " + tank.health.ToString("0") + ", dead " + tank.dead : "tank gone"));
+            if (!w.reloading && w.ammo == 0) w.Reload(); W("reloading " + w.reloading); float s = 0f; int k = 0;
+            foreach (float when in new[] { .2f, .45f, .6f, .74f, .9f, 1.2f, 1.5f, 1.8f, 2.2f, 2.7f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot(nr + "-f" + n + "-next-" + k++.ToString("00")); }
+            while ((w.reloading || w.ammo == 0) && s < 8f) { yield return null; s += Time.deltaTime; } W("next tube after " + s.ToString("0.00") + " s, ammo " + w.ammo + "/" + w.spareAmmo); yield return Shot(nr + "-g" + n + "-loaded"); if (tank == null || tank.dead) break;
+        }
+        var drop = GameObject.Find("Reloaded empty tube"); W("empty tube: " + (drop != null ? drop.transform.position.ToString("F2") + ", player " + me.Position().ToString("F2") : "none"));
+        var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f;
+        foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        var at0 = me.CenterPosition(); foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f) }) { o.transform.position = at0 + look * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot(nr + "-h-outside-" + (side.x < 0f ? "left" : "right")); }
+        Destroy(o.gameObject); float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms"); if (tank != null) Destroy(tank.gameObject);
+    }
     static void Aim(FpsActorController c, Vehicle v)
     {
         if (v == null) return; var e = Quaternion.LookRotation(v.targetLockPoint.position - c.fpCamera.transform.position).eulerAngles; var m = c.controller.m_MouseLook;
@@ -117,7 +157,8 @@ public class GunLab : BaseUnityPlugin
             "mp5:mp5irons,mp5muzzle,mp5,none,none,mp5mag,mp5a3,black,own", "mp5:mp5irons,mp5muzzle,mp5sd,none,none,mp5mag,mp5a2,black,own", "mp5:mp5irons,mp5muzzle,mp5k,none,none,mp5short,mp5cap,black,own",
             "mp5:mp5dot,mp5silencer,mp5,none,mp5light,mp5dual,mp5in,black,own", "mp5:mp5scope,mp5muzzle,mp5slim,none,none,mp5mag,mp5a2,olive,own", "mp5:holo,mp5silencer,mp5k,vgrip,both,mp5mag,mp5in,tan,gun",
             "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own", "skorpion:skirons,sksilencer,skorpion,none,sklaser,sk30,skoutblack,black,own", "skorpion:micro,skmuzzle,skorpion,none,sklight,sk10,skout,olive,gun",
-            "m590:m590ghost,m590muzzle,m590,none,none,m590none,m590stock,black,own", "m590:holo,m590silencer,m590stub,none,both,m590six,m590carbine,tan,own", "m590:micro,m590breacher,m590wood,none,m590laser,m590none,m590walnut,black,own", "m590:m590ghost,m590muzzle,m590,m590bayonet,none,m590six,m590pistol,black,own" };        // 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
+            "m590:m590ghost,m590muzzle,m590,none,none,m590none,m590stock,black,own", "m590:holo,m590silencer,m590stub,none,both,m590six,m590carbine,tan,own", "m590:micro,m590breacher,m590wood,none,m590laser,m590none,m590walnut,black,own", "m590:m590ghost,m590muzzle,m590,m590bayonet,none,m590six,m590pistol,black,own",
+            "at4:at4irons,at4muzzle,at4,none,none,at4round,at4stock,own,own", "at4:reddot,at4muzzle,at4,none,none,at4round,at4stock,own,own", "at4:holo,at4muzzle,at4,none,none,at4round,at4stock,woodland,own" };        // 57 to 59: the AT4, on the DAGGER. 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
@@ -138,6 +179,7 @@ public class GunLab : BaseUnityPlugin
             if (builds[i].StartsWith("javelin:")) { guns.Value = true; yield return Javelin(i + 1, builds[i] == "javelin:top", from); continue; }
             if (ours) build.SetValue(null, parse.Invoke(null, new object[] { builds[i], null }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
+            if (builds[i].StartsWith("at4:")) { yield return At4(i + 1, builds[i], from); continue; }
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
             me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("m590:") ? eagle : builds[i].StartsWith("skorpion:") ? automatico : builds[i].StartsWith("mp5:") ? ripcord : builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });

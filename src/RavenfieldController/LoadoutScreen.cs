@@ -436,6 +436,7 @@ namespace RavenfieldController
             Action<string, string, string, float> row = (k, x, y, better) => plain(k, Shift(x == y ? null : x, y, better > 0f ? 1 : better < 0f ? -1 : 0));
             Func<GunStats, int> rounds = s => s.Rounds > 0 ? s.Rounds : c.Rounds; Func<GunStats, float> reload = s => c.Reload * s.Reload, raise = s => Mathf.Max(0.3f, c.Raise + s.Raise), speed = s => Mathf.Round(c.Speed * s.Speed);
             Func<float, string, string> num = (v, unit) => v.ToString("0.0#", CultureInfo.InvariantCulture) + unit;
+            if (now.Gun.Rocket != null) { RocketFacts(plain, row, now, a, b); return; }
             plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
             row("Full damage up to", full(a).ToString("0", CultureInfo.InvariantCulture) + " m", full(b).ToString("0", CultureInfo.InvariantCulture) + " m", full(b) - full(a));
             float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet ? SilencerModel.DamageAt(far) : 1f);
@@ -453,6 +454,15 @@ namespace RavenfieldController
             row("Spread from the hip", Percent(a.Hip), Percent(b.Hip), a.Hip - b.Hip);
             row("Spread aiming", Percent(a.Aim), Percent(b.Aim), a.Aim - b.Aim);
             row("Shots", a.Quiet ? "Silenced" : "Loud", b.Quiet ? "Silenced" : "Loud", a.Quiet == b.Quiet ? 0f : b.Quiet ? 1f : -1f);
+        }
+
+        // A launcher: what it does to a vehicle and around it, in place of range, bullet speed and spread.
+        static void RocketFacts(Action<string, string> plain, Action<string, string, string, float> row, GunBuild now, GunStats a, GunStats b)
+        {
+            var c = now.Gun.Shots; var r = now.Gun.Rocket; Func<float, string> num = v => v.ToString("0.0#", CultureInfo.InvariantCulture) + " s", whole = v => v.ToString("0", CultureInfo.InvariantCulture); Func<GunStats, float> raise = s => Mathf.Max(0.3f, c.Raise + s.Raise);
+            plain("Direct hit", whole(c.Damage)); plain("Blast", whole(r.Blast) + ", up to " + whole(r.BlastRange) + " m"); plain("Rocket speed", whole(c.Speed) + " m/s"); plain("Sights set for", whole(r.Zero) + " m");
+            plain("Rockets", c.Rounds + " + " + (c.Spare + b.Spare)); plain(r.Thrown ? "Next tube" : "Reload", num(c.Reload * b.Reload));
+            row("Zoom", M.ZoomText(a.Zoom), M.ZoomText(b.Zoom), b.Zoom[b.Zoom.Length - 1] - a.Zoom[a.Zoom.Length - 1]); row("Time to raise", num(raise(a)), num(raise(b)), raise(a) - raise(b));
         }
 
         // ---------------------------------------------------------------- review pictures (DeployTour, tools/loadout_lab)

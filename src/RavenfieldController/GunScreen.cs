@@ -40,7 +40,7 @@ namespace RavenfieldController
             if (b.Gun.Close) { Small(b, slot); return; }
             switch (slot)
             {
-                case GunSlot.Sight: lookWanted = new Vector3(0f, 0.045f, -0.08f); farWanted = 1.0f; yawWanted = -35f; pitchWanted = 14f; break;
+                case GunSlot.Sight: lookWanted = new Vector3(b.Gun.SightX, 0.045f, b.Gun.Rocket != null ? b.Gun.SightAt - 0.06f : -0.08f); farWanted = 1.0f; yawWanted = -35f; pitchWanted = 14f; break;
                 case GunSlot.Muzzle: lookWanted = new Vector3(0f, 0f, b.Reach - 0.08f); farWanted = 1.0f; yawWanted = -42f; pitchWanted = 6f; break;
                 case GunSlot.Barrel: lookWanted = new Vector3(0f, 0f, end * 0.6f); farWanted = 1.4f; yawWanted = -22f; pitchWanted = 6f; break;
                 case GunSlot.Under: lookWanted = new Vector3(0f, -0.06f, 0.16f); farWanted = 1.15f; yawWanted = -30f; pitchWanted = -6f; break;
