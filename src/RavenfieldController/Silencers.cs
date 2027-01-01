@@ -94,7 +94,7 @@ namespace RavenfieldController
         static bool Built(Weapon w) { return GunKit.OwnSilencer(w) && (!bare || GunKit.SilencerStays(w)); }
         public static void NewBuild() { bare = false; }
         // What the switch shows: one of you has one on.
-        public static bool AnyOn { get { var me = LocalPlayer.actor; return SquadOn || On && me != null && me.weapons != null && me.weapons.Any(w => w != null && Built(w)); } }
+        public static bool AnyOn { get { var me = LocalPlayer.actor; return SquadOn || On && me != null && me.weapons != null && me.weapons.Any(w => w != null && Built(w) && !GunKit.SilencerStays(w)); } }      // one that is part of the gun isn't the switch's: it would never read "off"
 
         public static bool SquadOn { get { return On && squad != null && squad.Value; } }
 

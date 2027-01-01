@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.503";
+        public const string Version = "0.85.20.509";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -292,6 +292,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
             harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(SoldierSides.Patches));    // which soldiers each side wears, kept over the game's presets
+            harmony.PatchAll(typeof(Mounts.Patches));          // our own mounted guns on our own maps
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Binoculars.Patches));     // our own binoculars instead of the squad leader kit
             harmony.PatchAll(typeof(Javelin.Patches));        // our own Javelin instead of the SCALPEL
@@ -998,6 +999,7 @@ namespace RavenfieldController
             try { MapMarkers.Tick(); } catch (Exception e) { if (!mapErr) { mapErr = true; Logger.LogWarning("Map markers: " + e); } }
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
             SoldierMoves.Tick();   // right after the animations: guns hang on the hands it moves. Catches its own errors
+            MountCrews.Tick();
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
             try { Binoculars.Tick(); } catch (Exception e) { if (!binocularErr) { binocularErr = true; Logger.LogWarning("Binoculars: " + e); } }
             try { Javelin.Tick(); } catch (Exception e) { if (!javelinErr) { javelinErr = true; Logger.LogWarning("Javelin: " + e); } }
