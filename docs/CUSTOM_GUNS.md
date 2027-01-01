@@ -15,6 +15,7 @@ Guns on a stand (the M2): [MOUNTED_GUNS.md](MOUNTED_GUNS.md).
 | `WorkbenchScreen.cs` | the editor: parts, paint and saved builds of one gun, kept on confirm |
 | `LoadoutStand.cs` | the 3D stage for every other weapon, from the model other players see you carry; a weapon without one shows its flat picture |
 | `src/RavenfieldController/OwnPlaces.cs` | adds guns that stand in for none of the game's to its weapon list |
+| `Gadgets.cs`, `GadgetModel.cs` | the C4 and the Claymore (see the end) |
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
@@ -616,3 +617,38 @@ Our choices, after the real ones: the M67 is the heavier one, deadly to 5 m with
 To check in the game (`GUNLAB=grenades`): the grenade in the hand and the pin coming out with the left hand, the lever flying off and lying down, the color in the sun, a soldier 5 m from the blast dead and one at 9 m alive, the RGD-5 in a soldier's hand, the M67 on the loadout screen and in the lists. On one of our maps: the log names who got which (`[Grenades]`).
 
 Status: Built, Automated-test verified. Untested in game.
+
+## The C4 and the Claymore
+
+Number 25 of the list (suggested by Claude, approved by Nick on 1 Jan 2027): "for ambushes and blowing up objectives".
+
+| File | What |
+| --- | --- |
+| `assets/weapons/gadgets.bin`, `assets/art/c4.png`, `claymore.png` | charge, mine and their firing devices (our own shapes, about 6,000 triangles for all ten pieces, colors of their own) and the pictures for the lists |
+| `Gadgets.cs` | our models on the game's remote charge; putting the mine down, its fan, what walks into it |
+| `GadgetModel.cs` | numbers, where a mine stands, what trips it, how the models lie (pure, `tests/GadgetTests.cs`) |
+| `OwnPlaces.Mine` | the Claymore's own place in the lists: the game's remote charge a second time, under its own name |
+
+- **Controls** are the game's: fire puts one down, holding aim raises the firing device, fire then sets off all of that kind. A hint says so the first time one lies out there (`Hint.SetOff`).
+- Both can go in a gear slot or the grenade slot. In the grenade slot, RB / G takes them in your hands and puts them away again: a quick throw would leave no way to set them off. That also holds for the game's own charge with our guns off.
+- **C4** stands in for the game's charge (prefab `C4`): three wrapped blocks with a receiver whose lamp blinks. It is thrown, sticks to what it hits and keeps the game's numbers. It hurts drone jammers and the radar in Spec Ops, which are the game's `Destructible`.
+- **Claymore**: put on the ground up to 1.1 m in front of you, its front where you look. No flat, dry ground in reach: a message, and you keep it. It goes off by your firing device, or by itself once an enemy on foot walks in front of it. Your own side never trips it.
+- Die or change your loadout, and what lies out there listens to your new firing device. At most 8 of each; one more takes the oldest away.
+- Single player and your own only, like our guns. With `Game.CustomGuns` off or in co-op the C4 is the game's again and the Claymore is hidden. The demolition soldier's charges and the mines of the enemy are untouched.
+
+| Claymore (our choices) | |
+| --- | --- |
+| Carried | 1 + 2 |
+| In front, 30 degrees to each side | deadly for a fresh soldier to 16 m, over at 32 m, thins out over 8 more degrees; level ground only (2 m up or down, more with distance) |
+| All around | deadly to 2.5 m, over at 6 m: stay behind it, and not close |
+| Trips by itself | an enemy on foot within 7 m and 25 degrees, in sight of it, 3 s after you put it down |
+| Your side | soldiers get a fifth in front, as from the game's own blasts; you get all of it |
+| Vehicles | hurts cars without armor a little |
+
+The real one throws its fan over 60 degrees, best at 50 m, and is dangerous to 16 m behind it (Wikipedia, "M18 Claymore mine"). Maps here are smaller.
+
+Models: `gadgets.py`, `expgad.py`, then `fixfaces.py`; pictures `picgad.py`, `icgad.py`, `sheetgad.py`, in the game's hands `fpgad.py` (poses from `c4clips.py`, `c4pose.py`).
+
+To check in the game (`GUNLAB=gadgets`): the charge in the left and the firing device in the right hand, nothing of the game's charge left over, both lying flat where they were put, the mine on its legs with its front away from you, the lamp, the blast (soldier at 12 m in front dead, beside and behind alive), the mine an enemy walks into, color in the sun. By hand: a slope, a floor in a house, a wall right in front, C4 on a tank, a jammer and the radar, RB with charges in the grenade slot, charges still working after you died.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME.
