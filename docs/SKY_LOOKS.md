@@ -12,6 +12,7 @@ Numbers and shapes: `SkyModel.cs` (no Unity, tests/SkyTests.cs). In the game: `S
 
 - Match screen, "Time of day": four choices on our maps, Day and Night on all others. Saved as `night=` plus `hour=morning|evening`; old files still load. For the game itself morning and evening are day (AI sight, lamps).
 - Clouds are faceted lumps with a flat underside, like the trees and rocks. They drift 0.015 degrees a second and never cover mountains.
+- Sun and moon are rough balls of flat faces with a glow of flat angular pieces; the moon has angular craters. Nick, 1 Jan, on the first smooth ones: "almost like they are from a different game". Keep smooth discs and burnt-out white away from them.
 - Fog has the sky's color in the direction you look, so far mountains melt into it.
 - Shadows reach 120 m (day) to 220 m (evening) instead of 80 m. Settings > Graphics, "Long shadows on our own maps" (`Interface.LongShadows`) turns that off.
 - Any error switches the feature off for the session; log lines start with `[Sky]`.

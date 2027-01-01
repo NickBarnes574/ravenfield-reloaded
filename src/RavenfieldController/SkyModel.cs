@@ -93,7 +93,7 @@ namespace RavenfieldController
         public Rgb SkyAt(Dir d)
         {
             d = d.Unit; float e = Math.Max(d.Y, 0f); var c = Rgb.Mix(HazeAt(d.X, d.Z), High, 1f - (float)Math.Exp(-e * 5.5f)); c = Rgb.Mix(c, Zenith, Smooth(0.12f, 0.95f, e));
-            float a = Math.Max(0f, d.Dot(To)); c = Rgb.Mix(c, Glow, GlowWide * (0.5f * (float)Math.Pow(a, 9) + 0.6f * (float)Math.Pow(a, 60))); c += Glow * (0.3f * (float)Math.Pow(a, 900));
+            float a = Math.Max(0f, d.Dot(To)); c = Rgb.Mix(c, Glow, GlowWide * (0.55f * (float)Math.Pow(a, 9) + 0.15f * (float)Math.Pow(a, 40)));
             return c;
         }
         // The direction of a spot on one side of a cube map (+x -x +y -y +z -z, rows from the top), u and v from -1 to 1.
@@ -114,7 +114,7 @@ namespace RavenfieldController
 
     public static class SkyShapes
     {
-        public const float SunSize = 1.5f, MoonSize = 2.1f;      // degrees from the middle to the edge; larger than life, like in most games
+        public const float SunSize = 2f, MoonSize = 2.5f;      // degrees from the middle to the edge; larger than life, like in most games
 
         // ---------- clouds ----------
         // Heaps of faceted lumps with a flat underside. "turn": degrees they have drifted so far, so their light stays right. Farthest first.
@@ -227,27 +227,43 @@ namespace RavenfieldController
         }
 
         // ---------- sun, moon and stars ----------
+        // Cut like the rocks and clouds (Nick, 1 Jan: a smooth round sun and moon looked "from a different game"): a rough ball of few flat
+        // faces, and a glow of flat angular pieces that get fainter outwards. Nothing smooth, and no white that burns out.
         public static SkyShape Disc(SkyLook k)
         {
-            var o = new SkyShape(); var d = k.To; var right = new Dir(d.Z, 0f, -d.X).Unit; var up = d.Cross(right).Unit; const float Far = 9000f;
-            if (!k.Moon)
+            var o = new SkyShape(); var d = k.To; var right = new Dir(d.Z, 0f, -d.X).Unit; var up = d.Cross(right).Unit; const float Far = 9000f; float q = Far * (float)Math.Tan((k.Moon ? MoonSize : SunSize) * Math.PI / 180.0);
+            var rng = new Random(4); const int N = 11, Rings = 3; float[] wide = { 1.02f, 1.75f, 2.7f, 4.1f }, glow = k.Moon ? new[] { 0.16f, 0.07f, 0.025f } : new[] { 0.42f, 0.18f, 0.06f }; var at = new Dir[Rings + 1, N];
+            for (int r = 0; r <= Rings; r++) for (int i = 0; i < N; i++)
             {
-                float r = Far * (float)Math.Tan(SunSize * Math.PI / 180.0); var c = Rgb.Mix(new Rgb(1f, 0.98f, 0.92f), k.Light, 0.35f) * 1.7f; const int N = 20;
-                for (int i = 0; i < N; i++) { double a = i * 2.0 * Math.PI / N, b = (i + 1) * 2.0 * Math.PI / N; o.Add(d * Far, d * Far + right * (r * (float)Math.Cos(a)) + up * (r * (float)Math.Sin(a)), d * Far + right * (r * (float)Math.Cos(b)) + up * (r * (float)Math.Sin(b)), c); }
-                return o;
+                double a = (i + r * 0.5 + (R(rng) - 0.5) * 0.35) * 2.0 * Math.PI / N; float w = q * wide[r] * (r == 0 ? 0.85f : 0.9f + 0.2f * R(rng)); at[r, i] = d * (Far + 100f) + right * (w * (float)Math.Cos(a)) + up * (w * (float)Math.Sin(a));
             }
-            float q = Far * (float)Math.Tan(MoonSize * Math.PI / 180.0); var ball = Split(Ball());
+            for (int r = Rings - 1; r >= 0; r--) for (int i = 0; i < N; i++)
+            {
+                int n = (i + 1) % N; Piece(o, k, at[r, i], at[r, n], at[r + 1, i], glow[r] * (0.8f + 0.4f * R(rng))); Piece(o, k, at[r, n], at[r + 1, n], at[r + 1, i], glow[r] * (0.8f + 0.4f * R(rng)));
+            }
+            var ball = Ball(); var lamp = new Dir(-0.45f, 0.6f, -0.66f); Rgb light = k.Moon ? Rgb.Hex(0xDCE4F2) : Rgb.Mix(Rgb.Hex(0xFFF3CF), k.Light, 0.2f), dark = k.Moon ? Rgb.Hex(0x8FA3C6) : Rgb.Mix(Rgb.Hex(0xFFD58A), k.Light, 0.55f);
             for (int f = 0; f < ball.Length; f += 3)
             {
-                var m = (ball[f] + ball[f + 1] + ball[f + 2]) * (1f / 3f); if (m.Z > 0.02f) continue;      // -z looks at us
-                float sea = 0f; foreach (var s in Seas) { float away = (float)Math.Sqrt((m.X - s[0]) * (m.X - s[0]) + (m.Y - s[1]) * (m.Y - s[1])); sea = Math.Max(sea, 1f - SkyLook.Smooth(s[2] * 0.6f, s[2] * 1.15f, away)); }
-                float edge = 0.86f + 0.14f * -m.Z, grain = 0.95f + 0.1f * Hash(7, m); var c = Rgb.Mix(Rgb.Hex(0xF4F1E4), Rgb.Hex(0xA9B2C4), sea * 0.85f) * (1.12f * edge * grain);
-                var p = new Dir[3]; for (int i = 0; i < 3; i++) { var b = ball[f + i]; p[i] = d * (Far + b.Z * q * 0.02f) + right * (b.X * q) + up * (b.Y * q); }
-                o.Add(p[0], p[1], p[2], c);
+                var v = new Dir[3]; for (int c = 0; c < 3; c++) { var b = ball[f + c]; v[c] = b * (0.95f + 0.1f * Hash(21, b)); }
+                var m = (v[0] + v[1] + v[2]) * (1f / 3f); var n = (v[1] - v[0]).Cross(v[2] - v[0]).Unit; if (n.Dot(m) < 0f) n = n * -1f; if (n.Z > -0.02f) continue;      // -z looks at us
+                float lit = SkyLook.Smooth(-0.1f, 1f, n.Dot(lamp)) * 0.8f + 0.2f * Hash(5, m);
+                for (int c = 0; c < 3; c++) v[c] = d * (Far + v[c].Z * q * 0.02f) + right * (v[c].X * q) + up * (v[c].Y * q);
+                o.Add(v[0], v[1], v[2], Rgb.Mix(dark, light, k.Moon ? 0.35f + 0.65f * lit : lit));
             }
+            if (k.Moon) foreach (var s in Craters)      // angular hollows: dark, with a lighter edge on the side away from the light
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    float size = s[2] * (pass == 0 ? 1f : 0.84f), x = s[0] + (pass == 0 ? 0f : -0.1f * s[2]), y = s[1] + (pass == 0 ? 0f : 0.13f * s[2]), flat = (float)Math.Sqrt(1f - s[0] * s[0] - s[1] * s[1]); var mid = d * (Far - 60f - pass * 20f) + right * (x * q) + up * (y * q); Dir was = mid;
+                    for (int i = 0; i <= 6; i++)
+                    {
+                        double a = s[3] + i * Math.PI / 3.0; float u = (float)Math.Cos(a), v = (float)Math.Sin(a), rim = size * (0.9f + 0.2f * Hash(i % 6, new Dir(s[0], s[1], 0f))), h = (float)Math.Sqrt(s[0] * s[0] + s[1] * s[1]) + 1e-4f, ox = s[0] / h, oy = s[1] / h, pull = (u * ox + v * oy) * (1f - flat);
+                        var p = mid + right * ((u - ox * pull) * rim * q) + up * ((v - oy * pull) * rim * q); if (i > 0) o.Add(mid, was, p, pass == 0 ? light * 0.97f : Rgb.Mix(dark, light, 0.12f + 0.16f * Hash(i, mid))); was = p;
+                    }
+                }
             return o;
         }
-        static readonly float[][] Seas = { new[] { -0.35f, 0.42f, 0.34f }, new[] { 0.18f, 0.45f, 0.24f }, new[] { 0.42f, 0.22f, 0.24f }, new[] { -0.5f, -0.02f, 0.3f }, new[] { 0.62f, 0.3f, 0.12f }, new[] { -0.15f, -0.35f, 0.18f }, new[] { 0.45f, -0.05f, 0.14f } };
+        static void Piece(SkyShape o, SkyLook k, Dir a, Dir b, Dir c, float glow) { o.Add(a, b, c, Rgb.Mix(k.SkyAt((a + b + c) * (1f / 3f)), k.Moon ? Rgb.Hex(0x7F9CD0) : k.Glow, glow)); }
+        static readonly float[][] Craters = { new[] { -0.3f, 0.28f, 0.27f, 0.2f }, new[] { 0.38f, 0.02f, 0.2f, 0.7f }, new[] { -0.12f, -0.42f, 0.22f, 0.4f }, new[] { 0.22f, 0.56f, 0.13f, 0f }, new[] { -0.62f, -0.16f, 0.12f, 0.9f }, new[] { 0.44f, -0.48f, 0.11f, 0.3f } };      // where, how large, turned
 
         // Small squares standing on a corner; many faint ones in a band across the sky.
         public static SkyShape Stars(SkyLook k, int seed)
