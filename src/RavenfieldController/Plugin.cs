@@ -294,6 +294,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SoldierSides.Patches));    // which soldiers each side wears, kept over the game's presets
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Binoculars.Patches));     // our own binoculars instead of the squad leader kit
+            harmony.PatchAll(typeof(Javelin.Patches));        // our own Javelin instead of the SCALPEL
             harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
@@ -329,7 +330,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr, silencerErr, scopeErr, binocularErr, gunErr;
+        bool switchErr, silencerErr, scopeErr, binocularErr, javelinErr, gunErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -998,6 +999,7 @@ namespace RavenfieldController
             SoldierMoves.Tick();   // right after the animations: guns hang on the hands it moves. Catches its own errors
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
             try { Binoculars.Tick(); } catch (Exception e) { if (!binocularErr) { binocularErr = true; Logger.LogWarning("Binoculars: " + e); } }
+            try { Javelin.Tick(); } catch (Exception e) { if (!javelinErr) { javelinErr = true; Logger.LogWarning("Javelin: " + e); } }
             try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one

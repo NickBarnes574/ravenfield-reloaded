@@ -86,15 +86,15 @@ namespace RavenfieldController
         // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
-            if (Binoculars.Called(name)) return Binoculars.Name;
+            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name;
             if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
         // The game's gun one of ours stands in for; null = ours are off, or it isn't there.
         public static Entry EntryOf(GunSpec g) { var e = On && WeaponManager.instance != null ? Of(g.Prefab) : null; return e != null && Of(g.Carrier) != null ? e : null; }
-        // No army has the HMG by itself, but our machine gun is yours to take.
-        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return g != null && g.Heavy && !e.hidden; }
+        // No army has the HMG by itself, but our machine gun is yours to take, and the Javelin with every army.
+        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Heavy || Javelin.Is(e)) && !e.hidden; }
         static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
@@ -181,11 +181,7 @@ namespace RavenfieldController
             {
                 var rgb = g.Rgb[kv.Value]; Color plain = new Color32(rgb[0], rgb[1], rgb[2], 255);
                 if (c != null && !camo && Array.IndexOf(painted, kv.Key) >= 0) plain = Theme.Hex((int)c[(kv.Key == "poly" || kv.Key == "sand" || kv.Key == "sand2") && c.Length > 1 ? 1 : 0]);
-                for (int e = 0; e < 2; e++)
-                {
-                    var k = plain; if (e == 1) for (int i = 0; i < 3; i++) k[i] = Mathf.Min(1f, k[i] * 1.22f + .03f);   // worn edges
-                    for (int x = 0; x < Cell; x++) for (int y = 0; y < Strip; y++) px[y * TexW + (kv.Value * 2 + e) * Cell + x] = k;
-                }
+                Cells(px, kv.Value, plain);
             }
             if (camo)
                 for (int y = Strip; y < TexH; y++) for (int x = 0; x < TexW; x++)
@@ -198,6 +194,16 @@ namespace RavenfieldController
             // Painted, not polished: with highlights a black gun reads as gray metal in any light (trials of 0.85.20.118 to .175).
             m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_GlossyReflections", 0f); m.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
             return paints[key] = m;
+        }
+
+        // One color in the strip, and beside it the same on worn edges.
+        static void Cells(Color[] px, int color, Color plain)
+        {
+            for (int e = 0; e < 2; e++)
+            {
+                var k = plain; if (e == 1) for (int i = 0; i < 3; i++) k[i] = Mathf.Min(1f, k[i] * 1.22f + .03f);   // worn edges
+                for (int x = 0; x < Cell; x++) for (int y = 0; y < Strip; y++) px[y * TexW + (color * 2 + e) * Cell + x] = k;
+            }
         }
 
         // A piece from the gun's own model or the shared attachments. at: where it goes, so a camouflage runs on across the parts.
@@ -235,6 +241,14 @@ namespace RavenfieldController
                 uv[i] = new Vector2((p.Color[i] + 0.5f) * Cell / TexW, Strip * 0.5f / TexH);
             }
             var m = new Mesh { name = "Reloaded " + name, vertices = v, normals = n, uv = uv, triangles = p.Tris }; m.RecalculateBounds(); return m;
+        }
+        // The colors of a model that has a list of its own (the shared one holds 25, and the guns need most of them).
+        internal static Material LoosePaint(string file)
+        {
+            string key = "file " + file; Material m; if (paints.TryGetValue(key, out m) && m != null) return m;
+            var g = Model(file); var px = new Color[TexW * TexH]; for (int i = 0; i < g.Rgb.Count; i++) Cells(px, i, new Color32(g.Rgb[i][0], g.Rgb[i][1], g.Rgb[i][2], 255));
+            var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { name = "Reloaded " + file, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point }; tex.SetPixels(px); tex.Apply(false, true);
+            return paints[key] = new Material(PlainPaint) { name = "Reloaded " + file, mainTexture = tex };
         }
         internal static Material PlainPaint { get { return Paint(GunSpec.M4, "black", false); } }       // "black" = as the model comes
 
@@ -413,12 +427,16 @@ namespace RavenfieldController
         {
             var g = b.Gun.Shots; float speed = g.Speed * b.Stats().Speed; string key = b.Gun.Id + " " + speed + " " + from.GetInstanceID(); GameObject go;
             if (rounds.TryGetValue(key, out go) && go != null) return go;
-            if (store == null) { var s = new GameObject("Reloaded rounds"); s.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(s); store = s.transform; }      // off, so the copy itself never flies
-            go = UnityEngine.Object.Instantiate(from, store); go.name = from.name + " (" + b.Gun.Name + ")";
+            go = CopyRound(from, b.Gun.Name);
             var c = go.GetComponent<Projectile>().configuration;
             c.damage = g.Damage; c.balanceDamage = g.Balance; c.impactForce = g.Push; c.speed = speed; c.dropoffEnd = g.Far; c.lifetime = 6f;
             c.damageDropOff = new AnimationCurve(Straight(0f, 1f, 0f, 0f), Straight(g.Full / g.Far, 1f, 0f, (g.Least - 1f) / (1f - g.Full / g.Far)), Straight(1f, g.Least, (g.Least - 1f) / (1f - g.Full / g.Far), 0f));
             return rounds[key] = go;
+        }
+        internal static GameObject CopyRound(GameObject from, string name)
+        {
+            if (store == null) { var s = new GameObject("Reloaded rounds"); s.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(s); store = s.transform; }      // off, so the copy itself never flies
+            var go = UnityEngine.Object.Instantiate(from, store); go.name = from.name + " (" + name + ")"; return go;
         }
         static Keyframe Straight(float x, float y, float before, float after) { return new Keyframe(x, y, before, after); }
 
@@ -677,6 +695,7 @@ namespace RavenfieldController
         public static void Tap()
         {
             if (!Wheels.CanOpen() || LocalPlayer.actor.IsSeated()) return;
+            if (Javelin.InHand) { Javelin.Switch(); return; }                       // no light on it: here the tap is top or direct attack
             if (HasTorch) ToggleTorch(); else if (HasLaser) ToggleLaser(); else Toast.Show("No light or laser on this gun");
         }
 

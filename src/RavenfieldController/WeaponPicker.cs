@@ -199,6 +199,7 @@ namespace RavenfieldController
             catch { }
             Built(it, e);
             if (Binoculars.Is(e)) { it.Damage = it.FireRate = it.Reload = null; it.Magazine = it.Spare = null; it.Auto = null; it.Sound = null; it.Zoom = BinocularModel.Zoom[BinocularModel.Zoom.Length - 1]; }      // nothing it fires
+            if (Javelin.Is(e)) { it.Damage = JavelinModel.DamageTop; it.Pellets = 1; it.Magazine = 1; it.Spare = JavelinModel.Spare; it.Reload = JavelinModel.Reload; it.Zoom = JavelinModel.Narrow; }
             return it;
         }
 
@@ -235,6 +236,7 @@ namespace RavenfieldController
             if (e == null) return null;
             if (GunKit.Fits(e)) { var own = GunKit.Picture(e); if (own != null) return own; }      // your own gun as you built it
             if (Binoculars.Is(e) && Binoculars.Picture != null) return Binoculars.Picture;
+            if (Javelin.Is(e) && Javelin.Picture != null) return Javelin.Picture;
             if (e.uiSprite != null) return e.uiSprite;
             var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
             return w != null ? w.uiSprite : null;

@@ -55,7 +55,7 @@ namespace RavenfieldController
                 e.prefab.SetActive(false);
                 try { copy = UnityEngine.Object.Instantiate(e.prefab, holder); } finally { e.prefab.SetActive(was); }
                 copy.name = "RF " + e.name; copy.transform.localPosition = Vector3.zero; copy.transform.localRotation = Quaternion.identity;
-                if (Binoculars.Is(e)) Binoculars.Reskin(copy.transform);
+                if (Binoculars.Is(e)) Binoculars.Reskin(copy.transform); if (Javelin.Is(e)) Javelin.Reskin(copy.transform);
                 var w = copy.GetComponent<Weapon>(); var body = w != null ? w.thirdPersonTransform : null; if (body == null) return null;
                 // Which way it points: the muzzle, read as the game does for the gun in your soldier's hands (slants under 0.4 don't count).
                 var fwd = Vector3.forward; var muzzle = w.configuration.muzzles != null ? w.configuration.muzzles.FirstOrDefault(m => m != null) : null;

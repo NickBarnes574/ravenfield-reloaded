@@ -160,6 +160,42 @@ Nick, 30 Dec 2026: "Can you also give the same treatment you did to the sniper s
 
 Preview pictures: project files docs/weapons/optics-1. Status 0.85.20.310: Built, Automated-test verified. Untested in game. `GUNLAB=0,2,20,21,22,23`.
 
+## The Javelin
+
+Nick, 1 Jan 2027: "I'm thinking a javelin". On the pictures of the launcher and its sight: "That's so cool I really like it". Nick approved the look. The numbers, the way it locks and the controls are our choices.
+
+| File | What |
+| --- | --- |
+| `assets/weapons/javelin.bin`, `assets/art/javelin.png` | launcher, the missile's nose in the tube, the missile in flight (about 7,100 triangles), and the picture for the lists. Written by `jav.py`, `expjav.py`, `fixfaces.py`, `jicon.py` in docs/weapons/source |
+| `JavelinModel.cs` | numbers, poses, and everything drawn in the sight (pure, `tests/JavelinTests.cs`) |
+| `Javelin.cs` | puts it into the game: hands, missile, lock, top or direct, the sight's words and lock box |
+| `HeatView.cs` | the heat picture |
+| `Scopes.cs` | the view and the zoom, shared with the scopes. `ScopeView.Frame` gives a sight another window than a round lens |
+
+- It stands in for the game's SCALPEL (prefab "Javelin", a large gear slot) and keeps that one's animations, sounds and lock tones. Every army can take it. Soldiers who carry a SCALPEL show our launcher and missile, with the game's numbers.
+- The model has its own list of colors. The list the guns share holds 25 and has 24, so the next gun with new colors needs a list of its own too (`GunKit.LoosePaint`).
+- Held by its two grips (`Binoculars.Stretch`), the left hand is the right one in a mirror. The game has no reload animation: the launcher drops away and the next one comes up, slowed down to the 4 seconds.
+
+| | Javelin | was (SCALPEL) |
+|---|---|---|
+| Damage straight on | 2000 | 650 |
+| Damage from above | 4200 | 1100 |
+| Missiles | 1 + 2 | 1 + 2 |
+| Reload | 4 s | 2 s |
+| Time to raise | 1.4 s | 1.2 s |
+| Time to lock | 2 s | 2 s |
+| Speed, turning, blast, sway | the same | |
+
+The game's tank has 4000 health, its attack helicopter 2100, the APC 1900, a jeep 1000. So one missile from above ends any tank, straight on it takes two.
+
+- Views: DAY 3.85 times, WIDE 4 times, NARROW 12 times, on D-pad up and down or the mouse wheel; it starts at WIDE. SEEK lights up while the missile has a target. WIDE and NARROW are heat views, DAY is not.
+- Top or direct attack: tap D-pad left or press the gun light key (L), or "Attack" on the gun wheel. Under 150 m it always flies straight, and the sight says TOO CLOSE FOR TOP. Against aircraft the game's missile flies straight by itself.
+- The lock is the game's (sight on the target for 2 s, free view, flares break it), with a narrower cone that follows the zoom (`JavelinModel.Cone`): you choose the vehicle, not the distance. Like the SCALPEL it doesn't fire without a lock.
+- The heat view needs no shader of its own: a pane multiplies the picture with green, then soldiers and vehicles are drawn on top with the engine's plain color shader and the world's depth. They show through smoke, not through walls. Only the low-poly smoke needs help: it writes no depth while the view is on. It is only drawing: soldiers see you no better or worse.
+- Off with `Game.CustomGuns`, and in co-op, like our guns: then it is the game's SCALPEL.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=32,33` puts a tank in front of you and fires once from above and once straight. To check there: both hands on the grips, the view not blocked, eyepiece at the eye, the heat view (colors, at night with `GUNLAB_NIGHT=1`, soldiers and vehicles bright, through smoke, not through walls, normal picture after lowering it), lock box on the tank, tank dead from above and alive straight on, the missile leaves the tube forward, tube empty after the shot and full after the reload, the outside view (`JavelinModel.Shoulder` was measured without the game's mesh), the picture in the weapon list, frame time in the heat view.
+
 ## Our own binoculars
 
 Nick, 30 Dec 2026: "I want to create our own good looking binoculars that match the reloaded style instead of relying on the vanilla squad leader kit."

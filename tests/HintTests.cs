@@ -104,7 +104,7 @@ static class HintTests
         Eq(2, p.Count, "two known from the file");
         var shown = new List<Hint>(); Hint? was = null; now = 0f;
         for (int i = 0; i < 10000; i++) { now += 0.1f; p.Step(now, true, false, h => h != Hint.Drones); if (p.Up != was && p.Up != null) shown.Add(p.Up.Value); was = p.Up; }
-        Eq("Revive BeaconBack SquadWheel Vehicles Beacon Support Mortar Launcher GunWheel Silencers ScopeZoom", string.Join(" ", shown.Select(h => h.ToString()).ToArray()), "each once");
+        Eq("Revive BeaconBack SquadWheel Vehicles Beacon Support Mortar Launcher GunWheel Silencers ScopeZoom TopDirect", string.Join(" ", shown.Select(h => h.ToString()).ToArray()), "each once");
         Eq(true, p.Lines.Contains("SomethingNewer"), "lines of another version are kept");
         Eq(M.All.Length - 1, p.Count, "all but the drones");
 

@@ -79,6 +79,17 @@ namespace RavenfieldController
             }
             for (int i = 0; i < N; i++) { int p = first + i * 2, q = first + (i + 1) % N * 2; Quad(p, p + 1, q + 1, q); }
         }
+        // The same around a window with round corners: w and h are half its sizes, r its corners; d0 to d1 past its edge.
+        public void Window(float w, float h, float r, float d0, float d1, float g0, float g1, float a0, float a1)
+        {
+            const int N = 10; int first = Points.Count, all = 4 * (N + 1);
+            for (int i = 0; i < all; i++)
+            {
+                int q = i / (N + 1); double t = (q + (i % (N + 1)) / (double)N) * Math.PI / 2; float c = (float)Math.Cos(t), s = (float)Math.Sin(t), x = (q == 0 || q == 3 ? 1f : -1f) * (w - r), y = (q < 2 ? 1f : -1f) * (h - r);
+                Put(x + c * (r + d0), y + s * (r + d0), Cool(g0), a0); Put(x + c * (r + d1), y + s * (r + d1), Cool(g1), a1);
+            }
+            for (int i = 0; i < all; i++) { int p = first + i * 2, q = first + (i + 1) % all * 2; Quad(p, p + 1, q + 1, q); }
+        }
         static float[] Cool(float g) { return new[] { g * 0.94f, g * 0.98f, g * 1.08f }; }
 
         // Small numbers beside the marks, drawn as strokes. x = the middle.

@@ -29,7 +29,7 @@ namespace RavenfieldController
         static readonly Vector3 WristAt = new Vector3(0.092f, -0.074f, -0.058f), Elbow = new Vector3(0.55f, -1f, -0.25f);
         static readonly Quaternion[] Rest = { new Quaternion(-0.2304f, 0.0889f, 0.7730f, 0.5845f), new Quaternion(-0.7093f, 0.4244f, 0.3502f, 0.4406f), new Quaternion(-0.6592f, 0.4588f, 0.3038f, 0.5125f) };       // upper arm, forearm, wrist
 
-        class Arm { public bool Left; public Transform Upper, Fore, Wrist, Hand; public float A, B; }
+        internal class Arm { public bool Left; public Transform Upper, Fore, Wrist, Hand; public float A, B; }
         class Pair { public Weapon W; public Transform Glasses, Outside; public Arm[] Arms; public ScopeView View; public ScopeZoom Zoom; public float Aim, Taken, Run; }
 
         static readonly List<Pair> pairs = new List<Pair>();
@@ -74,7 +74,7 @@ namespace RavenfieldController
             p.W.FindRenderers(false);                                         // so hiding, showing and the view know them
         }
 
-        static Transform Deep(Transform t, string name) { return t.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == name); }
+        internal static Transform Deep(Transform t, string name) { return t.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == name); }
 
         static readonly FieldInfo altSights = AccessTools.Field(typeof(Weapon), "hasAlternateSightModes");
         static void Dress(Weapon w, Actor a)
@@ -101,7 +101,7 @@ namespace RavenfieldController
         static void Zoomed(Pair p) { p.W.configuration.sightModes[0] = new Weapon.SightMode { overrideFov = true, fov = GunKitModel.Fov(p.Zoom.At), name = GunKitModel.ZoomText(new[] { p.Zoom.To }) }; }
 
         // ================================================================ the hands
-        static Arm Find(Transform root, bool left)
+        internal static Arm Find(Transform root, bool left)
         {
             string s = left ? "L" : "R"; var a = new Arm { Left = left, Upper = Deep(root, "Arm." + s), Fore = Deep(root, "Arm." + s + ".001"), Wrist = Deep(root, "Wrist." + s), Hand = Deep(root, "Hand." + s) };
             if (a.Upper == null || a.Fore == null || a.Wrist == null || a.Hand == null) return null;
@@ -109,18 +109,22 @@ namespace RavenfieldController
         }
 
         static Vector3 Mirror(Vector3 v) { return new Vector3(-v.x, v.y, v.z); }
-        static Quaternion Mirror(Quaternion q) { return new Quaternion(q.x, -q.y, -q.z, q.w) * new Quaternion(0f, 0f, 1f, 0f); }     // a left bone is its right one in a mirror, turned half around
+        internal static Quaternion Mirror(Quaternion q) { return new Quaternion(q.x, -q.y, -q.z, q.w) * new Quaternion(0f, 0f, 1f, 0f); }     // a left bone is its right one in a mirror, turned half around
 
         static void Reach(Arm a, Transform root, Vector3 at, Quaternion turn)
         {
-            var hand = at + turn * (a.Left ? Mirror(WristAt) : WristAt);
+            Stretch(a, root, at + turn * (a.Left ? Mirror(WristAt) : WristAt));
+            a.Hand.localScale = Vector3.one * 0.001f;                         // the game's hand goes into the cuff. Every frame: its animations set the size too (.271 showed both)
+        }
+        // The arm from its shoulder to a hand there, in the weapon's own space. The hand's turn is the caller's (Javelin.cs holds its grips this way too).
+        internal static void Stretch(Arm a, Transform root, Vector3 hand)
+        {
             var from = root.InverseTransformPoint(a.Upper.position); var d = hand - from; float far = Mathf.Max(0.05f, d.magnitude), l = Mathf.Min(far, (a.A + a.B) * 0.995f); var u = d / far;
             float along = (a.A * a.A - a.B * a.B + l * l) / (2f * l), side = Mathf.Sqrt(Mathf.Max(0f, a.A * a.A - along * along));
             var pole = a.Left ? Mirror(Elbow) : Elbow; pole = (pole - Vector3.Dot(pole, u) * u).normalized; var elbow = from + u * along + pole * side;
             Func<int, Quaternion> rest = i => a.Left ? Mirror(Rest[i]) : Rest[i];
             var upper = Point(rest(0), elbow - from); var fore = Point(rest(1), hand - elbow); var wrist = fore * Quaternion.Inverse(rest(1)) * rest(2); var w = root.rotation;
             a.Upper.rotation = w * upper; a.Fore.rotation = w * fore; a.Wrist.rotation = w * wrist; a.Hand.position = root.TransformPoint(hand);
-            a.Hand.localScale = Vector3.one * 0.001f;                         // the game's hand goes into the cuff. Every frame: its animations set the size too (.271 showed both)
         }
         // Seen from outside: between the soldier's two hands, wherever their animation has them. The game hangs its kit on the right wrist.
         static void Carry(Transform t, Actor a)
@@ -179,7 +183,7 @@ namespace RavenfieldController
         }
 
         // To whatever is in the middle: ground, water, vehicles, soldiers. -1 = nothing.
-        static float Range()
+        internal static float Range()
         {
             var cam = GameManager.GetMainCamera(); var me = LocalPlayer.actor; if (cam == null || me == null) return -1f;
             var ray = new Ray(cam.transform.position, cam.transform.forward); float best = M.Farthest; bool ok = false; RaycastHit water;

@@ -10,7 +10,7 @@ using System.Linq;
 namespace RavenfieldController
 {
     // In order of urgency: the first one that can be used right now goes first. The names are what the file stores.
-    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Mortar, Switch, Launcher, GunWheel, Silencers, ScopeZoom }
+    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Mortar, Switch, Launcher, GunWheel, Silencers, ScopeZoom, TopDirect }
 
     internal sealed class HintText
     {
@@ -44,6 +44,7 @@ namespace RavenfieldController
                 case Hint.Launcher: return new HintText { Title = "Use the second weapon", Pad = "Tap twice quickly for the launcher, once to go back to the rifle", Keys = "Press again to go back to the rifle" };
                 case Hint.GunWheel: return new HintText { Title = "Light and laser", Pad = "Tap for the light, hold for the wheel with light, laser, fire mode and silencers" };
                 case Hint.ScopeZoom: return new HintText { Title = "Zoom in and out", Pad = "One step per press, hold to keep going", Keys = "Turn the mouse wheel while you look through the scope" };      // shows while you aim
+                case Hint.TopDirect: return new HintText { Title = "Top or direct attack", Pad = "Top drops on the roof, direct flies straight. Hold the sight on a vehicle until it locks" };      // while you look through the Javelin's sight
                 default: return new HintText { Title = "Silencers", Pad = "On the squad wheel, under More. For you and your whole squad", Keys = "For you and your whole squad. Press again to take them off" };
             }
         }
@@ -62,6 +63,7 @@ namespace RavenfieldController
                 case Hint.Launcher: return "DUp|" + fireMode;
                 case Hint.GunWheel: return "DLeft|" + gun;
                 case Hint.ScopeZoom: return "DUp DDown|Wheel";
+                case Hint.TopDirect: return "DLeft|" + gun;
                 case Hint.Silencers: return "hold:LB|" + silencers;
                 default: return "hold:LB|hold:" + wheel;
             }

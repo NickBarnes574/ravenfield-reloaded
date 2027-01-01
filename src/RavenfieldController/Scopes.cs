@@ -40,6 +40,7 @@ namespace RavenfieldController
         public float Raised;                                                           // how far it is up, 0 to 1: the owner sets it every frame
         public bool Open;                                                              // while none is on you look past or through the sight itself: the gun stays, the view only comes closer
         public float Apart;                                                            // two lenses, this far from the middle; 0 = one
+        public ScopePicture[] Frame;                                                   // another window than round lenses: its dark edge and the eyepiece around it
         public Func<float, float, ScopePicture> Marks;                                 // the camera's angle, a pixel in lens radii
         public Action<bool> Changed;                                                   // the eye came behind it, or left
         public bool Seen { get { foreach (var o in Objects) if (o != null && o.activeInHierarchy) return true; return false; } }
@@ -114,7 +115,7 @@ namespace RavenfieldController
             if (drawnAt != fov || drawn != view || drawnHeight != Screen.height)
             {
                 if (drawnHeight != Screen.height) { housing.SetVerticesDirty(); shadow.SetVerticesDirty(); }
-                if (drawn == null || drawn.Apart != view.Apart) { shadow.Set(M.Shadow(view.Apart)); housing.Set(M.Housing(view.Apart)); }
+                if (drawn == null || drawn.Apart != view.Apart || drawn.Frame != view.Frame) { shadow.Set(view.Frame != null ? view.Frame[0] : M.Shadow(view.Apart)); housing.Set(view.Frame != null ? view.Frame[1] : M.Housing(view.Apart)); }
                 marks.Set(view.Marks(fov, 1f / ScopeGraphic.Radius)); drawnAt = fov; drawn = view; drawnHeight = Screen.height;
             }
             // The dark edge opens up, and slips a little when the view moves or kicks.
