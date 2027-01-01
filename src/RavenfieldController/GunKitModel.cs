@@ -60,8 +60,9 @@ namespace RavenfieldController
     {
         public const string Rail = "rail", FrontPost = "AR-15 front sight", M14 = "M14", Thread = "5.56 thread", Stanag = "STANAG magazine well", BufferTube = "buffer tube", M4Barrel = "M4 barrel", M249Parts = "M249", OwnPaint = "paint of its own";
         // What pistols have, the same on every one of them (Nick, 1 Jan 2027: "pistol attachments ... will be different than rifle attachments").
-        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240";
+        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240", M16Parts = "M16";
         public string Id, Name, Model, Setting;                                    // Model: the pieces only this gun has
+        public string Also;                                                        // another gun's model file, for the pieces both have alike
         public string Prefab, Carrier, SecondPrefab;                               // the game's gun it stands in for in the lists, the one whose hands and animations it borrows, and that one with a second weapon under it
         public string SoundFrom;                                                   // another gun of the game that sounds more like it than the one it stands in for
         public bool Borrows { get { return Prefab != Carrier; } }                  // then the sound still comes from Prefab
@@ -452,6 +453,33 @@ namespace RavenfieldController
                 Pair("Night raid", "m240:pas13,m240silencer,m240short,vgrip,both,soft100,m240slide,night,gun"),
             },
         };
+        // Seventh of the list: the M4's receiver with a 20 inch barrel, a long handguard and a fixed stock. What both have alike comes from the M4's file (Also), and the
+        // PATRIOT's hands and sound fit as they are. It stands in for the PATRIOT TAC. Like the real one it has no full auto: three rounds a pull, or one.
+        public static readonly GunSpec M16 = new GunSpec
+        {
+            Id = "m16", Name = "M16A4", Model = "m16", Also = "m4", Setting = "GunM16", Prefab = "AR-15 Spec Ops", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "AR-15", Always = true,
+            Mounts = new[] { Rail, FrontPost, Thread, Stanag, BufferTube, M16Parts }, Plain = "combat,hider,m16,none,none,30,m16,black,gray",
+            Top = 0.034f, SightAt = 0f, SecondEnd = 0.178f, Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.112f, SeatZ = 0.026f, BoreAtAim = -0.0493f, FrontIron = new string[0], Rear = 0.465f, CamoFrom = -0.47f,
+            Rails = new Dictionary<string, GunRails> { { "m16", M16Rails("guard_ras") }, { "m16round", M16Rails("guard_round") } },
+            Shots = new GunShots
+            {
+                Damage = 34f, Balance = 42f, Push = 70f, Speed = 948f, Full = 200f, Far = 600f, Least = 0.6f, Rpm = 800f, Auto = true, Burst = 3, Reach = 600f,
+                Rounds = 30, Spare = 180, Resupply = 30, Reload = 2.6f, Raise = 0.95f, Kick = 0.15f, KickRandom = 0.025f, Snap = 0.028f, SnapTime = 0.18f, SnapSpeed = 8f,
+                Spread = 0.0007f, Gain = 0.0012f, MaxHip = 0.022f, MaxAim = 0.004f, Stay = 0.13f, Calm = 0.28f,
+            },
+            Ready = new[]
+            {
+                Pair("Standard", "m16:combat,hider,m16,none,none,30,m16,black,gray"),
+                Pair("Carry handle", "m16:carry,hider,m16,none,none,30,m16,black,gray"),
+                Pair("Old school", "m16:carry,hider,m16round,none,none,30,m16,black,gray"),
+                Pair("Marine", "m16:combat,hider,m16,vgrip,laser,30,m16,black,gray"),
+                Pair("Fixed bayonets", "m16:carry,hider,m16,m16bayonet,none,30,m16,black,gray"),
+                Pair("Grenadier", "m16:combat,hider,m16,launcher,laser,30,m16,black,gray"),
+                Pair("Marksman", "m16:scope,hider,m16,bipod,none,20,precision,black,gray"),
+                Pair("Night raid", "m16:holomag,silencer,m16,agrip,both,p30,light,night,gun"),
+            },
+        };
+        static GunRails M16Rails(string guard) { return new GunRails { UnderOut = 0.029f, SideOut = 0.029f, End = 0.315f, Barrel = "m16", Guard = guard, Railed = "guard_ras" }; }
         // The same on both barrels. Below: a grip where the left hand is.
         static GunRails M240Rails() { return new GunRails { UnderOut = 0.070f, SideOut = 0.037f, End = 0.298f, UnderEnd = 0.250f, HandBack = -0.175f }; }
         static GunRails MossRails(string barrel, string guard) { return new GunRails { UnderOut = 0.060f, SideOut = 0.030f, End = 0.325f, Barrel = barrel, Guard = guard }; }      // the end is not the rail's (0.278): so a light or laser clears the hand behind it
@@ -461,7 +489,7 @@ namespace RavenfieldController
             return new GunRails { UnderOut = 0.035f, SideOut = 0.033f, End = small ? 0.132f : 0.160f, Barrel = barrel, Guard = guard, Railed = "rails_" + barrel, RearUp = "rear_" + barrel, RearDown = small ? "rear_aksudown" : "rear_ak" };
         }
         static KeyValuePair<string, string> Pair(string name, string parts) { return new KeyValuePair<string, string>(name, parts); }
-        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240 };
+        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240, M16 };
     }
 
     // One piece of a build: its name in the gun's or the shared model file, where it goes (metres), how far it is turned around the bore.
@@ -474,6 +502,7 @@ namespace RavenfieldController
     {
         public float Damage, Balance, Push;                                        // health and balance a hit takes, the shove it gives
         public float Speed, Full, Far, Least;                                      // m/s; full damage up to Full metres, then falling to Least of it at Far
+        public int Burst;                                                          // automatic, but only this many rounds a pull (BurstModel); 0 = as long as you hold it
         public float Rpm; public bool Auto; public float Reach;                    // Reach: how far the gun is meant to shoot, metres
         public int Rounds, Spare, Resupply; public float Reload, Raise;            // seconds
         public float Kick, KickRandom, Snap, SnapTime, SnapSpeed;                  // the push into the shoulder, and the view's jump
@@ -627,6 +656,8 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Barrel, Id = "m249", Name = "Standard barrel", Mount = GunSpec.M249Parts, Length = 0.459f, Text = "The long barrel with its carry handle. The best for holding a line." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m249short", Name = "Paratrooper barrel", Mount = GunSpec.M249Parts, Length = 0.342f, Speed = 0.94f, Raise = -0.2f, Aim = 1.2f, Hip = 0.9f, Text = "Shorter and lighter, for doors and vehicles. Less accurate far away." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m17", Name = "M17 barrel", Mount = GunSpec.M17Parts, Length = 0.0016f, Text = "The standard barrel." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "m16", Name = "20 inch, rails", Mount = GunSpec.M16Parts, Length = 0.508f, Text = "The long barrel, in a handguard with four rails." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "m16round", Name = "20 inch, round handguard", Mount = GunSpec.M16Parts, Length = 0.508f, Raise = -0.03f, Text = "The ribbed handguard of the older M16A2, a little lighter. The one with rails comes back when you hang something on it." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m240", Name = "Standard barrel", Mount = GunSpec.M240Parts, Length = 0.562f, Text = "The long barrel with its carry handle. The best for holding a line." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m240short", Name = "Short barrel", Mount = GunSpec.M240Parts, Length = 0.460f, Speed = 0.95f, Raise = -0.2f, Aim = 1.2f, Hip = 0.9f, Text = "The M240L's, ten centimeters shorter. Easier to carry through doors, less accurate far away." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m107", Name = "Long barrel", Mount = GunSpec.M107Parts, Length = 0.762f, Text = "29 inches. The flattest path and the most accurate shots." },
@@ -654,6 +685,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Under, Id = "m320", Name = "M320 grenade launcher", Mount = GunSpec.Rail, Second = GunSecond.Grenades, MuzzleDown = 0.023f, MuzzleFront = 0.092f, SecondText = "The M320 is the second fire mode.", Raise = 0.2f, Text = "The newer 40 mm launcher, with a grip of its own. Its barrel swings out to the side to load." },
             new GunPart { Slot = GunSlot.Under, Id = "m26", Name = "M26 shotgun", Mount = GunSpec.Rail, Second = GunSecond.Shotgun, MuzzleDown = 0.026f, MuzzleFront = 0.102f, SecondText = "The M26 is the second fire mode. You aim it with the rifle's sight.", Raise = 0.2f, Text = "A small 12 gauge shotgun with a five round magazine, for rooms and corners." },
             new GunPart { Slot = GunSlot.Under, Id = "akgrip", Name = "RK-1 grip", Mount = GunSpec.AkParts, Back = 0.090f, Recoil = 0.85f, Text = "A slim grip with room for each finger. A firm hold that tames the recoil." },
+            new GunPart { Slot = GunSlot.Under, Id = "m16bayonet", Name = "M9 bayonet", Mount = GunSpec.M16Parts, BuiltIn = true, Raise = 0.05f, Away = new[] { "silencer", "brake" }, Text = "On the lug under the front sight. For the looks: it doesn't change how you hit someone." },
             new GunPart { Slot = GunSlot.Under, Id = "m590bayonet", Name = "M9 bayonet", Mount = GunSpec.MossParts, BuiltIn = true, Raise = 0.05f, Away = new[] { "m590short", "m590stub", "m590silencer" }, Text = "On the lug of the long barrel. For the looks: it doesn't change how you hit someone." },
 
             new GunPart { Slot = GunSlot.Side, Id = None, Name = "Nothing", Text = "Leave the rail free." },
@@ -699,6 +731,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Magazine, Id = "m590none", Name = "None on the gun", Mount = GunSpec.MossParts, Text = "All spare shells are in your pockets." },
             new GunPart { Slot = GunSlot.Magazine, Id = "m590six", Name = "Six on the side", Mount = GunSpec.MossParts, Spare = 6, Reload = 0.88f, Raise = 0.04f, Text = "Six more shells in a holder on the left of the gun, close to your hand. You load a little faster." },
 
+            new GunPart { Slot = GunSlot.Stock, Id = "m16", Name = "Fixed stock", Mount = GunSpec.M16Parts, Recoil = 0.92f, Text = "The long stock of the M16. Steady, and it kicks a little less." },
             new GunPart { Slot = GunSlot.Stock, Id = "light", Name = "M4 stock", Mount = GunSpec.BufferTube, Text = "The standard sliding stock." },
             new GunPart { Slot = GunSlot.Stock, Id = "wide", Name = "Padded stock", Mount = GunSpec.BufferTube, Recoil = 0.85f, Raise = 0.05f, Text = "Sits firmly in the shoulder, so the gun kicks less." },
             new GunPart { Slot = GunSlot.Stock, Id = "precision", Name = "Marksman stock", Mount = GunSpec.BufferTube, Recoil = 0.75f, Aim = 0.85f, Raise = 0.15f, Text = "A raised cheek rest. The steadiest and the slowest." },
@@ -1013,6 +1046,21 @@ namespace RavenfieldController
         }
     }
 
+    // A gun that fires a few rounds a pull (the M16A4). Counts the shots since the trigger was pulled. A short tap still fires all of them: the real
+    // one stops when you let go, but at 800 a minute three rounds take 0.15 s, and nobody taps that evenly. Soldiers of the squad hold the trigger, so they get a pause.
+    internal class BurstModel
+    {
+        public const float Pause = 0.35f, Stale = 0.5f;                            // seconds: between two bursts of a soldier, and after which a burst that was cut short is over
+        public int Fired; float last = -9f;
+        public void Shot(float now) { Fired++; last = now; }
+        public void Released() { Fired = 0; }
+        public bool Done(int burst) { return Fired >= burst; }
+        // May the next round go? held: a soldier of the squad, who doesn't let go of the trigger by himself.
+        public bool May(int burst, float now, bool held) { if (Done(burst) && held && now - last >= Pause) Fired = 0; return !Done(burst); }
+        // The trigger is let go, but the rest of the burst still comes.
+        public bool Running(int burst, float now) { return Fired > 0 && !Done(burst) && now - last < Stale; }
+    }
+
     // The fire mode button (Nick, 30 Dec 2026: from semi to full auto "it wanted to also toggle the grenade launcher").
     // A tap goes between semi and full auto. Two quick taps take the second weapon, and one tap brings the gun back.
     internal static class FireModeModel
@@ -1027,6 +1075,7 @@ namespace RavenfieldController
             if (canAuto) return auto ? Step.Semi : Step.Auto;
             return weapons > 0 && !apart ? Step.NextWeapon : Step.None;
         }
+        public static string Word(bool auto, int burst) { return !auto ? "Semi-auto" : burst > 0 ? burst + " round burst" : "Full auto"; }
         // Is this tap the second of two, for the second weapon?
         public static bool Second(int weapon, int weapons, float sinceTap, bool fromGun) { return weapon < 0 && weapons > 0 && fromGun && sinceTap >= 0f && sinceTap <= TwoTaps; }
     }

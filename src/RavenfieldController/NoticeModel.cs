@@ -105,7 +105,7 @@ namespace RavenfieldController
         static readonly string[][] Topics =
         {
             new[] { "favorites", IconId.Star },
-            new[] { "semi-auto|full auto", IconId.Crosshair },
+            new[] { "semi-auto|full auto|round burst", IconId.Crosshair },
             new[] { "squad\\b|squad:|you are |you have |you carry", IconId.Users },
             new[] { "controller", IconId.Gamepad2 },
             new[] { "grenade|mortar|bomb|shells|launcher", IconId.Bomb },

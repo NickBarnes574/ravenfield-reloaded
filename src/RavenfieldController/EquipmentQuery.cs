@@ -21,6 +21,7 @@ namespace RavenfieldController
         public float? Damage, FireRate, Reload, Zoom;     // damage per projectile, rounds per minute, seconds, ×
         public int? Magazine, Spare;
         public int Pellets = 1;
+        public int Burst;                                // rounds a pull, 0 = as long as you hold the trigger
         public bool? Auto;
         public string Sound;                              // "Silenced", "Loud, takes a silencer", "Loud"; null = no gun
         public object Ref;                                // the game entry
@@ -149,7 +150,7 @@ namespace RavenfieldController
             Action<string, string> add = (k, v) => l.Add(new KeyValuePair<string, string>(k, v));
             if (i.Damage.HasValue) add("Damage", Math.Round(i.Damage.Value).ToString(inv) + (i.Pellets > 1 ? " × " + i.Pellets + " pellets" : " per hit"));
             if (i.FireRate.HasValue) add("Fire rate", Math.Round(i.FireRate.Value).ToString(inv) + " rpm");
-            if (i.Auto.HasValue && i.FireRate.HasValue) add("Fire mode", i.Auto.Value ? "Automatic" : "Semi-automatic");
+            if (i.Auto.HasValue && i.FireRate.HasValue) add("Fire mode", i.Burst > 0 ? i.Burst + " round burst" : i.Auto.Value ? "Automatic" : "Semi-automatic");
             if (!string.IsNullOrEmpty(i.Sound)) add("Sound", i.Sound);
             if (i.Magazine.HasValue) add("Magazine", i.Magazine.Value.ToString(inv) + (i.Magazine.Value == 1 ? " round" : " rounds"));
             if (i.Spare.HasValue && i.Spare.Value > 0) add("Spare ammo", i.Spare.Value.ToString(inv) + (i.Spare.Value == 1 ? " round" : " rounds"));
@@ -234,7 +235,7 @@ namespace RavenfieldController
         static readonly CultureInfo inv = CultureInfo.InvariantCulture;
 
         public static string DamageText(EquipItem i) => i.Damage.HasValue ? Math.Round(i.Damage.Value).ToString(inv) + (i.Pellets > 1 ? " × " + i.Pellets : "") : NotListed;
-        public static string FireRateText(EquipItem i) => i.FireRate.HasValue ? Math.Round(i.FireRate.Value).ToString(inv) + " rpm" + (i.Auto.HasValue ? (i.Auto.Value ? " · auto" : " · semi") : "") : NotListed;
+        public static string FireRateText(EquipItem i) => i.FireRate.HasValue ? Math.Round(i.FireRate.Value).ToString(inv) + " rpm" + (i.Auto.HasValue ? (i.Burst > 0 ? " · burst" : i.Auto.Value ? " · auto" : " · semi") : "") : NotListed;
         public static string MagazineText(EquipItem i) => i.Magazine.HasValue ? i.Magazine.Value.ToString(inv) + (i.Spare.HasValue && i.Spare.Value > 0 ? " / " + i.Spare.Value + " spare" : "") : NotListed;
         public static string ReloadText(EquipItem i) => i.Reload.HasValue ? i.Reload.Value.ToString("0.0", inv) + " s" : NotListed;
         public static string ZoomText(EquipItem i) => i.Zoom.HasValue ? i.Zoom.Value.ToString("0.0", inv) + "×" : "none";

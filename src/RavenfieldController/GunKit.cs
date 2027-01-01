@@ -47,6 +47,7 @@ namespace RavenfieldController
             public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift; public Binoculars.Arm Right; public Quaternion RightUpper, RightFore; public bool NextUp; public float Swap; public Transform[] Loaded; public Transform Pull, Bolt, ShellOf, ShellOurs; public Vector3 PullRest; public Renderer ShellLook;      // a pump gun (Pumped)
             public Transform[] Bones; public Vector3[] RestAt; public Quaternion[] RestTurn, WasTurn; public bool Loads; public float Since, U, Mix;      // a rocket from the front (Loading)
                 // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
+            public readonly BurstModel Burst = new BurstModel();
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public GameObject Scope; public ScopeZoom Zoom; public ScopeView View; public float ZoomTo; public string ZoomName;
         }
@@ -65,7 +66,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7 and the SUPERNOVA our own M240B, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B and the PATRIOT TAC our own M16A4, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -105,6 +106,10 @@ namespace RavenfieldController
         // Its barrel is the silencer, as on the MP5SD: the switch can't take it off.
         public static bool SilencerStays(Weapon w) { Fitted f; return w != null && (guns.TryGetValue(w, out f) || mates.TryGetValue(w, out f)) && f.B.Part(GunSlot.Barrel).Quiet; }
         public static bool OwnSilencer(Weapon w) { Fitted f; return w != null && (guns.TryGetValue(w, out f) || mates.TryGetValue(w, out f)) && f.B.Stats().Quiet; }
+
+        // A gun of ours that fires a few rounds a pull: how many, 0 = it doesn't or is set to single shots.
+        static int BurstOf(Weapon w, out Fitted f) { f = null; return w != null && w.configuration.auto && (guns.TryGetValue(w, out f) || mates.TryGetValue(w, out f)) ? f.B.Gun.Shots.Burst : 0; }
+        public static int BurstSize(Weapon w) { Fitted f; return w != null && guns.TryGetValue(w, out f) ? f.B.Gun.Shots.Burst : 0; }
 
         // ================================================================ meshes and paint
         const string Shared = "attachments";
@@ -215,7 +220,7 @@ namespace RavenfieldController
         // A piece from the gun's own model or the shared attachments. at: where it goes, so a camouflage runs on across the parts.
         static Mesh Piece(GunSpec gun, GunPlace at, bool camo)
         {
-            var g = Model(gun.Model); string name = at.Name, file = gun.Model; if (!g.Pieces.ContainsKey(name)) { g = Model(Shared); file = Shared; }
+            var g = Model(gun.Model); string name = at.Name, file = gun.Model; if (gun.Also != null && !g.Pieces.ContainsKey(name)) { g = Model(gun.Also); file = gun.Also; } if (!g.Pieces.ContainsKey(name)) { g = Model(Shared); file = Shared; }
             string key = file + "/" + name + (camo ? "+" + gun.Id + at.Y.ToString("0.000") + "," + at.Z.ToString("0.000") : ""); Mesh m;
             if (meshes.TryGetValue(key, out m) && m != null) return m;
             var p = g.Pieces[name]; var painted = (name.StartsWith("mag_") ? MagazinePaint : gun.Painted).Where(g.Colors.ContainsKey).Select(x => g.Colors[x]).ToArray();
@@ -451,7 +456,7 @@ namespace RavenfieldController
             c.kickbackProneMultiplier *= g.Prone; c.followupSpreadProneMultiplier *= g.Prone; c.snapProneMultiplier *= g.Prone;
             calm.SetValue(w, g.MaxHip / Mathf.Max(0.01f, g.Calm));      // the game works this out once, before us
             if (!tell) return; var p = c.projectilePrefab.GetComponent<Projectile>().configuration;
-            Plugin.Log.LogInfo("[Guns] " + b.Gun.Name + ": own numbers, " + p.damage + " damage" + (g.Pellets > 1 ? " x " + g.Pellets : "") + ", " + p.speed + " m/s, " + Mathf.RoundToInt(60f / c.cooldown) + " rpm, " + (c.auto ? "full auto" : "semi-auto") + ", " + c.ammo + "/" + c.spareAmmo + " rounds, reload " + c.reloadTime + " s");
+            Plugin.Log.LogInfo("[Guns] " + b.Gun.Name + ": own numbers, " + p.damage + " damage" + (g.Pellets > 1 ? " x " + g.Pellets : "") + ", " + p.speed + " m/s, " + Mathf.RoundToInt(60f / c.cooldown) + " rpm, " + FireModeModel.Word(c.auto, g.Burst).ToLowerInvariant() + ", " + c.ammo + "/" + c.spareAmmo + " rounds, reload " + c.reloadTime + " s");
         }
 
         // The gun's own round: a copy of the game's, so no other gun's shots change. Kept, one for each speed.
@@ -1051,6 +1056,29 @@ namespace RavenfieldController
             {
                 if (guns.Count == 0 || ___lastFiredTimestamp == __state || !guns.ContainsKey(__instance)) return;
                 ___lastFiredTimestamp = Mathf.Clamp(__state + __instance.configuration.cooldown, ___lastFiredTimestamp - Mathf.Min(Time.deltaTime, 0.5f * __instance.configuration.cooldown), ___lastFiredTimestamp);      // after a stutter not two shots at once
+            }
+
+            // Three rounds a pull (BurstModel). The game sees an automatic that can't fire any more until the trigger is let go.
+            static readonly System.Reflection.MethodInfo endLoop = AccessTools.Method(typeof(Weapon), "StopFireLoop");
+            [HarmonyPostfix, HarmonyPatch(typeof(Weapon), "CanFire")]
+            static void Limit(Weapon __instance, ref bool __result)
+            {
+                Fitted f; if (!__result) return; int n = BurstOf(__instance, out f); if (n > 0 && !f.Burst.May(n, Time.time, mates.ContainsKey(__instance))) __result = false;
+            }
+            [HarmonyPostfix, HarmonyPatch(typeof(Weapon), "Shoot", new[] { typeof(Vector3), typeof(bool) })]
+            static void Count(Weapon __instance, bool __result)
+            {
+                Fitted f; if (!__result) return; int n = BurstOf(__instance, out f); if (n == 0) return;
+                f.Burst.Shot(Time.time); if (f.Burst.Done(n)) endLoop.Invoke(__instance, null);      // the sound of an automatic is a loop
+            }
+            [HarmonyPostfix, HarmonyPatch(typeof(Weapon), "StopFire")]
+            static void LetGo(Weapon __instance) { Fitted f; if (BurstOf(__instance, out f) > 0) f.Burst.Released(); }
+            [HarmonyPostfix, HarmonyPatch(typeof(FpsActorController), "WantsToFire")]
+            static void Finish(FpsActorController __instance, ref bool __result)
+            {
+                if (__result || guns.Count == 0 || !__instance.inputEnabled || GameManager.gameOver || LocalPlayer.controller != __instance || LocalPlayer.actor == null) return;
+                var w = LocalPlayer.actor.activeWeapon; Fitted f; int n = BurstOf(w, out f);
+                if (n > 0 && w.activeSubWeaponIndex < 0 && !w.reloading && w.ammo > 0 && f.Burst.Running(n, Time.time)) __result = true;
             }
 
             // A launcher's rocket falls on its way, so it leaves a little upward and comes down on the line of sight where its sights are set for. After Scopes.

@@ -200,7 +200,7 @@ namespace RavenfieldController
             {
                 new WheelItem("Light", GunKit.ToggleTorch, GunKit.TorchOn ? "On. Turn the flashlight on your gun off" : "Off. Turn the flashlight on your gun on") { Name = "Flashlight", Sub = "Not on this gun", Enabled = light, Current = light && GunKit.TorchOn, Icon = IconId.Flashlight },
                 new WheelItem("Laser", GunKit.ToggleLaser, GunKit.LaserOn ? "On. Turn the laser off" : "Off. Turn the laser on") { Sub = "Not on this gun", Enabled = laser, Current = laser && GunKit.LaserOn, Icon = IconId.Crosshair },
-                new WheelItem("Fire mode", FireMode.Mode, second ? "Back to the gun itself" : "Semi-auto or full auto") { Sub = "Not a gun", Enabled = w != null && Silencers.IsGun(w), Icon = IconId.Flame },
+                new WheelItem("Fire mode", FireMode.Mode, second ? "Back to the gun itself" : GunKit.BurstSize(w) > 0 ? "Single shots or " + GunKit.BurstSize(w) + " a pull" : "Semi-auto or full auto") { Sub = "Not a gun", Enabled = w != null && Silencers.IsGun(w), Icon = IconId.Flame },
                 new WheelItem("Launcher", FireMode.SecondWeapon, second ? "In use. Back to the gun itself" : "Use the second weapon on this gun") { Name = FireMode.HasSecond ? w.alternativeWeapons[0].displayName : null, Sub = "Not on this gun", Enabled = FireMode.HasSecond, Current = second, Icon = IconId.Bomb },
             };
             if (Javelin.InHand) items[2] = new WheelItem("Attack", Javelin.Switch, Javelin.Top ? "From above. Switch to straight at the target" : "Straight at the target. Switch to from above") { Name = Javelin.Top ? "Top attack" : "Direct attack", Icon = IconId.Crosshair };

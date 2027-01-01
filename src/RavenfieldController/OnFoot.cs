@@ -108,7 +108,7 @@ namespace RavenfieldController
             {
                 case FireModeModel.Step.None: Toast.Show("Semi-auto only"); return;
                 case FireModeModel.Step.Semi: Set(gun, false); Toast.Show("Semi-auto"); break;
-                case FireModeModel.Step.Auto: Set(gun, true); Toast.Show("Full auto"); break;
+                case FireModeModel.Step.Auto: Set(gun, true); Toast.Show(FireModeModel.Word(true, GunKit.BurstSize(gun))); break;
                 case FireModeModel.Step.NextWeapon: Second(gun); return;
             }
             Plugin.Rumble(0.1f, 0.25f, 40);
@@ -119,7 +119,7 @@ namespace RavenfieldController
             int before = gun.activeSubWeaponIndex;
             switchWeapon.Invoke(LocalPlayer.actor, null);               // the game's own switch, as on the keyboard; it refuses while reloading
             if (gun.activeSubWeaponIndex == before) return;
-            Toast.Show(gun.activeSubWeaponIndex >= 0 ? gun.GetActiveSubWeapon().displayName : gun.configuration.auto ? "Full auto" : "Semi-auto");
+            Toast.Show(gun.activeSubWeaponIndex >= 0 ? gun.GetActiveSubWeapon().displayName : FireModeModel.Word(gun.configuration.auto, GunKit.BurstSize(gun)));
             Plugin.Rumble(0.1f, 0.25f, 40);
         }
     }
