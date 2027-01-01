@@ -10,7 +10,7 @@ namespace RavenfieldController
 {
     internal static class EnemyGuns
     {
-        static int given, marksmen, gunners, sidearms, quiets, close; static object match;
+        static int given, marksmen, gunners, sidearms, quiets, close, kept; static object match;
 
         static bool Enemy(Actor a) { int mine = GameManager.PlayerTeam(); return a != null && a.aiControlled && mine >= 0 && mine <= 1 && a.team == 1 - mine; }
         // An enemy on one of our maps, with our guns on.
@@ -25,16 +25,18 @@ namespace RavenfieldController
             if (GunKit.EntryOf(GunSpec.AK) != null && EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return EnemyGunModel.Close(given + gunners + close) && GunKit.EntryOf(GunSpec.SAIGA) != null ? GunSpec.SAIGA : EnemyGunModel.Belt(given + gunners + close) && GunKit.EntryOf(GunSpec.PKM) != null ? GunSpec.PKM : GunSpec.AK;
             if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.PKM) != null && EnemyGunModel.Gunner(primary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return GunSpec.PKM;
             if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.SAIGA) != null && EnemyGunModel.Shotgun(primary, normal, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.SAIGA;
-            if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.VAL) != null && EnemyGunModel.Quiet(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.VAL;
+            if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.VAL) != null && EnemyGunModel.Quiet(primary, normal || e.type == Entry.LoadoutType.Stealth, far, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.VAL;
             if (GunKit.EntryOf(GunSpec.PM) != null && EnemyGunModel.Sidearm(e.slot == WeaponManager.WeaponSlot.Secondary, normal, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.PM;
-            return GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.SVD) != null && EnemyGunModel.Marksman(primary, normal, far, c.projectilesPerShot, c.ammo, c.loud, blast) ? GunSpec.SVD : null;
+            if (GunKit.EntryOf(GunSpec.AK) != null && GunKit.EntryOf(GunSpec.SVD) != null && EnemyGunModel.Marksman(primary, normal, far, c.projectilesPerShot, c.ammo, c.loud, blast)) return GunSpec.SVD;
+            if (primary && kept++ < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + " keeps the game's " + e.name + ": " + e.type + ", " + e.distance + ", " + e.mainRole + (c.auto ? ", auto" : "") + (c.loud ? "" : ", silenced") + (blast ? ", explodes" : "") + ", " + c.ammo + " rounds");
+            return null;
         }
         // An enemy with our Dragunov: the game itself doesn't count it as a sniper's rifle, so he would see less far than before (Sight).
         public static bool Marksman(Actor a, Weapon w) { var e = w != null ? w.weaponEntry : null; return e != null && ReferenceEquals(e, GunKit.EntryOf(GunSpec.SVD)) && Carries(a); }
         // had: the game's gun he would have carried.
         public static void Give(Actor a, Weapon w, GunSpec gun, Entry had)
         {
-            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = gunners = sidearms = quiets = close = 0; }
+            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = gunners = sidearms = quiets = close = kept = 0; }
             bool far = gun == GunSpec.SVD, belt = gun == GunSpec.PKM, hush = gun == GunSpec.VAL, shells = gun == GunSpec.SAIGA;
             try
             {
