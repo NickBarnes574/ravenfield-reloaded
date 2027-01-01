@@ -42,7 +42,7 @@ namespace RavenfieldController
                 var e2 = new Entry
                 {
                     name = g.Name, prefab = copy, slot = from.slot, type = from.type, distance = from.distance, defaultTier = from.defaultTier, sortPriority = from.sortPriority, tags = new[] { g.Tag },
-                    sourceMod = ModInformation.OfficialContent, nameHash = g.Name.GetHashCode(), usableByAi = false, usableByAiAllowOverride = false, isAvailableByDefault = false, hidden = !GunKit.On,
+                    sourceMod = ModInformation.OfficialContent, nameHash = g.Name.GetHashCode(), usableByAi = false, usableByAiAllowOverride = false, isAvailableByDefault = false,
                 };
                 e2.UpdateUiSpriteFromPrefab(); e2.GenerateMainWeaponRole(); list.Add(e2); made.Add(e2);
             }
@@ -50,7 +50,8 @@ namespace RavenfieldController
             Plugin.Log.LogInfo("[Guns] places of our own in the weapon list: " + (list.Count > 0 ? string.Join(", ", list.Select(e => e.name).ToArray()) : "none")); return c;
         }
 
-        static void Hide() { foreach (var e in made) e.hidden = !GunKit.On; }
+        // Not already in Make: that runs while the game starts, and asking whether co-op is on belongs after all plugins are loaded.
+        internal static void Hide() { foreach (var e in made) e.hidden = !GunKit.On; }
 
         public static class Patches
         {
