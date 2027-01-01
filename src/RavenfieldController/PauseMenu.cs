@@ -24,7 +24,7 @@ namespace RavenfieldController
                 var p = GameManager.GameParameters();
                 if (gm != null && gm.lastMapEntry != null) f.Map = Lookup.MapName(gm.lastMapEntry);
                 if (p != null && p.gameMode != null) f.Mode = p.gameMode.name;
-                if (p != null) f.Night = p.nightMode;
+                if (p != null) { f.Night = p.nightMode; var w = SkyLight.Word(gm != null ? gm.lastMapEntry : null, f.Night); f.Time = w == "Day" ? null : w; }
                 for (int t = 0; t < 2; t++) { try { var n = gm.GetTeamName(t); if (!string.IsNullOrEmpty(n)) f.Teams[t] = n; } catch { } }
 
                 var mode = GameModeBase.activeGameMode;

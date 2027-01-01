@@ -156,7 +156,7 @@ namespace RavenfieldController
             var r = new List<KeyValuePair<string, string>>();
             Action<string, string> add = (k, v) => { if (!string.IsNullOrEmpty(v)) r.Add(new KeyValuePair<string, string>(k, v)); };
             add("Game mode", f.Scripted ? "Map's own mode" : f.Mode);
-            add("Time of day", f.Night ? "Night" : "Day");
+            add("Time of day", f.Time ?? (f.Night ? "Night" : "Day"));
             if (f.ShowLength) add("Game length", f.Length);
             add("Player team", f.Team);
             if (f.ShowBots && f.Bots0 != null && f.Bots1 != null) add("Bots", f.Team0Name + " " + f.Bots0 + "  ·  " + f.Team1Name + " " + f.Bots1);   // one row, both teams
@@ -204,6 +204,7 @@ namespace RavenfieldController
     internal class EntryFactsInput
     {
         public string Mode, Length, Team, Team0Name, Team1Name, Bots0, Bots1, Respawn;
+        public string Time;      // "Evening"; null = Night decides
         public bool Night, Scripted, ShowLength = true, ShowBots = true, ShowRespawn;
         public int Own;
     }

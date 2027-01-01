@@ -300,7 +300,7 @@ namespace RavenfieldController
                 : "Rotation: " + (n == 1 ? "1 match" : n + " matches") + ". Start Match leaves it unchanged.");
             var m = Lookup.Map(CurrentMap);
             string mode = m != null && m.metaData.hasBuiltInGameMode ? "Map's own mode" : (Lookup.Mode(Current.Mode) ?? GameManager.GetDefaultGameMode())?.name;
-            SubText.text = (CoopBridge.Active ? "Co-op host" : "Solo") + "  ·  " + (m != null ? Lookup.MapName(m) + "  ·  " + mode + "  ·  " + ((Current.Night ?? false) ? "Night" : "Day") : "Set up a single battle")
+            SubText.text = (CoopBridge.Active ? "Co-op host" : "Solo") + "  ·  " + (m != null ? Lookup.MapName(m) + "  ·  " + mode + "  ·  " + Current.TimeWord(OwnMaps.Is(m)) : "Set up a single battle")
                 + (pa.Enabled ? "" : "  ·  " + pa.Reason);
             UpdatePrompts();
         }
@@ -490,7 +490,7 @@ namespace RavenfieldController
             {
                 Mode = OwnMaps.Mode(map, eff.Mode) ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : ""),
                 Scripted = map != null && map.metaData.hasBuiltInGameMode,
-                Night = eff.Night ?? false,
+                Night = eff.Night ?? false, Time = eff.TimeWord(OwnMaps.Is(map)),
                 Length = labels[Mathf.Clamp(eff.Length ?? 1, 0, labels.Length - 1)],
                 Team = TeamName(team),
                 Team0Name = TeamName(0), Team1Name = TeamName(1),   // team colors
@@ -614,7 +614,9 @@ namespace RavenfieldController
             bool haunted = mode.name.Equals("haunted", StringComparison.InvariantCultureIgnoreCase);
             {
                 Func<bool> cur = () => s.Night ?? bb.Night ?? false;
-                list.Add(new SettingDef { Label = "Time of day", Value = () => haunted ? "Night (always)" : cur() ? "Night" : "Day", IsOverridden = () => layered && s.Night.HasValue && !haunted, Change = haunted ? (Action<int>)null : d => s.Night = !cur(), Reset = () => s.Night = null });
+                Func<bool> ours = () => OwnMaps.Is(CurrentMap);      // our own maps have four times of day, the others two
+                Func<MatchSettings> at = () => s.Night.HasValue ? s : bb;
+                list.Add(new SettingDef { Label = "Time of day", Value = () => haunted ? "Night (always)" : at().TimeWord(ours()), IsOverridden = () => layered && s.Night.HasValue && !haunted, Change = haunted ? (Action<int>)null : d => { if (ours()) s.SetTime((Daytime)Wrap((int)at().Time + d, 4)); else s.SetTime(cur() ? Daytime.Day : Daytime.Night); }, Reset = () => { s.Night = null; s.Hour = null; } });
             }
             if (mode.canConfigureFlags)
             {
