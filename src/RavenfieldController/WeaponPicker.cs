@@ -217,7 +217,7 @@ namespace RavenfieldController
             var g = GunKit.SpecOf(e).Shots;      // our gun's own numbers
             it.Damage = GunKit.BuildOf(e).Direct; it.Pellets = g.Pellets; it.FireRate = g.Rpm; it.Auto = g.Auto; it.Burst = g.Burst; it.Spare = g.Spare + s.Spare;
             it.Magazine = s.Rounds > 0 ? s.Rounds : g.Rounds; it.Reload = g.Reload * s.Reload; it.Zoom = s.Zoom[s.Zoom.Length - 1];
-            if (GunKit.SpecOf(e).Rocket != null) it.FireRate = null;      // one shot, then the reload
+            if (GunKit.SpecOf(e).Rocket != null && !GunKit.SpecOf(e).Drum) it.FireRate = null;      // one shot, then the reload
             if (s.Quiet) it.Sound = "Silencer fitted";
         }
 
