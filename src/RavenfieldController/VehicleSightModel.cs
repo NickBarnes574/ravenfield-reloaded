@@ -184,6 +184,17 @@ namespace RavenfieldController
             if (words != null) foreach (var w in words) if (left < w[2] && right > w[0] && bottom < w[3] && top > w[1]) return true; return false;
         }
 
+        // A message beside the glass instead of over it: to the side with more room, no further out than it can go.
+        public static float Beside(float[] pane, float middle, float half, float bottom, float top)
+        {
+            if (top < pane[1] || bottom > pane[3] || middle + half < pane[0] || middle - half > pane[2]) return middle; float gap = 0.03f, left = pane[0] - gap - half, right = pane[2] + gap + half; return middle - left <= right - middle ? left : right;
+        }
+        // Nothing moved by as much as a quarter of a pixel (the first number is a pixel).
+        public static bool Same(float[] a, float[] b)
+        {
+            if (a == null || a.Length != b.Length) return false; float least = b[0] * 0.25f; for (int i = 0; i < b.Length; i++) if (Math.Abs(a[i] - b[i]) > (i == 1 ? b[1] * 0.0005f : least)) return false; return true;
+        }
+
         public static string AmmoWord(VehicleWeaponKind k) { return k == VehicleWeaponKind.Rocket ? "ROCKETS" : k == VehicleWeaponKind.Missile ? "MISSILES" : k == VehicleWeaponKind.Bomb ? "BOMBS" : "GUN"; }
         // The line under the gun's name. big: one shell at a time. ammo below 0 = without end.
         public static string State(bool loading, bool big, int ammo) { return loading ? "LOADING" : big ? "LOADED" : ammo < 0 ? "READY" : ammo + (ammo == 1 ? " ROUND" : " ROUNDS"); }

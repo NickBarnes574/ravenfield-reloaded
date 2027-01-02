@@ -80,6 +80,7 @@ namespace RavenfieldController
             float text = Mathf.Max(MinWidth - TileSize - 3f * pad, Mathf.Max(tw, dw));
             float th = title.CalcHeight(t, text), dh = two ? detail.CalcHeight(d, text) : 0f;
             float height = Mathf.Max(TileSize, th + dh) + 2f * pad, width = TileSize + text + 3.5f * pad;
+            float s = Screen.height / 1080f, half = Screen.height / 2f; center = Screen.width / 2f / s + VehicleSightScreen.Beside(center * s - Screen.width / 2f, width / 2f * s, half - bottom * s, half - (bottom - height) * s) / s;      // off the numbers on a pilot's glass
             var r = new Rect(center - width / 2f, bottom - height, width, height);
 
             GUI.color = Color.white;    // the rounded fills take their alpha from their own color

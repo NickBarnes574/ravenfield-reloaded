@@ -54,6 +54,8 @@ static class VehicleSightTests
         Sound(M.Smoke(), "smoke"); Sound(M.Dust(), "dust"); foreach (float l in new[] { 0f, 0.4f, 1f }) { Sound(M.Gunner(0.002f, ScopeModel.Mil(7.5f), 400f, 1f, l, false, new[] { 0f, -0.1f }), "marks " + l); Sound(M.Gunner(0.002f, ScopeModel.Mil(60f), 400f, 1f, l, true, null), "marks of a missile " + l); }
 
         // The horizon: level flight has it in the middle, and looking away it is where it is.
+        var pane = new[] { -0.4f, -0.5f, 0.4f, 0.2f }; True(M.Beside(pane, 0f, 0.3f, -0.9f, -0.6f) == 0f, "message under the glass stays"); float aside = M.Beside(pane, 0f, 0.3f, -0.6f, -0.45f); True(aside + 0.3f < -0.4f, "message beside the glass"); True(M.Beside(pane, 0.2f, 0.3f, -0.6f, -0.45f) - 0.3f > 0.4f, "the nearer side");
+        True(M.Same(new[] { 0.003f, 0.002f, 1f }, new[] { 0.003f, 0.002f, 1.0005f }) && !M.Same(new[] { 0.003f, 0.002f, 1f }, new[] { 0.003f, 0.002f, 1.001f }) && !M.Same(null, new[] { 0.003f }), "built again only when something moved");
         Func<float, float, float[]> at = (r, u) => new[] { r / 28f, u / 28f }; Sound(M.Pilot(0.002f, 0f, at, 0f), "pilot"); Sound(M.Pilot(0.002f, 85f, (r, u) => null, -20f), "looking back: only the climb bar");
         float a0 = 3f, b0 = 0f; M.Keep(ref a0, ref b0); Near(0.95f, a0, 0.001f, "kept in the picture"); a0 = 0.2f; b0 = -0.3f; M.Keep(ref a0, ref b0); Near(0.2f, a0, 0f, "untouched");
 
