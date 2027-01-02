@@ -55,11 +55,12 @@ namespace RavenfieldController
     {
         const int Level = 1;      // the ground and the buildings
         static readonly System.Reflection.FieldInfo looks = AccessTools.Field(typeof(MountedStabilizedTurret), "lookDirection");
-        MountedStabilizedTurret w; MeshFilter load; Mesh mine; int shownLeft = -1, shownNext = -1; bool firing, blown; float yaw, pitch, emptyAt = -1f; Actor who; Vector3 speed; bool aimed;
+        MountedStabilizedTurret w; MeshFilter load; Mesh mine; int shownLeft = -1, shownNext = -1; bool firing, blown; float yaw, pitch, emptyAt = -1f, turnsAt; bool ours, turnsMax, holdsX, holdsY, clampsX; MountedStabilizedTurret.ClampYNotch[] notch; Actor who; Vector3 speed; bool aimed;
 
         protected override void Awake()
         {
             base.Awake(); w = (MountedStabilizedTurret)v.seats[1].weapons[0]; var t = Mounts.Find(w.pitchTransform, "Reloaded rockets"); load = t != null ? t.GetComponent<MeshFilter>() : null; w.onSpawnProjectiles.AddListener(Left_);
+            turnsMax = w.useMaxTurnSpeed; turnsAt = w.maxTurnSpeed; holdsX = w.stabilizeX; holdsY = w.stabilizeY; clampsX = w.clampX.enabled; notch = w.clampNotch;
         }
         // The game starts a turret in the middle of its way, which would be halfway up. It stands as it drives.
         protected override void Start() { base.Start(); w.bearingTransform.localRotation = w.pitchTransform.localRotation = Quaternion.identity; looks.SetValue(w, w.pitchTransform.rotation); }
@@ -100,12 +101,17 @@ namespace RavenfieldController
         void Left_(Projectile[] shots) { if (!aimed) return; foreach (var p in shots) if (p != null) p.velocity = speed; }
 
         // ---------- each frame ----------
+        // While soldiers man it the game must not turn it at all. It would lift it over the cab in every Update and we would put it back in LateUpdate, and a shot that flies in between would meet a launcher 14 degrees above the one you see.
+        void Hold(bool us)
+        {
+            if (ours == us) return; ours = us; w.useMaxTurnSpeed = us || turnsMax; w.maxTurnSpeed = us ? 0f : turnsAt; w.stabilizeX = !us && holdsX; w.stabilizeY = !us && holdsY; w.clampX.enabled = !us && clampsX; w.clampNotch = us ? new MountedStabilizedTurret.ClampYNotch[0] : notch;
+        }
         void LateUpdate()
         {
             if (dead || v == null || v.dead || Time.deltaTime <= 0f) return;
             try
             {
-                if (Bots)      // it points where we want, not at whom they see
+                Hold(Bots); if (ours)      // it points where we want, not at whom they see
                 {
                     w.bearingTransform.localRotation = Quaternion.Euler(0f, yaw, 0f); w.pitchTransform.localRotation = Quaternion.Euler(-pitch, 0f, 0f); looks.SetValue(w, w.pitchTransform.rotation);
                     if (Left > 0 || w.reloading) emptyAt = -1f; else if (emptyAt < 0f) emptyAt = Time.time; else if (Time.time - emptyAt > GradModel.Refill) { w.InstantlyReload(); emptyAt = -1f; }
