@@ -18,4 +18,25 @@ namespace RavenfieldController
         public const string Name = "Igla", File = "igla", Piece = "igla";
         public static readonly float[] Outside = { -0.017f, 0.198f, 0.533f };
     }
+
+    // When an enemy takes up his Igla against an aircraft and how often he fires it (EnemyIgla). Locking on and the missile are the game's.
+    internal static class IglaUse
+    {
+        public const float Reach = 500f, Pause = 10f;      // meters; seconds between two shots, of all the enemy's Iglas together
+        public const string Gone = "no missile left", Calm = "he hasn't noticed anyone yet", Other = "it isn't his target", Far = "too far", Close = "his own people are too close to it", Hold = "may not fire yet", Blind = "no clear view",
+            Down = "takes it up", Loading = "loading", Flares = "it drops flares", Locking = "locking on", Flying = "a missile is already on its way", Waiting = "pause after the last shot", Running = "running", Free = "may fire";
+
+        public struct Facts { public bool Any, Noticed, Target, Danger, May, Sees, Up, Loaded, Flares, Locked, Flying, Running; public float Meters, Since; }
+
+        // Another weapon in hand and his aircraft in view: the game would leave him the rifle, as it does for any target the weapon in hand can hurt at all.
+        public static bool Takes(Facts f) { return f.Any && f.Noticed && f.Target && !f.Danger && f.May && f.Sees && !f.Up && f.Meters <= Reach; }
+        // On top of the game's own conditions. air = an aircraft is what he fires at.
+        public static bool Fires(bool air, float meters, float since) { return since >= Pause && (!air || meters <= Reach); }
+        // The first thing that keeps him from firing, for the log.
+        public static string Why(Facts f)
+        {
+            return !f.Any ? Gone : !f.Noticed ? Calm : !f.Target ? Other : f.Meters > Reach ? Far : f.Danger ? Close : !f.May ? Hold : !f.Sees ? Blind : !f.Up ? Down : !f.Loaded ? Loading : f.Flares ? Flares
+                : !f.Locked ? Locking : f.Flying ? Flying : f.Since < Pause ? Waiting : f.Running ? Running : Free;
+        }
+    }
 }

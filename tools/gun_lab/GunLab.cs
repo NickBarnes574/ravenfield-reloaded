@@ -524,6 +524,34 @@ public class GunLab : BaseUnityPlugin
         var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(LocalPlayer.controller.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f;
         foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f), new Vector3(-1.6f, .7f, -2.2f) }) { var at0 = him.CenterPosition(); var turn = Quaternion.Euler(0f, him.controller.FacingDirection() == Vector3.zero ? 40f : Quaternion.LookRotation(him.controller.FacingDirection()).eulerAngles.y, 0f); o.transform.position = at0 + turn * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot("igla-" + (side.z < 0f ? "behind" : side.x < 0f ? "left" : "right")); } Destroy(o.gameObject); if (!him.dead) him.KillSilently();
     }
+    // An enemy with a rifle and an Igla, and your helicopter with you in it, hanging in the air (GUNLAB=igla-heli): at 144 m, at 450 m, at 560 m (he must not fire), and one that is there before he notices anybody.
+    // You stay alive and the helicopter whole; what counts is when he takes the launcher up, when he fires, and the pause until the next shot.
+    IEnumerator IglaHeli(Vector3 from)
+    {
+        quiet = true; aim = fire = prone = false; W("--- igla-heli"); var me = LocalPlayer.actor; var all = WeaponManager.instance.allWeapons; var hydra = all.First(x => x.prefab != null && x.prefab.name == "Hydra"); var ak = all.First(x => x.prefab != null && x.prefab.name == "AK"); Park(from); var at = stand; var look = facing;
+        var prefab = (GameObject)AccessTools.Method(AccessTools.TypeByName("RavenfieldController.OwnVehicles"), "Prefab").Invoke(null, new[] { SpecOf("blackhawk") }); if (prefab == null) { W("NO PREFAB"); yield break; }
+        foreach (var x in ActorManager.instance.actors.ToList()) if (x != null && x != me && x.aiControlled && !x.dead) x.KillSilently();      // nobody else to aim at
+        if (me.dead) { me.SpawnAt(at + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = ak }); yield return new WaitForSeconds(1f); } try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+        foreach (var t in new[] { new { Name = "144 m", Meters = 144f, Calm = false, For = 45f }, new { Name = "450 m", Meters = 450f, Calm = false, For = 45f }, new { Name = "560 m", Meters = 560f, Calm = false, For = 25f }, new { Name = "144 m, calm for ten seconds", Meters = 144f, Calm = true, For = 45f } })
+        {
+            // the free direction: 20 degrees up, whatever way nothing stands between
+            Vector3 eye = at + Vector3.up * 1.6f, over = Vector3.zero; for (int d = 0; d < 360 && over == Vector3.zero; d += 15) { var p = eye + Quaternion.Euler(-20f, d, 0f) * Vector3.forward * t.Meters; if (!Physics.Linecast(eye, p, 8392705)) over = p; } if (over == Vector3.zero) { W(t.Name + ": NO FREE LINE"); continue; }
+            var heli = Instantiate(prefab, over, Quaternion.identity).GetComponent<Vehicle>(); heli.gameObject.SetActive(true); heli.GetComponent<Rigidbody>().isKinematic = true; yield return new WaitForSeconds(.5f); if (me.IsSeated()) me.LeaveSeat(false); bool sits = me.EnterSeat(heli.seats[0], true); me.health = 1e6f; heli.health = heli.maxHealth = 1e6f;
+            var him = ActorManager.instance.CreateAIActor(1 - GameManager.PlayerTeam()); him.SpawnAt(at + Vector3.up * .3f, Quaternion.LookRotation(Vector3.ProjectOnPlane(over - at, Vector3.up)), new WeaponManager.LoadoutSet { primary = ak, gear1 = hydra }); var ai = (AiActorController)him.controller; ai.CancelPath(true); ai.OverrideDefaultMovement();
+            if (t.Calm) ai.ActivateSlowTargetDetection(0f); else ai.DeactivateSlowTargetDetection(); var w = him.weapons.FirstOrDefault(x => x != null && x.weaponEntry == hydra); if (w == null) { W("no Igla"); yield break; }
+            float s = 0f, shot = -1f; int had = w.ammo; bool up = false, seen = false; W(t.Name + ": you sit in it " + sits + ", he has " + string.Join(", ", him.weapons.Where(x => x != null).Select(x => x.displayName).ToArray()) + ", in hand " + (him.activeWeapon != null ? him.activeWeapon.displayName : "nothing"));
+            while (s < t.For && !him.dead && heli != null)
+            {
+                if (t.Calm && ai.slowTargetDetection && s > 10f) { ai.DeactivateSlowTargetDetection(); W("  " + s.ToString("0.0") + " s: notices"); }
+                if (!seen && ai.HasSpottedTarget()) { seen = true; W("  " + s.ToString("0.0") + " s: has a target, " + ai.target.name); }
+                if (him.activeWeapon == w != up) { up = !up; W("  " + s.ToString("0.0") + " s: " + (up ? "takes the Igla up" : "puts it away")); if (up) yield return Shot("igla-heli-" + t.Meters.ToString("0") + (t.Calm ? "-calm" : "") + "-up"); }
+                if (w.ammo < had) { W("  " + s.ToString("0.0") + " s: FIRES" + (shot >= 0f ? ", " + (s - shot).ToString("0.0") + " s after the last one" : "")); shot = s; yield return Shot("igla-heli-" + t.Meters.ToString("0") + (t.Calm ? "-calm" : "") + "-fires"); } had = w.ammo; yield return null; s += Time.deltaTime;
+            }
+            W(t.Name + ": " + (t.Meters > 500f ? shot < 0f ? "ok, never fired" : "FAILED, fired from too far" : shot >= 0f ? "ok" : "FAILED, never fired") + ", helicopter lost " + (heli != null ? (heli.maxHealth - heli.health).ToString("0") : "everything"));
+            if (!him.dead) him.KillSilently(); me.LeaveSeat(false); Remove(heli); yield return new WaitForSeconds(1f);
+        }
+        me.health = 100f;
+    }
     // Where the left hand is beside the right one, and how far it is off its wrist: both have to be the same after every reload.
     void LeftHand(Weapon w, string when)
     {
@@ -602,6 +630,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("igla")) { guns.Value = true; yield return Igla(from); }
+        if (only != null && only.Split(',').Contains("igla-heli")) { guns.Value = true; yield return IglaHeli(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {

@@ -552,10 +552,14 @@ Number 26, the last of the list. Nick, 2 Jan 2027: "Let's make the Igla". The en
 - By side: an enemy soldier's HYDRA is the Igla, everybody else's the Stinger (`EnemyGuns.Enemy`). You never hold an Igla, so it has no hands of its own, and the weapon list shows the Stinger.
 - Who has one: no army brings the HYDRA by itself (it isn't available by default; none of 31 launchers in the .487 run was one). So on our own maps, single player, one in eight of the enemy's launchers becomes a HYDRA (`EnemyGunModel.AntiAir`, `EnemyGuns.AntiAir`), about four in a mission. Our choice. The game rates it good against armor, all right against aircraft and light vehicles, from up to 600 m, so these soldiers still shoot at tanks and now at helicopters too.
 - On soldiers its grip is where the Stinger's is.
+- Against aircraft (`EnemyIgla.cs`, rules in `IglaUse` in `StingerModel.cs`): by itself the game leaves him the rifle (seen in .560: 45 s, 144 m from a Black Hawk). A soldier only looks for another weapon when the one in his hands can't hurt the target, a rifle counts as good enough against a helicopter, and between equals the first one wins. So his Igla counts as the best weapon against aircraft, and with one in view within 500 m he takes it up, whatever he held when he picked his target. If the crew gets out, he goes back to another weapon. All the enemy's Iglas together fire once in ten seconds. Our choices. The lock (two seconds), the missile and flares stay the game's.
+- A calm enemy notices nobody beyond 100 m by day and 60 m by night, a helicopter neither: that is the game's stealth and stays. Once alerted he sees 500 m.
+- The log: "[Igla] ... takes up his Igla against ...", "... fires at ...", and every ten seconds, or when it changes, why he doesn't ("locking on", "no clear view (X in the way after 12 m)", "he hasn't noticed anyone yet", ...).
+- The game's HYDRA sends its missiles as the game made it: its settings say seven for each shot. Not changed.
 
 Model: `igla.py`, `expig.py`, then `fixfaces.py`, the picture `iconig.py`, pictures `lookig.py`, `sheetig.py`. 7,200 triangles. Shape from photos (named in `igla.py`), no logos.
 
-Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=igla`. To check there: how it lies on an enemy (the box against the shoulder), nothing of the HYDRA left over. On our own map: the log's "[Guns] enemy ...: Igla for the ..." lines, whether a soldier with one shoots at your helicopter, how often he hits, and that flares still shake the missile off.
+Status: carried by three enemies on Mountain Base in .560. The use against aircraft: Implemented, Built, its rules Automated-test verified, UNTESTED IN GAME. `GUNLAB=igla` shows it on a soldier. `GUNLAB=igla-heli` puts you in a Black Hawk in the air, 144, 450 and 560 m from one enemy with a rifle and an Igla, and a fourth time 144 m from one who notices you only after ten seconds: results.txt says when he takes it up, when he fires and the pause, and ok or FAILED for each. Still to check: that flares shake the missile off, and how hard it hits.
 
 ## The Javelin
 

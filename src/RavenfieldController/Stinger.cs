@@ -64,6 +64,7 @@ namespace RavenfieldController
             bool igla = EnemyGuns.Enemy(a);
             if (!Put(w.transform, a.aiControlled, a.aiControlled ? w.thirdPersonScale : 0f, igla)) throw new Exception("not the launcher we know: " + w.name);
             w.displayName = igla ? I.Name : M.Name; var p = igla ? His : Picture; if (p != null) w.uiSprite = p;
+            if (igla) EnemyIgla.Add(w, a);
             if (a.aiControlled) return;
             Renderer[] copy; if (a.weaponImposterRenderers != null && a.weaponImposterRenderers.TryGetValue(w, out copy)) foreach (var r in copy) if (r != null) Put(r.transform, true, w.thirdPersonScale);
             var t = new Tube { W = w, Right = Binoculars.Find(w.transform, false), Left = Binoculars.Find(w.transform, true) };

@@ -86,6 +86,15 @@ static class JavelinTests
         var ig = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + IglaModel.File + ".bin"))); var ip = ig.Pieces[IglaModel.Piece]; zs = Enumerable.Range(0, ip.Count).Select(i => ip.Pos[i * 3 + 2]).ToArray();
         check(ig.Pieces.Count == 1 && ig.Colors.Count * 2 * 9 <= 512 && Math.Abs(zs.Max()) < 0.01f && Math.Abs(zs.Min() + 1.70f) < 0.01f && ip.Tris.Length / 3 < 9000, "Igla: one piece, 1.70 m long");
         check(Enumerable.Range(0, 31).Count(EnemyGunModel.AntiAir) == 4 && EnemyGunModel.AntiAir(2), "Igla: four of 31 launchers, the first one early");
+        // When he uses it: every reason in its order, and only with all of them gone does he take it up or fire.
+        var good = new IglaUse.Facts { Any = true, Noticed = true, Target = true, May = true, Sees = true, Up = true, Loaded = true, Locked = true, Meters = 144f, Since = 99f }; var no = new Func<Func<IglaUse.Facts, IglaUse.Facts>, string>(c => IglaUse.Why(c(good)));
+        check(IglaUse.Why(good) == IglaUse.Free && no(x => { x.Any = false; x.Noticed = false; return x; }) == IglaUse.Gone && no(x => { x.Noticed = x.Target = false; return x; }) == IglaUse.Calm && no(x => { x.Target = x.Sees = false; return x; }) == IglaUse.Other
+            && no(x => { x.Meters = 501f; return x; }) == IglaUse.Far && no(x => { x.Danger = true; return x; }) == IglaUse.Close && no(x => { x.May = false; return x; }) == IglaUse.Hold && no(x => { x.Sees = x.Up = false; return x; }) == IglaUse.Blind
+            && no(x => { x.Up = x.Locked = false; return x; }) == IglaUse.Down && no(x => { x.Loaded = x.Locked = false; return x; }) == IglaUse.Loading && no(x => { x.Flares = true; x.Locked = false; return x; }) == IglaUse.Flares && no(x => { x.Locked = false; return x; }) == IglaUse.Locking
+            && no(x => { x.Flying = true; return x; }) == IglaUse.Flying && no(x => { x.Since = 3f; return x; }) == IglaUse.Waiting && no(x => { x.Running = true; return x; }) == IglaUse.Running, "Igla: why he doesn't fire, in order");
+        var rifle = good; rifle.Up = rifle.Loaded = rifle.Locked = false; var blind = rifle; blind.Sees = false; var out_ = rifle; out_.Meters = 501f; var calm = rifle; calm.Noticed = false;
+        check(IglaUse.Takes(rifle) && !IglaUse.Takes(good) && !IglaUse.Takes(blind) && !IglaUse.Takes(out_) && !IglaUse.Takes(calm), "Igla: taken up for an aircraft in view within 500 m");
+        check(IglaUse.Fires(true, 500f, 10f) && !IglaUse.Fires(true, 501f, 99f) && !IglaUse.Fires(true, 100f, 9f) && IglaUse.Fires(false, 550f, 10f), "Igla: one shot in ten seconds, aircraft up to 500 m");
 
         Console.WriteLine("JavelinTests: " + run + " checks, " + failed + " failed"); return failed;
     }
