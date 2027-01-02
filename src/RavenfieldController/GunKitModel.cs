@@ -62,7 +62,7 @@ namespace RavenfieldController
     {
         public const string Rail = "rail", FrontPost = "AR-15 front sight", M14 = "M14", Thread = "5.56 thread", Stanag = "STANAG magazine well", BufferTube = "buffer tube", M4Barrel = "M4 barrel", M249Parts = "M249", OwnPaint = "paint of its own";
         // What pistols have, the same on every one of them (Nick, 1 Jan 2027: "pistol attachments ... will be different than rifle attachments").
-        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240", M16Parts = "M16", Mk18Parts = "Mk 18", ScarParts = "SCAR-H", M24Parts = "M24", ValParts = "AS Val", SaigaParts = "Saiga-12", SvdParts = "SVD", RpdParts = "RPD", PmParts = "Makarov", M32Parts = "M32", PkmParts = "PKM", ShmelParts = "Shmel";
+        public const string PistolRail = "pistol rail", PistolSlide = "sight seat on the slide", PistolThread = "9 mm thread", M17Parts = "M17", AkParts = "AK", M107Parts = "M107", Mp5Parts = "MP5", SkParts = "Skorpion", MossParts = "590A1", At4Parts = "AT4", RpgParts = "RPG-7", M240Parts = "M240", M16Parts = "M16", Mk18Parts = "Mk 18", ScarParts = "SCAR-H", M24Parts = "M24", LawParts = "M72", ValParts = "AS Val", SaigaParts = "Saiga-12", SvdParts = "SVD", RpdParts = "RPD", PmParts = "Makarov", M32Parts = "M32", PkmParts = "PKM", ShmelParts = "Shmel";
         public const string Russian = "Russian side rail";                         // the rail on the left of the AK, the SVD, the RPD and the PKM, and the small things made for all of them
         public string Id, Name, Model, Setting;                                    // Model: the pieces only this gun has
         public string Also;                                                        // another gun's model file, for the pieces both have alike
@@ -93,6 +93,8 @@ namespace RavenfieldController
         public float RestX, RestY, RestZ;                                          // a big gun is held lower and further away while you don't aim, metres
         public float FingerBack, FingerUp;                                         // where the right hand's trigger finger lies on the game's body, metres; for GunPart.HandTilt
         public float LoadFront;                                                    // how far its magazine goes in ahead of where the animations under it put theirs, metres: the left hand follows while it loads
+        public bool Light;                                                         // a launcher small enough for anyone: takes one gear place, and in Spec Ops the place of a second gun
+        public float Opens;                                                        // its "barrel_" piece is pushed in by this much, metres, until you pull it out while it comes up (TubeOpen)
         public bool Small;                                                         // no bigger than a pistol: the customize screen looks from as close
         // A pump gun: its forend, with all that hangs on it, rides on the Pull; the magazine is a tube of its own and rounds go in one at a time, from the game's
         // piece "Shell". BoltBack: how far the bolt runs back with it at most. PortUp: how high the game's hand brings a round to the open port, over our bore.
@@ -751,6 +753,32 @@ namespace RavenfieldController
                 Pair("Desert", "shmel:holo,shmelmuzzle,shmel,none,none,shmelround,shmelsling,tan,own"),
             },
         };
+        // The small one every role can carry (Nick, 2 Jan 2027: "Let's do all of them", of our list). On the DAGGER's hands, rocket and sound as the AT4, thrown away after one
+        // shot, with a place of its own in the lists. Light: one gear place instead of two, and in Spec Ops it goes on the back in place of a second gun. Its back tube is pulled
+        // out as it comes up (Opens), and only then its sights stand. They lie over the middle of the tube, so the line of sight does too.
+        public static readonly GunSpec LAW = new GunSpec
+        {
+            Id = "law", Name = "M72 LAW", Tag = "ANTI ARMOR", Model = "law", Setting = "GunLaw", Prefab = OwnPrefab + "M72 LAW", Carrier = "SMAW", SecondPrefab = "SMAW", SoundFrom = "SMAW", Body = "Smaw", Always = true, OwnFirst = true, NoSightSteps = true, OwnColors = true, Light = true, Opens = 0.251f,
+            Mounts = new[] { Rail, LawParts, OwnPaint }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "laser", "light", "both", "left", "right", "holomag", "specter", "combat", "scope", "art", "m3a", "mk5", "atacr" },
+            Plain = "lawirons,lawmuzzle,law,none,none,lawround,lawstop,own,own", QuietMuzzle = null, Painted = new[] { "tube", "tube2" },
+            Top = 0.061f, SightAt = -0.266f, SecondEnd = 0f, StageFront = 0.27f,      // z = 0 is the muzzle, so everything lies behind it
+            Magazine = "Smaw Rocket Container", Pull = "", BodyScale = 0.624f, SeatY = -0.450f, SeatZ = 0f, BoreAtAim = -0.0579f, BoreAside = 0.0421f, LeftUp = 0.085f, RightUp = 0.115f, FrontIron = new string[0],
+            TopPiece = "top_rail", RearUp = "rear_up", RearDown = "rear_down", Rear = 0.881f, CamoFrom = -0.88f,
+            Rails = new Dictionary<string, GunRails> { { "law", new GunRails { UnderOut = 0.040f, SideOut = 0.040f, End = 0f } } },
+            Rocket = new GunRocket { Blast = 250f, BlastRange = 5.5f, Zero = 150f, Thrown = true },
+            Shots = new GunShots
+            {
+                Damage = 850f, Balance = 400f, Push = 400f, Speed = 200f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 60f, Auto = false, Reach = 300f,
+                Rounds = 1, Spare = 1, Resupply = 1, Reload = 2.7f, Raise = 0.7f, Kick = 0.8f, KickRandom = 0.1f, Snap = 0.1f, SnapTime = 0.5f, SnapSpeed = 4f,
+                Spread = 0.0015f, Gain = 0f, MaxHip = 0f, MaxAim = 0f, Stay = 0.3f, Calm = 0.5f,
+            },
+            Ready = new[]
+            {
+                Pair("Standard", "law:lawirons,lawmuzzle,law,none,none,lawround,lawstop,own,own"),
+                Pair("With a red dot", "law:micro,lawmuzzle,law,none,none,lawround,lawstop,own,own"),
+                Pair("Desert", "law:holo,lawmuzzle,law,none,none,lawround,lawstop,tan,own"),
+            },
+        };
         // The same on both barrels. Below: a grip where the left hand is.
         static GunRails M240Rails() { return new GunRails { UnderOut = 0.070f, SideOut = 0.037f, End = 0.298f, UnderEnd = 0.290f, HandBack = -0.215f }; }
         static GunRails MossRails(string barrel, string guard) { return new GunRails { UnderOut = 0.060f, SideOut = 0.030f, End = 0.325f, Barrel = barrel, Guard = guard }; }      // the end is not the rail's (0.278): so a light or laser clears the hand behind it
@@ -816,7 +844,7 @@ namespace RavenfieldController
         };
         // The same on both barrels. Below: a grip where the left hand is, 60 mm ahead of where it holds the M4.
         static GunRails M32Rails() { return new GunRails { UnderOut = 0.040f, SideOut = 0.036f, End = 0.184f, HandBack = -0.060f }; }
-        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240, M16, SVD, RPD, PM, M32, PKM, MK18, VAL, SCAR, SAIGA, SHMEL, M24 };
+        public static readonly GunSpec[] All = { M4, M21, M249, M17, AK, M107, MP5, Skorpion, M590, AT4, RPG7, M240, M16, SVD, RPD, PM, M32, PKM, MK18, VAL, SCAR, SAIGA, SHMEL, M24, LAW };
     }
 
     // One piece of a build: its name in the gun's or the shared model file, where it goes (metres), how far it is turned around the bore.
@@ -858,6 +886,14 @@ namespace RavenfieldController
         public bool Thrown;                                                        // one shot a tube: a reload throws it away and takes up the next (TubeSwap)
         // How far up it has to leave to come down on the line of sight there, degrees. fall: what pulls it down, m/s2.
         public static float Rise(float speed, float fall, float metres) { return speed <= 0f ? 0f : (float)(0.5 * Math.Asin(Math.Min(1.0, fall * metres / (speed * speed))) * 180.0 / Math.PI); }
+    }
+
+    // A launcher of two tubes, pulled apart as it comes up (GunSpec.Opens). Pure numbers: seconds since it began to come up.
+    internal static class TubeOpen
+    {
+        public const float From = 0.25f, To = 0.45f;
+        public static float Out(float t) { float k = Math.Max(0f, Math.Min(1f, (t - From) / (To - From))); return k * k * (3f - 2f * k); }      // 0 = closed, 1 = pulled out
+        public static bool Sights(float t) { return t >= To; }                     // they spring up once it is open
     }
 
     // The reload of a launcher that is thrown away. It starts as the game's own reload, which lowers the muzzle; then tube and hands go down out of
@@ -1020,6 +1056,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Sight, Id = "skirons", Name = "Skorpion iron sights", Mount = GunSpec.SkParts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = -0.015f, Raise = -0.05f, Text = "A small notch and a post, close over the gun. Good to about 50 meters." },
             new GunPart { Slot = GunSlot.Sight, Id = "at4irons", Name = "AT4 iron sights", Mount = GunSpec.At4Parts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = 0.014f, Raise = -0.05f, Text = "A small ring and a post between two others, set for 200 meters. They fold into the tube under a red dot." },
             new GunPart { Slot = GunSlot.Sight, Id = "shmelirons", Name = "Shmel iron sights", Mount = GunSpec.ShmelParts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = 0.014f, Raise = -0.05f, Text = "A small ring and a post beside the tube, set for 100 meters. They fold down under a red dot." },
+            new GunPart { Slot = GunSlot.Sight, Id = "lawirons", Name = "LAW sights", Mount = GunSpec.LawParts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = 0.045f, Raise = -0.05f, Text = "A peep hole and lines on a clear plate that spring up as you pull the tube open. The long cross is for 150 meters, the lines below it for further away." },
             new GunPart { Slot = GunSlot.Sight, Id = "pgo", Name = "PGO-7 scope", Mount = GunSpec.RpgParts, Zoom = new[] { 2.7f }, Back = 0.077f, Line = 0.020f, Scope = true, Text = "The RPG's own scope, always 2.7 times. The numbers down the middle are hundreds of meters for the standard rocket, the marks beside them help to lead a moving vehicle." },
             new GunPart { Slot = GunSlot.Sight, Id = "rpgirons", Name = "RPG iron sights", Mount = GunSpec.RpgParts, Zoom = new[] { 1.5f }, BuiltIn = true, OnBore = true, Line = 0.002f, Raise = -0.1f, Text = "A notch and a post on top of the tube, set for 200 meters. They lie down under any other sight." },
             new GunPart { Slot = GunSlot.Sight, Id = "m2a1", Name = "M2A1 reflex sight", Mount = GunSpec.M32Parts, Zoom = new[] { 1.5f }, Back = 0.076f, Line = 0.056f, Text = "Made for this gun. The dot is for 100 meters, the lines above and below it for 50 and 150, the small dots between them for 75 and 125." },
@@ -1038,12 +1075,16 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Stock, Id = "rpgsling", Name = "Sling", Mount = GunSpec.RpgParts, Text = "As it comes." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "at4muzzle", Name = "Open tube", Mount = GunSpec.At4Parts, Text = "As it comes." },
             new GunPart { Slot = GunSlot.Muzzle, Id = "shmelmuzzle", Name = "Open tube", Mount = GunSpec.ShmelParts, Text = "As it comes." },
+            new GunPart { Slot = GunSlot.Muzzle, Id = "lawmuzzle", Name = "Open tube", Mount = GunSpec.LawParts, Text = "As it comes." },
             new GunPart { Slot = GunSlot.Barrel, Id = "at4", Name = "84 mm tube", Mount = GunSpec.At4Parts, Text = "One rocket, then you throw it away." },
             new GunPart { Slot = GunSlot.Barrel, Id = "shmel", Name = "93 mm tube", Mount = GunSpec.ShmelParts, Text = "One rocket, then you throw it away." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "law", Name = "66 mm tube", Mount = GunSpec.LawParts, Text = "Pulled open to fire. One rocket, then you throw it away." },
             new GunPart { Slot = GunSlot.Magazine, Id = "at4round", Name = "HEAT rocket", Mount = GunSpec.At4Parts, Text = "In the tube since the factory." },
             new GunPart { Slot = GunSlot.Magazine, Id = "shmelround", Name = "Thermobaric rocket", Mount = GunSpec.ShmelParts, Text = "Made for buildings: it breaks walls and kills behind them. Weak against armor." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "lawround", Name = "HEAT rocket", Mount = GunSpec.LawParts, Text = "Small: for trucks and light armor. A tank takes four." },
             new GunPart { Slot = GunSlot.Stock, Id = "at4stock", Name = "Shoulder stop and sling", Mount = GunSpec.At4Parts, Text = "As it comes." },
             new GunPart { Slot = GunSlot.Stock, Id = "shmelsling", Name = "Sling", Mount = GunSpec.ShmelParts, Text = "As it comes." },
+            new GunPart { Slot = GunSlot.Stock, Id = "lawstop", Name = "Shoulder stop", Mount = GunSpec.LawParts, Text = "As it comes." },
             new GunPart { Slot = GunSlot.Sight, Id = "m590ghost", Name = "Ghost ring sights", Mount = GunSpec.MossParts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = -0.001f, Raise = -0.05f, Text = "A thin ring close to your eye and a blade with an orange face. Quick, with little in the way." },
 
             new GunPart { Slot = GunSlot.Muzzle, Id = "hider", Name = "Flash hider", Mount = GunSpec.Thread, Length = 0.042f, Text = "The standard muzzle." },

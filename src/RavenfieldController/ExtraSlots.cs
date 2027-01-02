@@ -71,7 +71,7 @@ namespace RavenfieldController
         {
             if (e == null) return true;
             if (k == Kind.Grenade) return IsGrenade(e);
-            if (k == Kind.Back) return e.slot == WeaponManager.WeaponSlot.Primary && e.type != Entry.LoadoutType.AntiArmor;
+            if (k == Kind.Back) return e.slot == WeaponManager.WeaponSlot.Primary && e.type != Entry.LoadoutType.AntiArmor || GunKit.Light(e);      // the small launcher too, for any role
             if (k == Kind.Binoculars) return IsBinoculars(e) || (!AnyBinoculars() && e.slot >= WeaponManager.WeaponSlot.Gear);
             return true;
         }

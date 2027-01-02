@@ -44,7 +44,7 @@ namespace RavenfieldController
         {
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
             public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public Vector3[] MarkAt; public Color[] MarkLit; public Vector2 PaneHalf; public bool Window; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
-            public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift; public Binoculars.Arm Right; public Quaternion RightUpper, RightFore; public bool NextUp; public float Swap; public Transform[] Loaded; public Transform Pull, Bolt, ShellOf, ShellOurs; public Vector3 PullRest; public Renderer ShellLook;      // a pump gun (Pumped)
+            public Binoculars.Arm Left; public Quaternion LeftUpper, LeftFore, MagRest; public Transform Mag; public float Lift; public Binoculars.Arm Right; public Quaternion RightUpper, RightFore; public bool NextUp; public float Swap; public Transform[] Loaded; public Transform Slides; public GameObject Springs; public float SlideAt, Opened; public bool WasUp; public Transform Pull, Bolt, ShellOf, ShellOurs; public Vector3 PullRest; public Renderer ShellLook;      // a pump gun (Pumped)
             public Transform[] Bones; public Vector3[] RestAt, WasAt, PutAt; public Quaternion[] RestTurn, WasTurn, PutTurn; public bool Loads; public float Since, U, Mix, Raise; public Vector3 RightAt; public Quaternion RightTurn;      // a rocket from the front (Loading)
                 // the left arm, and how it was left: as long as the animation hasn't moved it, it is done
             public ParticleSystem[] Empties; public float Loading; public bool Thrown, Leans;      // a bolt worked by hand (Worked)
@@ -69,7 +69,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov, the THUMPER our own M32, the GREASER our own PKM, the JOLT-20-S our own Mk 18, the QUICKSILVER our own AS Val, with parts you choose, a SCAR-H, a Saiga-12, a Shmel and an M24 of our own beside them, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps), and the game's remote charge our own C4, with a Claymore beside it, and an M84 stun grenade beside the smoke grenade. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107, the RIPCORD our own MP5, the AUTOMATICO our own Skorpion, the 76 EAGLE our own Mossberg 590A1, the DAGGER our own AT4, the SLAM-R our own RPG-7, the SUPERNOVA our own M240B, the PATRIOT TAC our own M16A4, the RECON LRR our own Dragunov SVD, the M1 GARRET our own RPD, the INGRESS 700 our own Makarov, the THUMPER our own M32, the GREASER our own PKM, the JOLT-20-S our own Mk 18, the QUICKSILVER our own AS Val, with parts you choose, a SCAR-H, a Saiga-12, a Shmel, an M24 and an M72 LAW of our own beside them, the squad leader kit our own binoculars and the frag grenade our own M67 (the enemy throws the RGD-5 on our own maps), and the game's remote charge our own C4, with a Claymore beside it, and an M84 stun grenade beside the smoke grenade. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -99,6 +99,8 @@ namespace RavenfieldController
         }
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
         // The game's gun one of ours stands in for; null = ours are off, or it isn't there.
+        // A launcher of ours that is small enough for anyone to carry, beside what his role brings.
+        internal static bool Light(Entry e) { return e != null && e.prefab != null && GunSpec.All.Any(g => g.Light && g.Prefab == e.prefab.name); }
         public static Entry EntryOf(GunSpec g) { var e = On && WeaponManager.instance != null ? Of(g.Prefab) : null; return e != null && Of(g.Carrier) != null ? e : null; }
         // No army has the HMG by itself and the AK belongs to the enemy's, but ours are yours to take, the Javelin, the C4, the Claymore and the M84 with every army.
         static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Always || Javelin.Is(e) || Gadgets.Is(e) || Flashbang.Is(e)) && !e.hidden; }
@@ -374,6 +376,7 @@ namespace RavenfieldController
             if (gun.RightUp != 0f) f.Right = Arm(w.transform, ".R");
             if (gun.Carrier == GunSpec.M4.Carrier) Steadies(f, e.prefab.transform, original, pull, rest(gun.Pull));
             if (gun.Rocket != null && gun.Rocket.Thrown) { w.reloadAudio = null; f.Pace = 1f; }      // the sound of a rocket going in
+            if (gun.Opens > 0f) { f.Slides = Child(hold, "Reloaded barrel_" + b[GunSlot.Barrel]); var s = Child(hold, "Reloaded " + gun.RearUp); f.Springs = s != null ? s.gameObject : null; if (f.Slides != null) f.SlideAt = f.Slides.localPosition.z; }
             if (b.Part(GunSlot.Stock).HandTilt != 0f) f.Right = Arm(w.transform, ".R");
             if (gun.LoadFront != 0f && mag != null && mag.parent == body) { f.Mag = mag; var still = Child(original, gun.Magazine); f.MagRest = still != null ? still.localRotation : mag.localRotation; }
             guns[w] = f;
@@ -1064,13 +1067,23 @@ namespace RavenfieldController
                 f.Swap += Time.deltaTime; w.transform.localPosition += new Vector3(TubeSwap.Right, -TubeSwap.Down, 0f) * TubeSwap.Away(f.Swap);
                 if (!f.NextUp && TubeSwap.NextUp(f.Swap))
                 {
-                    f.NextUp = true; f.Pace = TubeSwap.UpPace; w.animator.Play("Unholster", 0, 0f); w.animator.Update(0f); if (w.unholsterAudio != null) w.unholsterAudio.Play();      // Update: at once, or the old tube is back in the view for a picture
+                    f.NextUp = true; f.Opened = 0f; f.Pace = TubeSwap.UpPace; w.animator.Play("Unholster", 0, 0f); w.animator.Update(0f); if (w.unholsterAudio != null) w.unholsterAudio.Play();      // Update: at once, or the old tube is back in the view for a picture
                     try { EmptyTubes.Drop(Show(f.B, null, 0, false), "Reloaded mag_" + f.B[GunSlot.Magazine], f.B.Gun.Rear, LocalPlayer.controller.fpCamera.transform); } catch (Exception e) { Plugin.Log.LogWarning("[Guns] empty tube: " + e.Message); }
                 }
             }
             else { f.Swap = 0f; f.NextUp = false; if (r.Thrown) f.Pace = 1f; }
+            if (f.Slides != null) Open(f, held);
             bool full = w.ammo > 0 || f.NextUp; if (f.Bones != null && f.Mix > 0f && held) return;      // the rocket is in the hand (Loading)
             foreach (var x in f.Loaded) if (x != null && x.gameObject.activeSelf != full) x.gameObject.SetActive(full);
+        }
+
+        // Two tubes: pushed together until it has begun to come up, then the back one is pulled out and the sights spring up. Every time you take it out, and for each new tube.
+        static void Open(Fitted f, bool held)
+        {
+            bool up = held && f.W.unholstered; if (!held || f.WasUp && !up) f.Opened = 0f; else f.Opened += Time.deltaTime; f.WasUp = up;
+            if (up && !f.W.reloading) f.Opened = Mathf.Max(f.Opened, TubeOpen.To);      // never half open with a finger on the trigger
+            var at = f.Slides.localPosition; at.z = f.SlideAt + f.B.Gun.Opens * (1f - TubeOpen.Out(f.Opened)); f.Slides.localPosition = at;
+            bool stand = TubeOpen.Sights(f.Opened); if (f.Springs != null && f.Springs.activeSelf != stand) f.Springs.SetActive(stand);
         }
 
         // ---------------------------------------------------------------- the reload of a rocket that goes in from the front (FrontLoad has the moves)

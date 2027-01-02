@@ -234,7 +234,7 @@ namespace RavenfieldController
 
         static int ToolSlot(Actor a, EntryType type)
         {
-            for (int i = 0; i < 5 && i < a.weapons.Length; i++) if (a.weapons[i] != null && a.weapons[i].weaponEntry != null && a.weapons[i].weaponEntry.type == type) return i;
+            for (int i = 0; i < 5 && i < a.weapons.Length; i++) if (a.weapons[i] != null && a.weapons[i].weaponEntry != null && a.weapons[i].weaponEntry.type == type && !GunKit.Light(a.weapons[i].weaponEntry)) return i;      // the small launcher belongs to no role
             return -1;
         }
         static int LauncherSlot(Actor a) { return ToolSlot(a, EntryType.AntiArmor); }
@@ -375,7 +375,7 @@ namespace RavenfieldController
             foreach (int i in prefer)
             {
                 var e = a.weapons[i].weaponEntry;
-                if (e == null || e.type != EntryType.Repair && e.type != EntryType.ResupplyAmmo && e.type != EntryType.ResupplyHealth && e.type != EntryType.AntiArmor) return i;
+                if (e == null || e.type != EntryType.Repair && e.type != EntryType.ResupplyAmmo && e.type != EntryType.ResupplyHealth && (e.type != EntryType.AntiArmor || GunKit.Light(e))) return i;
             }
             return 1;
         }

@@ -415,7 +415,7 @@ namespace RavenfieldController
             foreach (var w in a.weapons)
             {
                 var e = w != null ? w.weaponEntry : null;
-                if (e != null && (e.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor || e.mainRole == Weapon.WeaponRole.RocketLauncher || e.mainRole == Weapon.WeaponRole.MissileLauncher)) return true;
+                if (e != null && !GunKit.Light(e) && (e.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor || e.mainRole == Weapon.WeaponRole.RocketLauncher || e.mainRole == Weapon.WeaponRole.MissileLauncher)) return true;
             }
             return false;
         }

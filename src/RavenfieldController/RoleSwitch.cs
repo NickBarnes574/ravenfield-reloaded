@@ -131,7 +131,7 @@ namespace RavenfieldController
             for (int i = 0; i < 5 && i < a.weapons.Length; i++)
             {
                 var e = a.weapons[i] != null ? a.weapons[i].weaponEntry : null; if (e == null) continue;
-                if (IsGun(j) ? i == gunAt[(int)j] && e == gunOf[(int)j] : j == SquadJob.AntiTank ? e.type == EntryType.AntiArmor
+                if (IsGun(j) ? i == gunAt[(int)j] && e == gunOf[(int)j] : j == SquadJob.AntiTank ? e.type == EntryType.AntiArmor && !GunKit.Light(e)
                     : j == SquadJob.Support ? e.type == EntryType.ResupplyHealth || e.type == EntryType.ResupplyAmmo : j == SquadJob.Engineer && e.type == EntryType.Repair) l.Add(i);
             }
             return l;

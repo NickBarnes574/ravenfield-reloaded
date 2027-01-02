@@ -89,7 +89,7 @@ namespace RavenfieldController
         {
             var lo = LoadoutUi.instance; var kind = KindOf(slot);
             var w = slot == LoadoutRules.Primary || slot == LoadoutModel.Back ? lo.primaryWeaponSelection : slot == LoadoutRules.Secondary ? lo.secondaryWeaponSelection : lo.gearWeaponSelection;
-            return BuildItems(w, e => ExtraSlots.Accepts(kind, e), InSlot(slot), true, out tagOrder);
+            return BuildItems(w, e => ExtraSlots.Accepts(kind, e), InSlot(slot), true, out tagOrder, slot == LoadoutModel.Back);
         }
 
         // What else picking this changes (large gear, moved or removed gear), from the game's own rules.
@@ -134,9 +134,15 @@ namespace RavenfieldController
         // Every weapon the game's picker w would list (its slot type and tags), as browser items, NOTHING first.
         // Hidden and tale weapons stay out. Weapons the team's rules remove are Restricted when markRestricted,
         // else they get a Note (preset editing: a preset may hold weapons another army can use).
-        internal static List<EquipItem> BuildItems(WeaponSelectionUi w, Func<Entry, bool> accept, Entry equipped, bool markRestricted, out List<string> tagOrder)
+        internal static List<EquipItem> BuildItems(WeaponSelectionUi w, Func<Entry, bool> accept, Entry equipped, bool markRestricted, out List<string> tagOrder, bool back = false)
         {
             var tagged = WeaponManager.GetWeaponTagDictionary(w.slot, w.defaultTags, out var tags, false, GameManager.AllowTaleContent());
+            // The place for a second gun also takes the small launchers, which the game lists with the gear.
+            if (back) foreach (var g in GunSpec.All.Where(x => x.Light))
+            {
+                var e = GunKit.EntryOf(g); if (e == null) continue;
+                if (!tagged.ContainsKey(g.Tag)) tagged[g.Tag] = new List<Entry>(); if (!tagged[g.Tag].Contains(e)) tagged[g.Tag].Add(e); if (!tags.Contains(g.Tag)) tags.Add(g.Tag);
+            }
             var items = new List<EquipItem>();
             var byEntry = new Dictionary<Entry, EquipItem>();
             var favSet = Favs;

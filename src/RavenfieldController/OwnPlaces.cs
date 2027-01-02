@@ -37,7 +37,7 @@ namespace RavenfieldController
             foreach (var g in GunSpec.All.Where(x => x.OwnPlace))
             {
                 var from = game.FirstOrDefault(e => e.prefab.name == g.Carrier); if (from == null) { Plugin.Log.LogWarning("[Guns] no place for the " + g.Name + ": the game has no " + g.Carrier); continue; }
-                var e2 = Copy(from, g.Prefab, g.Name, new[] { g.Tag }); list.Add(e2); made.Add(e2);
+                var e2 = Copy(from, g.Prefab, g.Name, new[] { g.Tag }); if (g.Light) e2.slot = WeaponManager.WeaponSlot.Gear; list.Add(e2); made.Add(e2);
             }
             Mine(game, list); Flash(game, list);
             var c = ScriptableObject.CreateInstance<WeaponCollection>(); c.name = "Reloaded weapons"; c.hideFlags = HideFlags.DontUnloadUnusedAsset; c.weapons = list.ToArray();

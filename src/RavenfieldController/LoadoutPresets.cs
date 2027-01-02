@@ -50,6 +50,7 @@ namespace RavenfieldController
         public string NotAllowedReason = "";
         public bool Grenade, Binoculars;     // fits the mod's extra slots
         public bool Launcher;                // anti-tank: comes with a job in Spec Ops, never as a second weapon
+        public bool Light;                   // but this launcher is small enough for anyone
         public object Ref;
     }
 
@@ -174,7 +175,7 @@ namespace RavenfieldController
         {
             if (slot == Grenade) return w.Grenade;
             if (slot == Binoculars) return w.Binoculars;
-            if (slot == Back) return w.Kind == SlotKind.Primary && !w.Launcher;
+            if (slot == Back) return w.Kind == SlotKind.Primary && !w.Launcher || w.Light;
             if (slot == Gear1) return w.Kind == SlotKind.Gear;   // the game moves large gear out of gear 3
             return LoadoutRules.Eligible(slot, w.Kind);
         }

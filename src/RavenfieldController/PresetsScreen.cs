@@ -138,7 +138,7 @@ namespace RavenfieldController
                 var w = new PresetWeapon
                 {
                     Name = e.name ?? "", Pack = WeaponPicker.SourceName(e), WorkshopId = WorkshopId(e), Kind = (SlotKind)(int)e.slot,
-                    Launcher = e.type == Entry.LoadoutType.AntiArmor, Grenade = ExtraSlots.Accepts(ExtraSlots.Kind.Grenade, e), Binoculars = ExtraSlots.Accepts(ExtraSlots.Kind.Binoculars, e), Ref = e,
+                    Launcher = e.type == Entry.LoadoutType.AntiArmor, Light = GunKit.Light(e), Grenade = ExtraSlots.Accepts(ExtraSlots.Kind.Grenade, e), Binoculars = ExtraSlots.Accepts(ExtraSlots.Kind.Binoculars, e), Ref = e,
                 };
                 bool ok = true;
                 if (canUse != null && GameManager.instance != null) { try { ok = (bool)canUse.Invoke(null, new object[] { e }); } catch { } }

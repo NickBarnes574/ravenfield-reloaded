@@ -152,7 +152,7 @@ namespace RavenfieldController
                 PresetWeapon pw;
                 return byRef.TryGetValue(e, out pw) && Presets.EditorAccepts(slot, pw, large && slot != Presets.Gear2);
             };
-            var items = WeaponPicker.BuildItems(w, accept, equipped, false, out var tagOrder);
+            var items = WeaponPicker.BuildItems(w, accept, equipped, false, out var tagOrder, slot == Presets.Back);
             items[0].Equipped = draft.Stored[slot] && draft.Items[slot] == null;   // NOTHING only when the slot is empty, not missing
             string missing = draft.Items[slot] != null && current == null ? "  ·  saved: " + draft.Items[slot].Name + " (missing)" : "";
             PresetSlotBrowser.Instance.Show(Presets.SlotTitle(slot, false, ExtraSlots.Three), draft.Name + "  ·  in preset: " + (draft.Items[slot] != null ? draft.Items[slot].Name : "nothing") + missing,

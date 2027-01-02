@@ -120,7 +120,7 @@ static class PresetTests
         // Spec Ops has three weapon slots, a battle has gear instead of the one on your back
         Eq("0,1,5,6,7", string.Join(",", Enumerable.Range(0, LoadoutPreset.SlotCount).Where(x => Presets.SlotOn(x, true, true, true)).Select(x => x.ToString()).ToArray()), "Spec Ops slots");
         Eq("0,1,2,3,4,5,6", string.Join(",", Enumerable.Range(0, LoadoutPreset.SlotCount).Where(x => Presets.SlotOn(x, true, true, false)).Select(x => x.ToString()).ToArray()), "battle slots");
-        Eq(true, Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Primary }) && !Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Primary, Launcher = true }) && !Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Secondary }), "on the back: long guns, no launchers");
+        Eq(true, Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Primary }) && !Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Primary, Launcher = true }) && !Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Secondary }), "on the back: long guns, no launchers"); Eq(true, Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Gear, Launcher = true, Light = true }) && Presets.Fits(Presets.Gear1, new PresetWeapon { Kind = SlotKind.Gear, Launcher = true, Light = true }) && !Presets.Fits(Presets.Back, new PresetWeapon { Kind = SlotKind.Gear }), "on the back: the small launcher too");
         var lines = Presets.UnavailableLines(mixed, Presets.Check(mixed, find, current, true, true), i => "MEDKIT");
         Eq(1, lines.Count, "one confirm line");
         Eq("GEAR 3: Ghost Gun  -  Not installed (Old Pack, Workshop 999). Keeps MEDKIT.", lines[0], "confirm line");

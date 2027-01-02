@@ -204,7 +204,7 @@ namespace RavenfieldController
         }
 
         // What a soldier of the squad can use. Launchers belong to the anti-tank soldier's job.
-        bool ForHim(EquipItem i) { var e = i.Ref as Entry; return i.Nothing || e != null && e.usableByAi && !i.Restricted && e.type != Entry.LoadoutType.AntiArmor; }
+        bool ForHim(EquipItem i) { var e = i.Ref as Entry; return i.Nothing || e != null && !i.Restricted && (e.usableByAi && e.type != Entry.LoadoutType.AntiArmor || GunKit.Light(e)); }
         Sprite Picture(Entry e) { var b = who != null && e != null ? BuildOf(e) : null; return b != null ? GunStage.Picture(b) : WeaponPicker.SpriteOf(e); }
 
         // ---------------------------------------------------------------- the list

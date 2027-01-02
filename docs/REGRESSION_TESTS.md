@@ -1230,3 +1230,13 @@ Death (Hud > DeathCard on):
 - [ ] Leave the house after the warning: no shot, and he takes his rifle again
 - [ ] The rocket breaks the wall wider than an RPG does, and nobody of his own side stands in it
 - [ ] In the open he never fires it at you
+
+## The M72 LAW
+
+- [ ] Taking it out: the back tube slides out, then the sights spring up; both hands stay on the tube
+- [ ] After the shot the tube is thrown away and the next one is pulled open
+- [ ] A tank takes four, an APC two; the AT4 still takes two and one
+- [ ] Spec Ops: it is in the second gun's list for every role, yours and a squadmate's; the AT4 is not
+- [ ] A soldier with a LAW on the back takes over the anti-tank role, and gives it back: both launchers are where they belong
+- [ ] A saved loadout with a LAW on the back comes back as it was saved
+- [ ] Battles: it takes one gear place, so a second gear item still fits
