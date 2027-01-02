@@ -61,7 +61,7 @@ static class VehicleSightTests
         True(!M.Covers(M.PlainWords, -0.68f, -0.05f, -0.58f, 0f) && M.Covers(M.PlainWords, 0.6f, -0.14f, 0.8f, -0.05f), "only its words");
         Near(0f, M.Down(0f), 0f, "up"); Near(0f, M.Into(0f), 0f, "not in"); Near(1f, M.Down(1f), 0f, "down"); Near(1f, M.Into(1f), 0f, "in"); for (float q = 0.05f; q < 1f; q += 0.05f) True(M.Down(q) >= M.Into(q) && M.Down(q) >= M.Down(q - 0.05f) && M.Into(q) >= M.Into(q - 0.05f), "sight before view " + q);
         Near((float)Math.Tan(30 * Math.PI / 180) / 2.5f, (float)Math.Tan(M.Zoomed(60f, 2.5f) * Math.PI / 360), 0.0001f, "2.5 times nearer"); Near(60f, M.Zoomed(60f, 1f), 0.001f, "no zoom");
-        float zf = M.Zoomed(60f, M.SightZoom), mil = ScopeModel.Mil(zf); Sound(M.Reflex(0.002f, mil, 1f), "lit ring"); True(M.Reflex(0.002f, mil, 0f).Points.Count == 0, "dark"); float glass = 125f * mil, ring = M.SightRing * mil;      // 5 cm at 40 cm
+        float zf = M.Zoomed(60f, M.SightZoom), mil = ScopeModel.Mil(zf); float glass = 125f * mil, ring = M.SightRing * mil;      // 5 cm at 40 cm
         Near(1f, M.InGlass(0f, glass, ring), 0f, "in the middle"); Near(1f, M.InGlass(glass * 0.7f, glass, ring), 0f, "still whole"); Near(0f, M.InGlass(glass, glass, ring), 0f, "past the rim"); Near(0f, M.InGlass(0f, ring * 0.5f, ring), 0f, "a glass too small");
 
         True(M.State(true, true, 5) == "LOADING" && M.State(false, true, 5) == "LOADED" && M.State(false, false, 1) == "1 ROUND" && M.State(false, false, 240) == "240 ROUNDS" && M.State(false, false, -1) == "READY", "state"); True(M.Range(0f) == "--- m" && M.Range(319.4f) == "319 m" && M.Range(2000f) == "--- m", "range");

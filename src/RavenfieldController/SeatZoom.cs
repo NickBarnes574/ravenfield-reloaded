@@ -17,9 +17,11 @@ namespace RavenfieldController
         {
             if (seat == null || cam == null || cam != seat.camera || cam == seat.thirdPersonCamera || gun != null && (gun.aimCamera == cam || gun.overrideCamera == cam)) { Leave(); return; }
             if (cam != eye) { Leave(); eye = cam; normal = written = cam.fieldOfView; sighted = HasSight(seat); } else if (!Mathf.Approximately(cam.fieldOfView, written)) normal = cam.fieldOfView;      // somebody else set it
-            var a = LocalPlayer.actor; Raised = Mathf.MoveTowards(Raised, a != null && a.IsAiming() && !MenuNav.MenuMode ? 1f : 0f, Time.deltaTime / (sighted ? M.SightTime : M.ZoomTime));
+            var a = LocalPlayer.actor; Raised = Mathf.MoveTowards(Raised, Wants(a) ? 1f : 0f, Time.deltaTime / (sighted ? M.SightTime : M.ZoomTime));
             written = CameraModel.FirstFov(CameraSettings.Of(seat.vehicle), normal, M.Zoomed(normal, sighted ? M.SightZoom : M.PilotZoom), cam.aspect, sighted ? M.Into(Raised) : Mathf.SmoothStep(0f, 1f, Raised)); cam.fieldOfView = written;
         }
+        // Not Actor.IsAiming: that lets go while a weapon is being changed or loaded, and the sight swung up and down again in the middle of a fight (run of 0.85.20.586).
+        static bool Wants(Actor a) { return a != null && a.controller != null && !a.fallenOver && !MenuNav.MenuMode && a.controller.Aiming(); }
         static void Leave() { if (eye != null) eye.fieldOfView = normal; eye = null; Raised = 0f; }
 
         // A pilot with a real sight on the roof (HeliSpec.SightR): it comes down first, then the view goes into it.

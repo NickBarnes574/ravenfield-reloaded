@@ -55,9 +55,9 @@ namespace RavenfieldController
             }
         }
 
-        public void Dot(float x, float y, float r, float[] c, float a = 1f)
+        public void Dot(float x, float y, float r, float[] c, float a = 1f, int N = 14)
         {
-            const int N = 14; int m = Put(x, y, c, a), first = Points.Count;
+            int m = Put(x, y, c, a), first = Points.Count;
             for (int i = 0; i < N; i++) { double t = i * Math.PI * 2 / N; float s = (float)Math.Cos(t), u = (float)Math.Sin(t); Put(x + s * r, y + u * r, c, a); Put(x + s * (r + Soft), y + u * (r + Soft), c, 0f); }
             for (int i = 0; i < N; i++) { int p = first + i * 2, q = first + (i + 1) % N * 2; Triangles.Add(m); Triangles.Add(p); Triangles.Add(q); Quad(p, p + 1, q + 1, q); }
         }

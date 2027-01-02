@@ -264,6 +264,11 @@ static class VehiclePartsTests
             check("cars: " + c.Id + ", no axle is without its share of the weight", Math.Abs(lean) < .01f && Math.Abs(weight.Z) < .35f); check("cars: " + c.Id + ", its weight is low for its track, " + weight.Y.ToString("0.00") + " m", weight.Y > .4f && weight.Y <= c.WheelX * .92f);
             check("cars: " + c.Id + ", a push at one end does not throw the other up", far.X > .9f && far.Y > 0f && far.Z > 0f); check("cars: " + c.Id + ", its springs reach 7 cm down", (c.Spring + c.WheelR) * .098f > .07f);
         }
+        foreach (var c in VehicleSpec.All) if (c.Car && !c.Sled)
+        {
+            float flat = 132f * c.Pull, kmh = 0f; for (int i = 0; i < 6000; i++) kmh += (flat * c.Throttle(kmh, flat) - kmh) * .3f * .02f;
+            check("cars: " + c.Id + " ends at its real top speed, " + kmh.ToString("0") + " km/h", c.TopKmh > 0f && Math.Abs(kmh - c.TopKmh) < 1f); check("cars: " + c.Id + " pulls as before at half speed", c.Throttle(c.TopKmh * .5f, flat) == 1f);
+        }
         check("cars: a front passenger shoots out at his side and to the back, not through the glass or across the driver", VehicleSpec.PastGlass(60f, 1) && VehicleSpec.PastGlass(-60f, -1) && VehicleSpec.PastGlass(-150f, 1) && !VehicleSpec.PastGlass(0f, 1) && !VehicleSpec.PastGlass(30f, 1) && !VehicleSpec.PastGlass(-60f, 1) && !VehicleSpec.PastGlass(60f, 0));
         check("cars: the jeep's glass leans towards its driver, and folded on the hood there is none before him", j.GlassAhead(P(-.3f, 1.6f, -.3f)) < j.GlassAhead(P(-.3f, 1.35f, -.3f)) && jg.GlassAhead(P(-.3f, 1.5f, -.3f)) > 50f);
         var six = new VehicleSpec { Car = true, Axles = new[] { 2.2f, -.8f, -2.2f }, WheelX = 1f, Windows = new VehicleWindow[0] }; s = new VehicleState(six); s.Wear(V.Wheel4, K.Shell, 0); check("cars: six wheels: one less hurts less, three and it lies there", s.Wheel.Length == 6 && s.Pace > .6f && s.Wear(V.Wheel1, K.Shell, 0) == "Middle left wheel off" && s.Drives(1) && s.Wear(V.Wheel0, K.Shell, 0) != null && !s.Drives(1) && six.WheelAt(4).X == 1f && six.WheelAt(4).Z == -.8f && s.Wear(V.Wheel7, K.Shell, 0) == null);
