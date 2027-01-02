@@ -36,7 +36,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/apache.bin`, `cobra.bin` | `expatk.py apache` or `supercobra`, folder `apache-supercobra` in the same place, then `fixcar.py`. `binlookatk.py` shows the file, `boxes.py` the boxes over it |
 | `assets/weapons/apache_in.bin`, `cobra_in.bin` | `inside.py apache` or `supercobra`, same folder (no `fixcar.py`): the detailed cockpits (`rich.py`: lettering, dials, screens; `more.py`: what each one has of its own) |
 | `assets/weapons/mi24_in.bin` | `inside.py hind_in` in source/mi24-ah6 (no `fixcar.py`): the Mi-24's detailed cockpits for pilot and gunner (`hind_in.py`), after stills of the Mi-24P in Digital Combat Simulator. `binseat.py` shows what a seat sees from both files. The plain cockpit others see is the piece `cabin` in `mi24.bin` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird` (`vehicle-<Id>` for the next ones) |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird` (`vehicle-<Id>` for the next ones); `plane-an26`, `plane-a10` |
 
 ## Where it appears
 
@@ -231,6 +231,10 @@ Fans in the cockpit: `Fans` (middle of the blades, turned right and down) and th
 A camera that leads missiles, without a gun (Little Bird): a `HeliNose` without `Gun`, with `Who` (the seat) and, if there is a screen in the cockpit, `Screen` (its corners from the lower left round to the upper left). The screen shows the live picture while the player sits there and looks at his cockpit (`CameraScreen`, 400 x 300, every fourth frame, no shadows); aiming shows it full size in the seat's `SightStyle`. Pieces: `sightN` and `missile`, no `gunN`.
 
 With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunner is `VehiclePart.Gunner` and has no door gun; if he flies on, `SecondPilot = VehiclePart.Gunner`. Pieces: `gunN` (zero on the axis it tips about, barrel along z); if there are any `gunT` (only turns, zero in `Turns`), `sightN` (the ball with the sight, zero in `Sight`) and `missile` (zero in its middle, hangs at every place in `Missiles.At` until it is fired). `Ahead` puts the sight's camera clear of the model: check it at the far end of `Aside` too. Seats within 0.15 m of the middle count as one behind the other. The sight's look is a line in `SightStyle` with the same `Id`.
+
+## The planes that fly past
+
+The An-26 (the enemy's paratroopers, `So06Support`) and the A-10 (your laser-guided strike, `FireSupport`) are not vehicles: `OwnPlanes.Dress` changes the looks of a fresh copy of the game's Skirmish plane, which flies, sounds and removes itself. Only on our own maps; if anything is missing the game's plane flies. A new one is a line in `PlaneModel.cs` and a file with the piece `hull` (zero on the ground it would stand on) and, with propellers, `prop` (zero in the hub, turns about z); at most two propellers, they take over the game's. Look at it with `GUNLAB=plane-an26` or `plane-a10`. Your own flight in by parachute keeps the game's plane; our maps have none.
 
 ## Not there yet
 

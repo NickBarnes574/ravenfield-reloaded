@@ -725,6 +725,7 @@ namespace RavenfieldController
             var prefab = So06Support.Plane();
             if (prefab == null) return false;
             c.Plane = UnityEngine.Object.Instantiate(prefab, c.At, Quaternion.LookRotation(c.From));    // the Skirmish airdrop plane: flies over and removes itself
+            OwnPlanes.Dress(c.Plane, PlaneSpec.A10);
             return c.Plane.GetComponent<AirdropAnimation>() != null;
         }
 

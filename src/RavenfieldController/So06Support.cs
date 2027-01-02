@@ -493,7 +493,7 @@ namespace RavenfieldController
             if (why != null) return why;
             if (!FindDrop(aim, out q, out dir, out why)) return why;
             var p = Plane();
-            if (p != null) UnityEngine.Object.Instantiate(p, q, Quaternion.LookRotation(dir));   // flies itself, own smoke and sound, removes itself after 30 s
+            if (p != null) OwnPlanes.Dress(UnityEngine.Object.Instantiate(p, q, Quaternion.LookRotation(dir)), PlaneSpec.An26);   // flies itself, own smoke and sound, removes itself after 30 s
             drops.Add(new Drop { Point = q, Dir = dir, JumpAt = t + M.JumpAfter });
             Log("paratroopers: plane " + (p != null ? "inbound" : "NOT available, jump without it") + ", drop " + Ground(q, aim).ToString("0") + " m from the last seen position, jump in " + M.JumpAfter + " s");
             return null;
