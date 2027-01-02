@@ -1207,4 +1207,7 @@ Death (Hud > DeathCard on):
 - [ ] Several pictures in a row: the message of the one before is not in the next picture
 - [ ] Turn the controller off and on: Share still works (the log says `[Share] listening on event...` again)
 - [ ] The first start of another build deletes the older build's pictures, and nothing else in BepInEx
-- [ ] * F6 does the same as Share
+- [ ] Hold Share for half a second: "REC" with the time shows top right; the next press stops it and "Recording saved" shows
+- [ ] The recording (`.avi`, same folder) plays with game sound in step with the picture, also across a pause, a death and a map change
+- [ ] Quitting the game while recording keeps the recording
+- [ ] * F6 does the same as Share, tap and hold

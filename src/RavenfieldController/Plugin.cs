@@ -1065,6 +1065,7 @@ namespace RavenfieldController
             if (MenuNav.MenuMode) ControlsScreen.DrawGui();
             menuNav.Draw();
             Tactical.DrawGui();
+            Recorder.Draw();
             Toast.Draw();
             if (!showOverlay.Value) return;
             string text = $"Ravenfield: Reloaded {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +
