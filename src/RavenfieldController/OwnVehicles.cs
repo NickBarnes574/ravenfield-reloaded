@@ -371,6 +371,7 @@ namespace RavenfieldController
             var f = Mounts.Find(transform, "Reloaded ammunition fire"); ammoFire = f != null ? f.GetComponent<ParticleSystem>() : null;
             if (main != null && s.RoofGunMount != null && v.seats[1].weapons.Length > 0) { var w = v.seats[1].weapons[0] as MountedStabilizedTurret; if (w != null) roofGun = w.bearingTransform.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Reloaded") && (r.transform.IsChildOf(w.pitchTransform) || r.name == "Reloaded head")).ToArray(); }
             had = main != null ? main.configuration.ammo : 0; if (s.Radar) FindRadar();
+            if (main != null) { float off = Quaternion.Angle(main.pitchTransform.parent.rotation, main.bearingTransform.rotation); if (off > 1f) Plugin.Log.LogWarning("[Vehicles] " + s.Name + ": its gun hangs " + off.ToString("0") + " degrees crooked, soldiers can't aim it"); }
         }
         void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); Lost(); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
 
