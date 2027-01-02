@@ -29,7 +29,7 @@ W = bpy.data.worlds.new('w'); sc.world = W; W.use_nodes = True; bg = W.node_tree
 cam = bpy.data.cameras.new('c'); co = add('c', cam); sc.camera = co
 eye, to, cam.angle = (Vector((-2.6, -6.2, 2.3)), Vector((.75, 0, .75)), math.radians(46)) if view == 'wide' else (Vector((-.6, -4.4, 2.0)), Vector((.9, -.6, .5)), math.radians(44))
 co.location = eye; co.rotation_euler = (to - eye).to_track_quat('-Z', 'Y').to_euler()
-sc.render.engine = 'CYCLES'; sc.cycles.samples = 12; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 2; sc.render.resolution_x, sc.render.resolution_y = 960, 540; sc.view_settings.view_transform = 'Standard'; sc.render.use_persistent_data = True
+sc.render.engine = 'CYCLES'; sc.cycles.samples = 10; sc.render.threads_mode = 'FIXED'; sc.render.threads = 1; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 2; sc.render.resolution_x, sc.render.resolution_y = 800, 450; sc.view_settings.view_transform = 'Standard'; sc.render.use_persistent_data = True
 fx = None
 for f in range(F0, F1, FS):
     V = []; col = []
