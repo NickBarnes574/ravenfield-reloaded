@@ -26,12 +26,17 @@ namespace RavenfieldController
         // Everything put in since `from`, moved.
         static void Move(ScopePicture p, int from, float x, float y) { for (int i = from; i < p.Points.Count; i++) { var q = p.Points[i]; q.X += x; q.Y += y; p.Points[i] = q; } }
 
+        // Thin light needs a dark edge over bright ground.
+        static void Lit(ScopePicture p, float x0, float y0, float x1, float y1, float w, float[] c, float a = 1f) { p.Line(x0, y0, x1, y1, w + Edge(p), VehicleSightModel.Dark, 0.45f * a); p.Line(x0, y0, x1, y1, w, c, a); }
+        static void Ring(ScopePicture p, float r, float from, float to, float w, float[] c) { p.Arc(r, from, to, w + Edge(p), VehicleSightModel.Dark, 0.35f); p.Arc(r, from, to, w, c); }
+        static void Spot(ScopePicture p, float r, float[] c) { p.Dot(0f, 0f, r + Edge(p), VehicleSightModel.Dark, 0.45f); p.Dot(0f, 0f, r, c); }
+        static float Edge(ScopePicture p) { return Math.Max(0.0018f, p.Soft * 0.8f); }
         // Where the weapon hits. Guns: a small ring; rockets: a larger one with four ticks. While it loads the ring is as long as it is ready.
         public static void Aim(ScopePicture p, float mil, float x, float y, bool rocket, float ready, float[] c)
         {
             int n = p.Points.Count; float w = Wide(p, mil), r = (rocket ? 22f : 12f) * mil; ready = Math.Max(0.02f, Math.Min(1f, ready));
-            p.Arc(r, (float)Math.PI / 2f, (float)Math.PI / 2f - 2f * (float)Math.PI * ready, w, c); p.Dot(0f, 0f, Math.Max(1.1f * mil, p.Soft), c);
-            if (rocket) foreach (int s in new[] { -1, 1 }) { p.Line(s * r, 0f, s * (r + 9f * mil), 0f, w, c); p.Line(0f, s * r, 0f, s * (r + 9f * mil), w, c); }
+            Ring(p, r, (float)Math.PI / 2f, (float)Math.PI / 2f - 2f * (float)Math.PI * ready, w, c); Spot(p, Math.Max(1.1f * mil, p.Soft), c);
+            if (rocket) foreach (int s in new[] { -1, 1 }) { Lit(p, s * r, 0f, s * (r + 9f * mil), 0f, w, c); Lit(p, 0f, s * r, 0f, s * (r + 9f * mil), w, c); }
             Move(p, n, x, y);
         }
         // The Mi-24's: two cross lines with a gap, a dot, and the distance as an arc from 12 o'clock, a quarter turn for 2000 m (0 = none). Loading: the lines are faint.
@@ -39,15 +44,15 @@ namespace RavenfieldController
         public static void Asp(ScopePicture p, float mil, float x, float y, float range, float ready, float[] c)
         {
             int n = p.Points.Count; float w = Wide(p, mil), a = ready >= 0.999f ? 1f : 0.45f;
-            foreach (int s in new[] { -1, 1 }) { p.Line(s * 9f * mil, 0f, s * 24f * mil, 0f, w, c, a); p.Line(0f, s * 9f * mil, 0f, s * 24f * mil, w, c, a); }
-            p.Dot(0f, 0f, Math.Max(1.3f * mil, p.Soft), c);
-            if (range > 0f) { float top = (float)Math.PI / 2f; p.Arc(30f * mil, top, top - top * Math.Max(0.03f, Math.Min(1f, range / ArcRange)), w * 1.5f, c); }
+            foreach (int s in new[] { -1, 1 }) { Lit(p, s * 9f * mil, 0f, s * 24f * mil, 0f, w, c, a); Lit(p, 0f, s * 9f * mil, 0f, s * 24f * mil, w, c, a); }
+            Spot(p, Math.Max(1.3f * mil, p.Soft), c);
+            if (range > 0f) { float top = (float)Math.PI / 2f; Ring(p, 30f * mil, top, top - top * Math.Max(0.03f, Math.Min(1f, range / ArcRange)), w * 1.5f, c); }
             Move(p, n, x, y);
         }
         // Where you really fly: a small circle with wings, as thin as the rest of the display.
         public static void Path(ScopePicture p, float mil, float x, float y, float[] c)
         {
-            int n = p.Points.Count; float w = Wide(p, mil), r = 6f * mil; p.Arc(r, 0f, 2f * (float)Math.PI, w, c); foreach (int s in new[] { -1, 1 }) p.Line(s * r, 0f, s * 2.4f * r, 0f, w, c); p.Line(0f, r, 0f, 1.9f * r, w, c); Move(p, n, x, y);
+            int n = p.Points.Count; float w = Wide(p, mil), r = 6f * mil; Ring(p, r, 0f, 2f * (float)Math.PI, w, c); foreach (int s in new[] { -1, 1 }) Lit(p, s * r, 0f, s * 2.4f * r, 0f, w, c); Lit(p, 0f, r, 0f, 1.9f * r, w, c); Move(p, n, x, y);
         }
         // The level: the true horizon left and right of the nose, its short ends to the ground. at: as for VehicleSightModel.Pilot.
         public static void Level(ScopePicture p, Func<float, float, float[]> at, float[] c, bool dark)
@@ -65,15 +70,15 @@ namespace RavenfieldController
         public static void Helmet(ScopePicture p, float heading, float climb, float[] c)
         {
             float w = Math.Max(0.0019f, p.Soft * 0.5f);
-            for (int d = (int)Math.Ceiling((heading - TapeDegrees) / 10f) * 10; d <= heading + TapeDegrees; d += 10) { float x = (d - heading) / TapeDegrees * TapeWide; p.Line(x, TapeY, x, TapeY + (d % 30 == 0 ? 0.022f : 0.012f), w, c); }
-            p.Line(0f, TapeY - 0.008f, 0.010f, TapeY - 0.026f, w, c); p.Line(0f, TapeY - 0.008f, -0.010f, TapeY - 0.026f, w, c);
-            foreach (float y in new[] { -0.12f, -0.06f, 0f, 0.06f, 0.12f }) p.Line(BarX - 0.012f, y, BarX, y, w, c, 0.8f);      // climbing or sinking, 10 m/s to the end
-            float v = Math.Max(-1f, Math.Min(1f, climb / 10f)) * 0.12f; p.Line(BarX + 0.006f, v, BarX + 0.022f, v + 0.010f, w, c); p.Line(BarX + 0.006f, v, BarX + 0.022f, v - 0.010f, w, c);
+            for (int d = (int)Math.Ceiling((heading - TapeDegrees) / 10f) * 10; d <= heading + TapeDegrees; d += 10) { float x = (d - heading) / TapeDegrees * TapeWide; Lit(p, x, TapeY, x, TapeY + (d % 30 == 0 ? 0.022f : 0.012f), w, c); }
+            Lit(p, 0f, TapeY - 0.008f, 0.010f, TapeY - 0.026f, w, c); Lit(p, 0f, TapeY - 0.008f, -0.010f, TapeY - 0.026f, w, c);
+            foreach (float y in new[] { -0.12f, -0.06f, 0f, 0.06f, 0.12f }) Lit(p, BarX - 0.012f, y, BarX, y, w, c, 0.8f);      // climbing or sinking, 10 m/s to the end
+            float v = Math.Max(-1f, Math.Min(1f, climb / 10f)) * 0.12f; Lit(p, BarX + 0.006f, v, BarX + 0.022f, v + 0.010f, w, c); Lit(p, BarX + 0.006f, v, BarX + 0.022f, v - 0.010f, w, c);
         }
         // Where the nose is while the head looks elsewhere: an open diamond.
         public static void Nose(ScopePicture p, float x, float y, float[] c)
         {
-            if (x * x + y * y < 0.06f * 0.06f) return; const float R = 0.022f; float w = Math.Max(0.0019f, p.Soft * 0.5f); p.Line(x - R, y, x, y + R, w, c); p.Line(x, y + R, x + R, y, w, c); p.Line(x + R, y, x, y - R, w, c); p.Line(x, y - R, x - R, y, w, c);
+            if (x * x + y * y < 0.06f * 0.06f) return; const float R = 0.022f; float w = Math.Max(0.0019f, p.Soft * 0.5f); Lit(p, x - R, y, x, y + R, w, c); Lit(p, x, y + R, x + R, y, w, c); Lit(p, x + R, y, x, y - R, w, c); Lit(p, x, y - R, x - R, y, w, c);
         }
         // The words on the tape: every 30 degrees within it, and how far from its middle (units).
         public static List<KeyValuePair<string, float>> Tape(float heading)

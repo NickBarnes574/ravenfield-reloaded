@@ -129,7 +129,7 @@ namespace RavenfieldController
             if (cobra)
             {
                 // On the real one: heading low on the left, height low on the right, distance high on the right.
-                var r = PilotLooks.Around(f.Glass); float k = (r[2] - r[0]) / 0.42f, h = 0.038f * k; Say(speed, PilotLooks.Heading(f.Heading), r[0] + 0.060f * k, r[1] + 0.040f * k, h, 0, g); Say(height, f.Height.ToString("0"), r[2] - 0.060f * k, r[1] + 0.040f * k, h, 0, g); Say(metres, f.Range > 0f ? f.Range.ToString("0") : "----", r[2] - 0.090f * k, r[3] - 0.050f * k, h, 0, g);
+                var r = PilotLooks.Around(f.Glass); float k = (r[2] - r[0]) / 0.42f, h = 0.040f * k; Say(speed, PilotLooks.Heading(f.Heading), r[0] + 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(height, f.Height.ToString("0"), r[2] - 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(metres, f.Range > 0f ? f.Range.ToString("0") : "----", r[2] - 0.090f * k, r[3] - 0.050f * k, h, 0, g);
             }
             float side = full ? -0.20f : -0.06f; if (eye) { Say(ammo, f.Ammo, 0f, PilotLooks.StoresY, 0.046f, 0, g); Say(flares, f.Flares, 0f, PilotLooks.StoresY - 0.06f, 0.038f, 0, g); return; }
             Say(flares, f.Flares, full ? -0.64f : 0.70f, full ? side : side - 0.07f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, side, 0.054f, 0, Bright);
