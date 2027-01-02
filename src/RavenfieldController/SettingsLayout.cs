@@ -278,7 +278,7 @@ namespace RavenfieldController
                     A("feedback", "Hud.HitmarkerOpacity", "Hitmarker opacity"),
                     A("feedback", "Hud.HitmarkerScale", "Hitmarker size"),
                     H("RETICLES"),
-                    S("Reticles.AimReticle", "Aircraft aim reticle"),
+                    S("Reticles.AimReticle", "Aim reticle"),
                     S("Reticles.GunReticle", "Gun reticle"),
                     S("Reticles.ThirdPersonUnzoomed", "Vehicle reticle when not zoomed"),
                     S("Reticles.LockMarkers", "Lock-on markers"),

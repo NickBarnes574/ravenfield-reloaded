@@ -260,9 +260,13 @@ namespace RavenfieldController
 
         public static bool DrivingTurret => Time.time - dbgTime < 0.3f;
 
+        // You are turning a turret by looking: both marks show (TurretSight.cs), zoomed or not.
+        public static bool Sighting => CameraActive && ModernHere && DrivingTurret;
+
         public static void DrawAimDot()
         {
-            if (!CameraActive || !ModernHere || !DrivingTurret) return;
+            if (Event.current.type != EventType.Repaint || !Sighting) return;
+            if (Reticles.AimModern) { TurretSight.DrawAim(new Vector2(Screen.width / 2f, Screen.height / 2f), Screen.height / 1080f, AimDistance); return; }
             Reticles.DrawAim(new Vector2(Screen.width / 2f, Screen.height / 2f), Screen.height / 1080f, AimDistance);
         }
 
