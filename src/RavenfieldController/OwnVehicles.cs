@@ -343,12 +343,12 @@ namespace RavenfieldController
             if (ownFire && v.burning) v.health = Mathf.Max(1f, v.health - s.FireHurts * Time.deltaTime);
         }
         protected Transform[] rear = new Transform[0]; float rearOpen, rearUntil; int riders; Collider rampBox;
-        protected void FindRear() { rear = Enumerable.Range(0, s.Rear != null ? s.Rear.Length : 0).Select(i => body.Find("Reloaded rear" + i)).ToArray(); var t = s.Car && rear.Length > 0 ? body.Find("Reloaded ramp box") : null; rampBox = t != null ? t.GetComponent<Collider>() : null; }
+        protected void FindRear() { rear = Enumerable.Range(0, s.Rear != null ? s.Rear.Length : 0).Select(i => OwnVehicles.Carries(s, body, s.Rear[i].Z).Find("Reloaded rear" + i)).ToArray(); var t = s.Car && rear.Length > 0 ? body.Find("Reloaded ramp box") : null; rampBox = t != null ? t.GetComponent<Collider>() : null; }
         // Ramp or doors open for a moment when somebody in the back gets in or out.
         protected void Doors(float now)
         {
             int n = 0; for (int i = s.Manned ? 2 : 1; i < v.seats.Count; i++) if (v.seats[i].IsOccupied()) n++; if (n != riders) { riders = n; rearUntil = now + 4f; } float want = now < rearUntil && v.rigidbody != null && v.rigidbody.velocity.sqrMagnitude < 9f ? 1f : 0f; if (rearOpen == want) return;
-            rearOpen = Mathf.MoveTowards(rearOpen, want, Time.deltaTime / .9f); float a = s.RearOpens * Mathf.SmoothStep(0f, 1f, rearOpen); for (int i = 0; i < rear.Length; i++) if (rear[i] != null) rear[i].localRotation = rear.Length == 1 ? Quaternion.Euler(-a, 0f, 0f) : Quaternion.Euler(0f, i == 0 ? a : -a, 0f);
+            rearOpen = Mathf.MoveTowards(rearOpen, want, Time.deltaTime / .9f); float a = s.RearOpens * Mathf.SmoothStep(0f, 1f, rearOpen); for (int i = 0; i < rear.Length; i++) if (rear[i] != null) rear[i].localRotation = rear.Length == 1 && !s.RearLeaf ? Quaternion.Euler(-a, 0f, 0f) : Quaternion.Euler(0f, i == 0 && !s.RearLeaf ? a : -a, 0f);
             if (rampBox != null) rampBox.enabled = rearOpen < .5f;      // while it is down nothing covers them
         }
         protected void Smoke() { if (v.smokeParticles != null && State.Engine && !v.smokeParticles.isPlaying) v.smokeParticles.Play(); else if (v.smokeParticles != null && !State.Engine && v.smokeParticles.isPlaying && v.health >= v.maxHealth * .5f) v.smokeParticles.Stop(); }

@@ -33,7 +33,7 @@ namespace RavenfieldController
         // The crew, engine and ammunition where this one has them.
         static void PlaceOutline(VehicleSpec s)
         {
-            if (drawn == s) return; drawn = s; var whole = (RectTransform)outlineTurret.parent; bool heli = s.Heli != null; whole.localScale = Vector3.one * (heli ? HeliShare : s.Sled ? SledShare : s.Jets ? JetShare : 1f); whole.anchoredPosition = new Vector2(OutlineW / 2f, heli ? HeliBack * OutlineM * HeliShare : 0f);
+            if (drawn == s) return; drawn = s; var whole = (RectTransform)outlineTurret.parent; bool heli = s.Heli != null; whole.localScale = Vector3.one * (heli ? HeliShare : s.Sled ? SledShare : s.Jets ? JetShare : s.TwoPart ? TwoShare : 1f); whole.anchoredPosition = new Vector2(OutlineW / 2f, heli ? HeliBack * OutlineM * HeliShare : s.TwoPart ? -s.JointZ * OutlineM * TwoShare : 0f);
             oAmmo.transform.SetParent(outlineTurret, false); oAmmo.transform.SetSiblingIndex(2); Active(oGun.gameObject, true); ((RectTransform)oAmmo.transform).sizeDelta = new Vector2(2.3f, .75f) * OutlineM; if (heli) { ShapeHeli(s); return; } Shape(s); oGunner.transform.SetParent(s.Below ? outlineTurret.parent : outlineTurret, false); outlineTurret.anchoredPosition = new Vector2(s.Ring.X, s.Ring.Z) * OutlineM;
             var parts = new[] { VehiclePart.Driver, VehiclePart.Engine, VehiclePart.Gunner, VehiclePart.Commander, VehiclePart.Loader, VehiclePart.Ammo }; var on = new[] { oDriver, oEngine, oGunner, oCommander, oLoader, oAmmo };
             for (int i = 0; i < parts.Length; i++) { float x, z; if (s.Middle(parts[i], out x, out z)) ((RectTransform)on[i].transform).anchoredPosition = new Vector2(x, z) * OutlineM; Active(on[i].gameObject, s.Middle(parts[i], out x, out z)); }
@@ -42,6 +42,7 @@ namespace RavenfieldController
         // A helicopter: longer than any car, so drawn smaller. Cabin, boom, tail rotor, and its rotor's middle as the round in front of the engines.
         const float HeliShare = .5f, HeliBack = 2.9f;      // share of OutlineM; metres from the mast to the middle of the whole
         const float JetShare = .75f;      // ten metres of river boat
+        const float TwoShare = .56f;      // the Vityaz: 13.6 metres, its joint in the middle
         const float SledShare = 1.8f;      // three metres of snowmobile, drawn larger
         static void ShapeHeli(VehicleSpec s)
         {
@@ -71,6 +72,7 @@ namespace RavenfieldController
                 At(oHull, 0f, 0f, Mathf.Min(2.1f, s.TrackIn * 2f), s.Long); At(oTrackL, -s.TrackX, mid, s.TrackW + .1f, l); At(oTrackR, s.TrackX, mid, s.TrackW + .1f, l);
             }
             else { At(oTrackL, -1.45f, 0f, .62f, 7.2f); At(oTrackR, 1.45f, 0f, .62f, 7.2f); }
+            if (s.TwoPart) { float back = s.Long - s.WholeLong; Active(oTrackR.gameObject, true); At(oTrackR, 0f, s.JointZ * 2f - .2f, s.Wide - .5f, -back - .95f); }      // its rear part, drawn straight behind the front one
             if (s.Sled) foreach (var z in s.Zones) if (z.Part == VehiclePart.TrackL) { Active(oTrackL.gameObject, true); At(oTrackL, 0f, (z.Z0 + z.Z1) / 2f, z.X1 - z.X0, z.Z1 - z.Z0); At(oHull, 0f, z.Z1 + .35f, .8f, .9f); foreach (var i in oSeats) ((RectTransform)i.transform).sizeDelta = Vector2.one * .36f * OutlineM; }      // the hood in front, the track behind it under the two
             ((RectTransform)oDriver.transform).sizeDelta = Vector2.one * (s.Sled ? .36f : .7f) * OutlineM;
             int n = 0; if (riders) foreach (var z in s.Zones) if (z.Part == VehiclePart.Fuel && n < oFuel.Length) At(oFuel[n++], (z.X0 + z.X1) / 2f, (z.Z0 + z.Z1) / 2f, z.X1 - z.X0, z.Z1 - z.Z0); for (int i = 0; i < oFuel.Length; i++) Active(oFuel[i].gameObject, i < n);
@@ -93,7 +95,7 @@ namespace RavenfieldController
             string line = t.Line; if (line != shownOutline) { shownOutline = line; outlineLine.text = line; outline.Size(line == "" ? OutlineW : OutlineW + OutlineText, OutlineH); }
             PlaceOutline(s.Spec);
             if (s.Spec.Heli != null) { Paint(oHull, Theme.TextDisabled); Paint(oEngine, s.Fire ? Theme.Danger : Mendable(s.Engine, Theme.TextSecondary)); PaintHeli(t, s); return; }
-            Paint(oHull, Theme.TextDisabled); Paint(oTurret, Theme.TextSecondary); Paint(oTrackL, Mendable(s.TrackL, Theme.TextSecondary)); Paint(oTrackR, Mendable(s.TrackR, Theme.TextSecondary));
+            Paint(oHull, Theme.TextDisabled); Paint(oTurret, Theme.TextSecondary); Paint(oTrackL, Mendable(s.TrackL, Theme.TextSecondary)); Paint(oTrackR, s.Spec.TwoPart ? Theme.TextDisabled : Mendable(s.TrackR, Theme.TextSecondary));
             Paint(oEngine, s.Fire ? Theme.Danger : Mendable(s.Engine, Theme.TextSecondary)); Paint(oGun, Mendable(s.Gun, Theme.TextSecondary)); Paint(oAmmo, s.Ammo ? Theme.Danger : Theme.TextDisabled);
             if (s.Spec.Car) PaintCar(t, s); else {
             if (s.Spec.Carrier) { foreach (var f in oFuel) Paint(f, s.Fire ? Theme.Danger : Theme.TextSecondary); for (int i = 0; i + 1 < s.Spec.Seats.Length && i < oSeats.Length; i++) Paint(oSeats[i], Taken(t.Car, s.Spec.SeatOf(VehiclePart.Passenger1 + i))); }

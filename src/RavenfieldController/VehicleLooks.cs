@@ -14,7 +14,7 @@ namespace RavenfieldController
                 case "Tank": return yours ? new[] { VehicleSpec.Abrams } : new[] { VehicleSpec.T72 };
                 case "Apc": return yours ? new[] { VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker } : new[] { VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80 };
                 case "JeepMachineGun": return yours ? snow ? new[] { VehicleSpec.Humvee, VehicleSpec.Snocat } : new[] { VehicleSpec.Humvee } : new[] { VehicleSpec.Uaz };
-                case "Jeep": return yours ? new[] { VehicleSpec.Jeep } : new[] { VehicleSpec.Ural };
+                case "Jeep": return yours ? new[] { VehicleSpec.Jeep } : snow ? new[] { VehicleSpec.Ural, VehicleSpec.Vityaz } : new[] { VehicleSpec.Ural };
                 case "TransportHelicopter": return yours ? new[] { VehicleSpec.BlackHawk } : new[] { VehicleSpec.Mi17 };
                 case "AttackHelicopter": return yours ? new[] { VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird } : new[] { VehicleSpec.Mi24 };
                 case "Quad": return !snow ? none : yours ? new[] { VehicleSpec.Titan } : new[] { VehicleSpec.A1 };
@@ -46,7 +46,7 @@ namespace RavenfieldController
             {
                 case "bradley": case "bmp2": return "vehicle-ifv";
                 case "shilka": case "m163": return "vehicle-light-tank";      // tracks, a turret and guns, nobody in the back
-                case "lmtv": case "ural": case "grad": return "vehicle-transport-truck";
+                case "lmtv": case "ural": case "grad": case "vityaz": return "vehicle-transport-truck";
             }
             switch (Kind(s))
             {

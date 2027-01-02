@@ -12,10 +12,10 @@ namespace RavenfieldController
         public float Belt = VehicleState.TrackHolds, Motor = VehicleState.EngineHolds, Tank = VehicleState.FuelHolds;      // points each of them stands, see VehicleState.Wear
 
         // What a blast beside it takes: the nearest wheel; on a snowmobile a ski or the track, whichever is nearer; on a boat a chamber of its collar, on separate tracks the nearest of them.
-        public VehiclePart BlastTakes(P3 p, float reach)
+        public VehiclePart BlastTakes(P3 p, float reach, P3? rp = null)
         {
             if (!Sled && !Boat && !Tracked) return WheelNear(p, reach); var best = VehiclePart.None;
-            foreach (var z in Zones) { if (!IsWheel(z.Part) && z.Part != VehiclePart.TrackL) continue; float far = new P3(Out(p.X, z.X0, z.X1), Out(p.Y, z.Y0, z.Y1), Out(p.Z, z.Z0, z.Z1)).Length; if (far <= reach && (best == VehiclePart.None || far < reach)) { reach = far; best = z.Part; } } return best;
+            foreach (var z in Zones) { if (!IsWheel(z.Part) && z.Part != VehiclePart.TrackL) continue; var q = Behind((z.Z0 + z.Z1) / 2f) ? rp ?? p : p; float far = new P3(Out(q.X, z.X0, z.X1), Out(q.Y, z.Y0, z.Y1), Out(q.Z, z.Z0, z.Z1)).Length; if (far <= reach && (best == VehiclePart.None || far < reach)) { reach = far; best = z.Part; } } return best;
         }
         static float Out(float v, float a, float b) { return Math.Max(0f, Math.Max(a - v, v - b)); }
 

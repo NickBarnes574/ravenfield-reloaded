@@ -42,10 +42,11 @@ namespace RavenfieldController
         public P3 GunnerAt(float yaw) { double a = yaw * Math.PI / 180; float x = RoofGunner.X - Ring.X, z = RoofGunner.Z - Ring.Z, c = (float)Math.Cos(a), n = (float)Math.Sin(a); return new P3(Ring.X + x * c + z * n, RoofGunner.Y, Ring.Z - x * n + z * c); }
 
         // What a round meets behind the place where it came in. A bullet ends in the engine or in a wheel; the people are not its business.
-        public VehicleHit Meet(P3 p, P3 d, float yaw, VehicleShot k)
+        // Of two parts: rp and rd are the same place and way in the rear one's space; how far along is the same in both.
+        public VehicleHit Meet(P3 p, P3 d, float yaw, VehicleShot k, P3? rp = null, P3? rd = null)
         {
-            d = d.Unit; var h = new VehicleHit { Side = SideOf(d), Window = -1 }; bool small = k <= VehicleShot.Heavy; float reach = small ? Jets ? 1f : 3f : Depth(k); var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true);
-            var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach && !(small && !Sled && IsWheel(z.Part) && FromInside(z, p, d, at))) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
+            d = d.Unit; P3 bp = rp ?? p, bd = rd.HasValue ? rd.Value.Unit : d; var h = new VehicleHit { Side = SideOf(d), Window = -1 }; bool small = k <= VehicleShot.Heavy; float reach = small ? Jets ? 1f : 3f : Depth(k); var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true);
+            var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; bool back = Behind((z.Z0 + z.Z1) / 2f); P3 q = back ? bp : p, way = back ? bd : d; float at = z.Turns ? z.Meets(tp, td) : z.Meets(q, way); if (at >= 0f && at <= reach && !(small && !Sled && IsWheel(z.Part) && FromInside(z, q, way, at))) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
             met.Sort((a, b) => a.Key.CompareTo(b.Key));
             foreach (var m in met) { if (h.Parts.Count > 1) break; if (!h.Parts.Contains(m.Value)) h.Parts.Add(m.Value); if (small && (IsWheel(m.Value) && (!Boat || Jets) || m.Value == VehiclePart.Engine || m.Value == VehiclePart.TrackL || StopsHeavy)) break; }      // no bullet goes on through thick armor
             if (h.Parts.Contains(VehiclePart.Engine)) h.Times = 1.5f; return h;

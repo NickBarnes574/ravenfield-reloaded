@@ -11,7 +11,7 @@ namespace RavenfieldController
     internal static partial class OwnVehicles
     {
         // What the axle or track that stands there hangs on: the one place that decides it, for a vehicle of more than one part.
-        internal static Transform Carries(VehicleSpec s, Transform body, float z) { return body; }
+        internal static Transform Carries(VehicleSpec s, Transform body, float z) { return s.Behind(z) ? body.Find("Reloaded rear part").Find(RearBody) : body; }
         // Its axles and tracks, at rest. Each axle turns and leans about its own middle, each track rocks at its end.
         internal static void OnFour(VehicleSpec s, Transform body, List<Renderer> near)
         {

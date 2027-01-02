@@ -29,6 +29,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
 | `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
 | `VehicleSnocat.cs`, `OwnTracked.cs` | vehicles on separate tracks and the numbers of the Sno-Cat; the tracks on the vehicle: axles that lean and steer, belts, one coming off |
+| `VehicleJoint.cs`, `OwnTwoPart.cs`, `VehicleVityaz.cs` | a vehicle of two parts that bend in the middle: where the rear one goes; that part on the vehicle with its seats, boxes, tracks and rams; the numbers of the Vityaz |
 | `VehicleBoats.cs` | pure: what boats have and nothing else does (chambers, how deep it sits), and the numbers of the BL-680 |
 | `OwnBoats.cs` | `MakeBoat`: our look, seats and gun on the game's small boat (MARLIN). `OwnBoat`, on each of them: floating, flat chambers, speed, sinking |
 | `assets/weapons/bl680.bin` | `expbl680.py <file>` from `bl680.py`, same folder, then `fixcar.py`, `gunarm.py <file> 1428 250` and `insideout.py`. `binlookbl.py` shows the file. Its gun is the PKB (`pkb.bin`, docs/MOUNTED_GUNS.md) |
@@ -200,6 +201,19 @@ The Tucker Sno-Cat 1600 the Marines train with in the mountains (your side, wint
 - **Engine, behind the cab; fuel, in the right deck box.** Health 1,400, about 45 km/h.
 - **Another vehicle on separate tracks:** set `Tracks` (a place for each, left ones from front to rear, then the right ones, two for each of the `Axles`), `TrackLong`, `TrackW`, `PivotY`, `Pitch`, `SprocketR`, `TrackTurn` (0 = its axles don't steer) and `Rocks`. Each counts as a wheel everywhere (`Wheel0`..., boxes `wheel box0` and `wheel top0`..., springs of the game's jeep). Pieces: `axle<n>`, `pod`, `sprocket`, `track0` to `track5`, `tracklaid`. `OwnVehicles.Carries` is the one place that decides what an axle hangs on.
 - **Colors** in the vehicle workbench: winter white, snow camouflage, olive, woodland, rescue orange, gray. It has no other parts yet, so the workbench opens on its paint (`VehicleKit.OnlyPaint`) and its kit has no file. A paint is a line in `GunKit.VehicleShades`; it colors what the model calls `hullc`, `hull2`, `hull3`, `tarp`.
+## In two parts: the Vityaz
+
+The DT-10PM Vityaz, the enemy's snow carrier in winter camouflage: a front part with cab and engine and a rear part for the squad, on a joint. Look approved by Nick from pictures, 2 Jan 2027. Numbers in `VehicleVityaz.cs`, the joint in `VehicleJoint.cs` (tests: `tests/VehicleJointTests.cs`), the vehicle in `OwnTwoPart.cs`. Never run in the game yet; all numbers of damage and speed are our choices.
+
+- **Where:** only on a snow map (`SetSnowmobiles`), where the enemy's jeep without a gun becomes the Ural or the Vityaz. `OwnVehicles.Named("vityaz")` gives one anywhere on our maps. It is 13.6 m long and its tightest circle has a radius of about 10 m at the front part's middle: a place to stand needs 11 m behind the spot, a road wide curves.
+- **Thirteen people:** driver, passenger, a gunner at the PKB in the roof's ring (all around), ten on the rear part's benches. They get in and out at its rear door. Sheet metal, canvas and glass stop no bullet.
+- **Four tracks**, two on each part: as on the Sno-Cat, 16 rifle bullets each, one off = half the speed and it pulls to that side, two off = stuck.
+- **Engine, behind the cab; fuel, behind the engine.** Health 1,800, about 45 km/h.
+- **The joint:** only the front part has physics, with the game's four springs under it. The rear part is placed every frame: ahead its tracks follow the joint like a trailer's, going back the steering rams bend it as the curve asks (at most 25 degrees a second), and it tips and leans with the ground under its own tracks. At most 36 degrees to the side, 28 up or down. Its boxes belong to the front part's body, so it stops at walls and is hit like the rest.
+- **One space for both parts:** all numbers are measured in the vehicle stretched out straight. What is behind `JointZ` belongs to the rear part: seats, boxes, zones, door, tracks. No box or zone may lie across it. A hit is looked up in both parts' spaces (`Meet`, `BlastTakes`).
+- **Another one in two parts:** set `JointZ`, `JointY`, `RearZ`, `RearFeet`, `WholeLong`, `Rollers`, `Drums`, `DrumY`, `RearPitch`, `RamFront`, `RamRear` beside the Sno-Cat's `Tracks`; the `Axles` are the springs under the front part. Pieces: see the head of `OwnTwoPart.cs`.
+- **Test:** `GUNLAB=vehicle-vityaz` also drives a circle, straight on, back, and back in a curve, and writes how far it bends each second.
+
 
 ## Helicopters: Black Hawk and Huey
 

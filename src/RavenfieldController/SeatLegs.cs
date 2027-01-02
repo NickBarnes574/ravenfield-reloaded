@@ -31,7 +31,7 @@ namespace RavenfieldController
         }
         void Leg(Transform seat, Transform[] b, int k)
         {
-            Transform hip = b[k], knee = b[k + 1], foot = b[k + 2]; Vector3 up = body.up, ahead = seat.forward, side = seat.right, thigh = knee.position - hip.position, shin = foot.position - knee.position; float t = thigh.magnitude, l = shin.magnitude; if (t < .1f || l < .1f) return;
+            Transform hip = b[k], knee = b[k + 1], foot = b[k + 2]; var body = OwnVehicles.BodyOf(seat, this.body); Vector3 up = body.up, ahead = seat.forward, side = seat.right, thigh = knee.position - hip.position, shin = foot.position - knee.position; float t = thigh.magnitude, l = shin.magnitude; if (t < .1f || l < .1f) return;
             float rise, swing; if (!VehicleSpec.Legs(body.InverseTransformPoint(hip.position).y, t, l, floor, out rise, out swing)) return; var stands = foot.rotation;
             float wide = Mathf.Clamp(Vector3.Dot(thigh, side) / t, -.3f, .3f); var to = (ahead * Mathf.Cos(rise) + up * Mathf.Sin(rise)) * Mathf.Sqrt(1f - wide * wide) + side * wide; hip.rotation = Quaternion.FromToRotation(thigh, to) * hip.rotation;
             to = ahead * Mathf.Sin(swing) - up * Mathf.Cos(swing); knee.rotation = Quaternion.FromToRotation(foot.position - knee.position, to) * knee.rotation; foot.rotation = stands;      // the sole stays flat

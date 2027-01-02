@@ -23,7 +23,7 @@ namespace RavenfieldController
             {
                 if (roof[i] <= 0f || seats[i] == null) continue; var a = seats[i].IsOccupied() ? seats[i].occupant : null; if (!ReferenceEquals(a, who[i])) Change(i, a);
                 if (a == null || hips[i] == null || heads[i] == null || Time.time - since[i] < Settle) continue;
-                float low = body.InverseTransformPoint(hips[i].position).y, long_ = (body.InverseTransformPoint(heads[i].position).y - low) / size[i]; if (long_ < .4f || long_ > 1.1f) continue;      // not sitting yet
+                var on = OwnVehicles.BodyOf(seats[i].transform, body); float low = on.InverseTransformPoint(hips[i].position).y, long_ = (on.InverseTransformPoint(heads[i].position).y - low) / size[i]; if (long_ < .4f || long_ > 1.1f) continue;      // not sitting yet
                 if (helmet[i] < 0f) helmet[i] = real ? Top(a, heads[i], size[i]) : Helmet;
                 float to = VehicleSpec.Shrink(low, long_ + helmet[i], roof[i]); if (to < size[i] + .03f && to > size[i] - .01f) continue; size[i] = to; hips[i].localScale = full[i] * to;
                 if (!told[i]) { told[i] = true; Plugin.Log.LogInfo("[Vehicles] " + name + " seat " + i + ": helmet at " + (low + long_ + helmet[i]).ToString("0.00") + " m (" + helmet[i].ToString("0.00") + " over the head's joint, which is " + (heads[i].position - seats[i].transform.position).magnitude.ToString("0.00") + " m from the seat and " + Vector3.Dot(heads[i].position - seats[i].transform.position, seats[i].transform.forward).ToString("0.00") + " m ahead of it), roof at " + roof[i].ToString("0.00") + " m, soldier at " + (to * 100f).ToString("0") + " %"); }
