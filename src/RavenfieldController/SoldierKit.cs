@@ -310,7 +310,7 @@ namespace RavenfieldController
         }
 
         // In a seat with a backrest in one of our vehicles the pack is off: it would stick out through the backrest (the medic's box in the UAZ).
-        static bool Leans(Actor a) { var x = a.seat; return !a.dead && x != null && x.animation == Seat.SitAnimation.Chair && OwnVehicles.Of(x.vehicle) != null; }
+        internal static bool Leans(Actor a) { var x = a.seat; return !a.dead && x != null && x.animation == Seat.SitAnimation.Chair && OwnVehicles.Of(x.vehicle) != null; }
 
         static void Dress(Actor a, bool now)
         {

@@ -15,6 +15,12 @@ namespace RavenfieldController
 {
     internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer, Handler, Mortarman, Demolition }
 
+    internal static class GearRoles
+    {
+        // His gear has something on the back that would go through a backrest.
+        public static bool OnBack(GearRole r) { switch (r) { case GearRole.None: case GearRole.Marksman: case GearRole.Crew: case GearRole.Pilot: return false; default: return true; } }
+    }
+
     // Paint of the gear: one row of texels in RoleGear's palette texture, same order.
     internal enum GearPaint { Black, Dark, Metal, Olive, OliveDark, Tan, Brown, Glass, Shell, Signal, White, Green }
 

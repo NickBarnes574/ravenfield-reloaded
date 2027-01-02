@@ -22,6 +22,8 @@ namespace RavenfieldController
 
         public const float EyeHigh = .85f, EyeUsual = .2f; public float EyeAhead = EyeUsual;      // where the game puts the player's eyes, from the seat; ahead less where the glass is close. What is nearer than .2 m isn't drawn
         // How far ahead of a place the windshield is, at that height; 99 = none, or a low one he looks over.
+        // May he shoot there, from a front seat behind the glass? Out at his own side, past the end of the windshield, or to the back. `yaw`: degrees to the right of straight ahead; `side`: +1 on the right seat, -1 on the left, 0 in the middle.
+        public static bool PastGlass(float yaw, int side) { return yaw * side >= 45f || Math.Abs(yaw) >= 110f; }
         public float GlassAhead(P3 p)
         {
             float best = 99f; foreach (var b in Boxes)

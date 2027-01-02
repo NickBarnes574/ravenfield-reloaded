@@ -8,6 +8,7 @@ namespace RavenfieldController
     internal class SeatGuns : MonoBehaviour
     {
         const float Near = 120f, Settle = .5f, Down = 42f, Lowers = 120f, Lifts = 400f, After = 1.5f;      // as far as one sees it; degrees; degrees a second; how long it stays up after a shot
+        static readonly System.Collections.Generic.Dictionary<Seat, Transform> behind = new System.Collections.Generic.Dictionary<Seat, Transform>();      // the front seats behind glass, and the body each is in
         Seat[] seats; Actor[] who; float[] since, angle; bool[] told; Transform[][] arm; Quaternion[] was, set;
 
         internal static void For(Vehicle v, Transform body, VehicleSpec s)
@@ -18,7 +19,16 @@ namespace RavenfieldController
                 var x = v.seats[i]; if (x == null || x.animation != Seat.SitAnimation.Chair || !x.CanUsePersonalWeapons() || Vector3.Dot(x.transform.forward, body.forward) < .9f) continue;
                 var p = body.InverseTransformPoint(x.transform.position); if (s.GlassAhead(new P3(p.x, p.y + VehicleSpec.EyeHigh, p.z)) > 1.6f) continue; list[i] = x; any = true;
             }
-            if (!any) return; var r = v.gameObject.AddComponent<SeatGuns>(); r.who = new Actor[n]; r.since = new float[n]; r.angle = new float[n]; r.told = new bool[n]; r.arm = new Transform[n][]; r.was = new Quaternion[n * 2]; r.set = new Quaternion[n * 2]; r.seats = list;
+            if (!any) return; var r = v.gameObject.AddComponent<SeatGuns>(); r.who = new Actor[n]; r.since = new float[n]; r.angle = new float[n]; r.told = new bool[n]; r.arm = new Transform[n][]; r.was = new Quaternion[n * 2]; r.set = new Quaternion[n * 2]; r.seats = list; foreach (var x in list) if (x != null) behind[x] = body;
+        }
+
+        void OnDestroy() { if (seats != null) foreach (var x in seats) if (!ReferenceEquals(x, null)) behind.Remove(x); }
+
+        // A bot there only shoots past the glass: with his target ahead the barrel would go through the windshield (the lab, 0.85.20.579).
+        static bool Clear(AiActorController ai)
+        {
+            Transform body; var x = ai.actor != null ? ai.actor.seat : null; if (x == null || behind.Count == 0 || !behind.TryGetValue(x, out body) || body == null) return true;
+            var to = body.InverseTransformDirection(ai.FacingDirection()); float at = body.InverseTransformPoint(x.transform.position).x; return VehicleSpec.PastGlass(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, at > .1f ? 1 : at < -.1f ? -1 : 0);
         }
 
         void LateUpdate()
@@ -43,7 +53,7 @@ namespace RavenfieldController
         }
         // A frame in which the animation stood still has our turn in it already.
         void Raw(Transform t, int k) { if (t.localRotation == set[k]) t.localRotation = was[k]; else was[k] = t.localRotation; }
-        static bool Shooting(Actor a) { var ai = a.controller as AiActorController; return ai != null ? ai.RecentlyFired(After) || ai.WantsToFire() : a.IsAiming() || a.activeWeapon.holdingFire; }
+        static bool Shooting(Actor a) { var ai = a.controller as AiActorController; return ai != null ? Clear(ai) && (ai.RecentlyFired(After) || ai.WantsToFire()) : a.IsAiming() || a.activeWeapon.holdingFire; }
         void Change(int i, Actor a)
         {
             who[i] = a; since[i] = Time.time; angle[i] = 0f; told[i] = false; arm[i] = null; set[i * 2] = set[i * 2 + 1] = new Quaternion(); if (a == null || a.animator == null || !a.animator.isHuman) return;
@@ -53,6 +63,10 @@ namespace RavenfieldController
         [HarmonyPatch]
         internal static class Patches
         {
+            // After everybody else who has a say in it.
+            [HarmonyPatch(typeof(AiActorController), "WantsToFire"), HarmonyPostfix, HarmonyPriority(Priority.Last)]
+            static void Waits(AiActorController __instance, ref bool __result) { if (__result && !Clear(__instance)) __result = false; }
+
             static readonly System.Reflection.FieldInfo root = AccessTools.Field(typeof(FpsActorController), "fpCameraRoot");      // not a FieldRef: mcs never reads through the reference it returns, and the game crashes
             // The game puts the eyes of whoever sits .85 m over the seat and .2 m ahead of it: in a small car that is at the glass, and what is nearer than .2 m isn't drawn.
             [HarmonyPatch(typeof(FpsActorController), "StartSeated")]

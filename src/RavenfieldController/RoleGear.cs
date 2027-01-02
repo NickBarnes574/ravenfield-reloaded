@@ -103,7 +103,8 @@ namespace RavenfieldController
             var role = mine ? job : RoleGearModel.Pick(job, Seat(a), w != null ? w.Role : GearRole.None);   // your squad: specialists only, never crew gear
             known[a] = role;
             if (SoldierKit.Shows(a, role)) role = GearRole.None;                      // our own soldiers wear their job already
-            if (a.accessoryRenderer.Count > 0) FitRadioPack(a);
+            bool leans = SoldierKit.Leans(a); if (leans && GearRoles.OnBack(role)) role = GearRole.None;      // off while he leans back in one of our vehicles
+            if (a.accessoryRenderer.Count > 0) { FitRadioPack(a); var pack = RadioPack; if (pack != null && pack.mesh != null) foreach (var r in a.accessoryRenderer) { var s = r as SkinnedMeshRenderer; if (s != null && (s.sharedMesh == pack.mesh || movedPacks.Contains(s.sharedMesh)) && s.forceRenderingOff != leans) s.forceRenderingOff = leans; } }
             if (w != null && w.Role == role && w.Skin == SoldierKit.Full(a.skinnedRenderer.sharedMesh)) return;
             if (w != null) { Strip(a, w); worn.Remove(a); }
             if (role != GearRole.None) Wear(a, role);
