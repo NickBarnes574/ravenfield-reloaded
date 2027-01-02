@@ -51,7 +51,7 @@ namespace RavenfieldController
                 var q = p.configuration; q.damage = x.Damage; q.balanceDamage = x.Balance; q.impactForce = x.Push; q.speed = x.Speed; q.dropoffEnd = x.Far; q.damageDropOff = GunKit.Falling(x); p.explosionConfiguration.damage = g.Blast; p.explosionConfiguration.damageRange = g.BlastRange; c.projectilePrefab = round;
                 c.effArmored = Weapon.Effectiveness.Yes; c.effUnarmored = Weapon.Effectiveness.Preferred;
             }
-            else { Mounts.Bullets(new MountSpec { Id = g.Name, Name = g.Name, Shots = x }, w); c.effArmored = x.Hard ? Weapon.Effectiveness.Yes : Weapon.Effectiveness.No; c.effUnarmored = Weapon.Effectiveness.Yes; }
+            else { Mounts.Bullets(new MountSpec { Id = g.Name, Name = g.Name, Shots = x }, w); if (!x.Hard) MountFlaks.Chatter(w, x.Rpm); c.effArmored = x.Hard ? Weapon.Effectiveness.Yes : Weapon.Effectiveness.No; c.effUnarmored = Weapon.Effectiveness.Yes; }
             c.auto = x.Auto; c.cooldown = 60f / x.Rpm; c.ammo = x.Rounds; c.spareAmmo = x.Spare; c.reloadTime = x.Reload; c.effectiveRange = x.Reach; c.aimFov = g.AimFov;
         }
 

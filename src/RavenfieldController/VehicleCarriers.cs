@@ -29,6 +29,9 @@ namespace RavenfieldController
         public float Push = 8f, PushBack = 5f, TurnPush = 2.4f;    // how hard it drives and turns, carriers only: top speed is about twice Push, m/s
         public P3[] Rear; public float RearOpens;                  // hinges of what the soldiers get out through: one = a ramp, two = doors, left first; degrees
         public P3 FuelFire; public float RecoilTime = .7f;
+        public bool Cupola;                                        // no gun of its own, but the ring around the gun on the roof is a piece of ours (`turret`) and turns with it
+        public P3 HatchOpens = new P3(0f, -105f, 0f);              // how the driver's hatch swings, degrees about x, y, z
+        public bool GlassStays; public int DriverWindows = 99;     // the windows are not in that hatch, so they are still there while he looks out; the first so many are his, the others the gunner's
 
         // One seat's place for shots: a sitting man over its cushion.
         static VehicleZone Man(int i, int x, int y, int z) { return Zone(VehiclePart.Passenger1 + i, x - 250, x + 250, y - 60, y + 900, z - 250, z + 250); }

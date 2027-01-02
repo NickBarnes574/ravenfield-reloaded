@@ -31,7 +31,7 @@ namespace RavenfieldController
         static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type)
         {
             bool yours = team == GameManager.PlayerTeam(); if (!Here) return null;
-            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; default: return null; }
+            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; default: return null; }
         }
         // A side with more than one of a kind gets any of them.
         static VehicleSpec OneOf(params VehicleSpec[] of) { return of[UnityEngine.Random.Range(0, of.Length)]; }
@@ -124,7 +124,7 @@ namespace RavenfieldController
                 for (int i = 0; i < s.Wheels.Length; i++) near.Add(Hang(s, "wheel", body, new Vector3(x, s.WheelY, s.Wheels[i]), "wheel" + side + i)); near.Add(Hang(s, "idler", body, new Vector3(x, s.IdlerY, s.IdlerZ), "idler" + side)); near.Add(Hang(s, "sprocket", body, new Vector3(x, s.SprocketY, s.SprocketZ), "sprocket" + side));
             }
             far.Add(Hang(s, "far_hull", body, Vector3.zero)); if (s.Rear != null) for (int i = 0; i < s.Rear.Length; i++) near.Add(Hang(s, "rear" + i, body, V(s.Rear[i])));
-            var lod = go.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.055f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) }); lod.localReferencePoint = new Vector3(0f, .4f, 0f); lod.size = 8f;      // the far one from about 125 m
+            var lod = go.AddComponent<LODGroup>(); lod.localReferencePoint = new Vector3(0f, .4f, 0f); lod.size = 8f;      // the far one from about 125 m
 
             // ---- what a shot and the world meet
             foreach (var b in s.Boxes) { var on = b.On == VehicleOn.Hull ? body : b.On == VehicleOn.Turret ? top : b.On == VehicleOn.Launcher ? launcher : gun; if (on == null) continue; var c = Box(b.Name, on, b.X0, b.X1, b.Y0, b.Y1, b.Z0, b.Z1, slip, b.Pass); if (b.Tilt != 0f) c.transform.localRotation = Quaternion.Euler(b.Tilt, 0f, 0f); }
@@ -142,7 +142,13 @@ namespace RavenfieldController
                 // Its turret stays on when it is destroyed: the ammunition has its own way out.
                 v.disableOnDeath = v.disableOnDeath.Where(g => g != null && g.transform != turn).ToArray(); v.activateOnDeath = v.activateOnDeath.Where(g => g != null && g.name != "Tower Death" && g.name != Thrown).ToArray(); var death = Mounts.Find(root, "Tower Death") ?? Mounts.Find(root, Thrown); if (death != null) death.gameObject.SetActive(false);
             }
-            if (s.RoofGunMount != null) RoofGun(s, v, roof, root, at, gunBox, s.RoofGunner);
+            if (s.RoofGunMount != null) RoofGun(s, v, roof, root, at, gunBox, s.Cupola ? s.Ring : s.RoofGunner);
+            if (s.Cupola)      // the ring around that gun, with its plates, turns with it
+            {
+                top = Empty("turret", roof.bearingTransform, Vector3.zero); top.position = at(new P3(s.Ring.X, 0f, s.Ring.Z)); near.Add(Hang(s, "turret", top, Vector3.zero)); far.Add(Hang(s, "far_turret", top, Vector3.zero));
+                foreach (var b in s.Boxes) if (b.On == VehicleOn.Turret) Box(b.Name, top, b.X0, b.X1, b.Y0, b.Y1, b.Z0, b.Z1, slip, b.Pass);
+            }
+            lod.SetLODs(new[] { new LOD(.055f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) });
             v.disableOnDeath = v.disableOnDeath.Where(g => g != null).ToArray(); v.activateOnDeath = v.activateOnDeath.Where(g => g != null).ToArray();      // a piece we took away would stop the game halfway
             go.AddComponent<OwnTank>().Id = s.Id;
             Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, shots meet trigger boxes: " + Physics.queriesHitTriggers);
@@ -309,7 +315,7 @@ namespace RavenfieldController
         }
         void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
 
-        float Yaw { get { return main != null ? Mathf.DeltaAngle(0f, main.bearingTransform.localEulerAngles.y) : 0f; } }
+        float Yaw { get { var t = main != null ? main.bearingTransform : s.Cupola && top != null ? top.parent : null; return t != null ? Mathf.DeltaAngle(0f, t.localEulerAngles.y) : 0f; } }
         string Yours_ { get { return s.Carrier ? "Your carrier: " : "Your tank: "; } }
 
         // ---------- hits ----------
@@ -432,7 +438,7 @@ namespace RavenfieldController
             bool calm = ai != null && now - alertAt > 25f && !ai.IsAlert() && !ai.HasTarget() && State.Men > 0 && now >= State.DriverAt && !Mine; float want = calm ? 1f : 0f;
             if (open != want)
             {
-                open = Mathf.MoveTowards(open, want, dt / (calm ? 1.2f : .5f)); hatch.localRotation = Quaternion.Euler(0f, -105f * Mathf.SmoothStep(0f, 1f, open), 0f); bool out_ = open > .5f; if (head.gameObject.activeSelf != out_) head.gameObject.SetActive(out_); foreach (var g in glass) if (g.activeSelf != open < .05f) g.SetActive(open < .05f);
+                open = Mathf.MoveTowards(open, want, dt / (calm ? 1.2f : .5f)); hatch.localRotation = Quaternion.Euler(OwnVehicles.V(s.HatchOpens) * Mathf.SmoothStep(0f, 1f, open)); bool out_ = open > .5f; if (head.gameObject.activeSelf != out_) head.gameObject.SetActive(out_); if (!s.GlassStays) foreach (var g in glass) if (g.activeSelf != open < .05f) g.SetActive(open < .05f);
             }
         }
 
