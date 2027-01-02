@@ -5,7 +5,8 @@
 // and locking on start all over. So once alerted he knows where an aircraft in reach is (IglaUse.Keeps) without facing it, doesn't run while he aims, and keeps it
 // as his target for the game's own eight seconds after he last saw it. What stands in the way still hides it.
 // A shot sends seven missiles, as the HYDRA does, each of which misses more often than it hits (they swing around their way). On an aircraft only the first that
-// hits counts, as if it had been the one missile of a real Igla: no damage and no broken part from the rest. All of them together fire once in IglaUse.Pause seconds. The log ("[Igla]") says who takes it up, who fires, and why one doesn't.
+// hits counts, as if it had been the one missile of a real Igla: no damage and no broken part from the rest. Nobody in the aircraft
+// is hurt by it as long as the aircraft holds: its fire and its crash still get them. All of them together fire once in IglaUse.Pause seconds. The log ("[Igla]") says who takes it up, who fires, and why one doesn't.
 // Only Iglas dressed by Stinger.cs are in here, so: single player, off with Game.CustomGuns.
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,7 @@ namespace RavenfieldController
     {
         const float Look = 0.5f, Again = 10f; const int Most = 300;      // seconds between two looks, and between two log lines with the same reason; log lines in one run of the game
         const int Walls = 8388609;                                      // what the game's lock can't see through (TargetTracker)
-        class Man { public int HitAt = -1; public float Dealt; public Weapon W; public AiActorController Ai; public bool Up; public float NextLook, NextSay; public string Said; }
+        class Man { public float FiredAt = -1000f; public int HitAt = -1; public float Dealt; public Weapon W; public AiActorController Ai; public bool Up; public float NextLook, NextSay; public string Said; }
 
         static readonly List<Man> men = new List<Man>(); static float last = -1000f; static int lines; static bool broken;
         static readonly MethodInfo worth = AccessTools.Method(typeof(AiActorController), "GetWeaponEffectivenessAgainstTarget"), effective = AccessTools.Method(typeof(AiActorController), "SwitchToEffectiveWeapon");
@@ -30,7 +31,7 @@ namespace RavenfieldController
         {
             var ai = a.controller as AiActorController; if (ai == null) return;
             w.configuration.effAir = w.configuration.effAirFastMover = Weapon.Effectiveness.Preferred;
-            men.RemoveAll(m => m.W == null); men.Add(new Man { W = w, Ai = ai, NextLook = Time.time + Look });
+            men.RemoveAll(Over); men.Add(new Man { W = w, Ai = ai, NextLook = Time.time + Look });
         }
 
         static Vehicle Aircraft(Actor t) { return t != null && !t.dead && t.IsSeated() && t.seat.vehicle != null && t.seat.vehicle.IsAircraft() ? t.seat.vehicle : null; }
@@ -46,7 +47,7 @@ namespace RavenfieldController
             {
                 for (int i = men.Count - 1; i >= 0; i--)
                 {
-                    var m = men[i]; if (m.W == null || m.Ai == null) { men.RemoveAt(i); continue; }
+                    var m = men[i]; if (m.W == null || m.Ai == null) { if (Over(m)) men.RemoveAt(i); continue; }
                     var a = m.Ai.actor; if (a == null || a.dead) { m.Up = false; continue; }
                     if (Time.time < m.NextLook) continue; m.NextLook = Time.time + Look; Use(m, a);
                 }
@@ -58,9 +59,13 @@ namespace RavenfieldController
         // Another missile of this shot has hit an aircraft before: this one does nothing to it any more. Same picture = may be the blast of the same missile.
         public static bool Spent(Weapon w, Vehicle v)
         {
-            if (w == null || v == null || broken || men.Count == 0 || !v.IsAircraft()) return false;
-            foreach (var m in men) if (m.W == w) return U.Spent(m.HitAt, Time.frameCount); return false;
+            if (v == null || !v.IsAircraft()) return false; var m = From(w); return m != null && U.Spent(m.HitAt, Time.frameCount);
         }
+        // Whose Igla a hit came from; null = not from one. A dead man's weapon is gone while his missiles still fly, so this compares the objects, not with Unity's ==, for which it would be null.
+        const float Flight = 60f; static bool Over(Man m) { return m.W == null && Time.time > m.FiredAt + Flight; }
+        static Man From(Weapon w) { if (broken || men.Count == 0 || ReferenceEquals(w, null)) return null; foreach (var m in men) if (ReferenceEquals(m.W, w)) return m; return null; }
+        // An Igla hurts nobody who sits in an aircraft that is still whole.
+        public static bool Spares(Weapon w, Vehicle v) { return v != null && !v.dead && v.IsAircraft() && From(w) != null; }
         // An aircraft he goes after with his Igla.
         static bool Keeps(Man m, Actor t)
         {
@@ -114,7 +119,7 @@ namespace RavenfieldController
                 if (!__result || broken || men.Count == 0) return;
                 foreach (var m in men) if (m.W == __instance)
                 {
-                    last = Time.time; m.HitAt = -1; m.Dealt = 0f; m.Said = null; var a = m.Ai.actor; var t = m.Ai.target; var v = Aircraft(t);
+                    last = m.FiredAt = Time.time; m.HitAt = -1; m.Dealt = 0f; m.Said = null; var a = m.Ai.actor; var t = m.Ai.target; var v = Aircraft(t);
                     Say(a.name + " fires" + (v != null ? " at " + Name(v) + ", " + Meters(a, v).ToString("0") + " m" : t != null ? " at " + (t.IsSeated() ? t.seat.vehicle.name : t.name) : ", no target")); return;
                 }
             }
@@ -123,13 +128,15 @@ namespace RavenfieldController
             [HarmonyPrefix, HarmonyPatch(typeof(Vehicle), nameof(Vehicle.Damage)), HarmonyPriority(Priority.Last)]
             static bool Once(Vehicle __instance, ref DamageInfo info)
             {
-                var w = info.sourceWeapon; if (w == null || broken || men.Count == 0 || !__instance.IsAircraft()) return true;
-                foreach (var m in men) if (m.W == w)
-                {
-                    if (U.Spent(m.HitAt, Time.frameCount)) return false; float left = U.Left(info.healthDamage, m.Dealt); if (left <= 0f) return false;
-                    if (!__instance.dead) Say("hit on " + Name(__instance) + ": " + left.ToString("0") + " of its " + __instance.health.ToString("0")); info.healthDamage = left; m.Dealt += left; m.HitAt = Time.frameCount; return true;
-                }
-                return true;
+                if (!__instance.IsAircraft()) return true; var m = From(info.sourceWeapon); if (m == null) return true;
+                if (U.Spent(m.HitAt, Time.frameCount)) return false; float left = U.Left(info.healthDamage, m.Dealt); if (left <= 0f) return false;
+                if (!__instance.dead) Say("hit on " + Name(__instance) + ": " + left.ToString("0") + " of its " + __instance.health.ToString("0")); info.healthDamage = left; m.Dealt += left; m.HitAt = Time.frameCount; return true;
+            }
+            // Blast and direct hits on the people inside. Who dies with the aircraft has left his seat by then.
+            [HarmonyPrefix, HarmonyPatch(typeof(Actor), nameof(Actor.Damage)), HarmonyPriority(Priority.Last)]
+            static bool Inside(Actor __instance, DamageInfo info, ref bool __result)
+            {
+                if (men.Count == 0 || !__instance.IsSeated() || !Spares(info.sourceWeapon, __instance.seat.vehicle)) return true; __result = false; return false;
             }
 
             [HarmonyPostfix, HarmonyPatch(typeof(AiActorController), "KeepTarget")]

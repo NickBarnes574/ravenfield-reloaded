@@ -548,7 +548,7 @@ public class GunLab : BaseUnityPlugin
                 if (him.activeWeapon == w != up) { up = !up; W("  " + s.ToString("0.0") + " s: " + (up ? "takes the Igla up" : "puts it away")); if (up) yield return Shot("igla-heli-" + t.Meters.ToString("0") + (t.Calm ? "-calm" : "") + "-up"); }
                 if (w.ammo < had) { W("  " + s.ToString("0.0") + " s: FIRES" + (shot >= 0f ? ", " + (s - shot).ToString("0.0") + " s after the last one" : "")); shot = s; yield return Shot("igla-heli-" + t.Meters.ToString("0") + (t.Calm ? "-calm" : "") + "-fires"); } had = w.ammo; yield return null; s += Time.deltaTime;
             }
-            W(t.Name + ": " + (t.Meters > 500f ? shot < 0f ? "ok, never fired" : "FAILED, fired from too far" : shot >= 0f ? "ok" : "FAILED, never fired") + ", helicopter lost " + (heli != null ? (heli.maxHealth - heli.health).ToString("0") : "everything"));
+            W(t.Name + ": " + (t.Meters > 500f ? shot < 0f ? "ok, never fired" : "FAILED, fired from too far" : shot >= 0f ? "ok" : "FAILED, never fired") + ", helicopter lost " + (heli != null ? (heli.maxHealth - heli.health).ToString("0") : "everything") + ", you " + (me.dead ? "FAILED, died" : !me.IsSeated() ? "FAILED, out of the seat" : me.health < 1e6f ? "FAILED, lost " + (1e6f - me.health).ToString("0") : "unhurt"));
             if (!him.dead) him.KillSilently(); me.LeaveSeat(false); Remove(heli); yield return new WaitForSeconds(1f);
         }
         me.health = 100f;

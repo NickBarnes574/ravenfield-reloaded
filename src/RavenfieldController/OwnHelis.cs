@@ -162,7 +162,7 @@ namespace RavenfieldController
         }
         internal override void Body(Projectile p, Actor a, RaycastHit hit, Vector3 way)
         {
-            int i = v.seats.IndexOf(a.seat); if (dead || v.dead || i < 0 || i >= h.Crew.Length || h.Crew[i] != VehiclePart.Driver && h.Crew[i] != h.SecondPilot) return; var info = InfoOf(p, hit, way); if (!Again(p) || paned) Man(h.Crew[i], info); else Tell(Named(h.Crew[i]), info, "Your helicopter: ");
+            if (EnemyIgla.Spares(p.sourceWeapon, v)) return; int i = v.seats.IndexOf(a.seat); if (dead || v.dead || i < 0 || i >= h.Crew.Length || h.Crew[i] != VehiclePart.Driver && h.Crew[i] != h.SecondPilot) return; var info = InfoOf(p, hit, way); if (!Again(p) || paned) Man(h.Crew[i], info); else Tell(Named(h.Crew[i]), info, "Your helicopter: ");
         }
         static string Named(VehiclePart part) { return part == VehiclePart.Driver ? "Pilot hit" : part == VehiclePart.Copilot ? "Copilot hit" : part == VehiclePart.Gunner || part == VehiclePart.GunnerR ? "Gunner hit" : "Passenger hit"; }
         internal override void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
@@ -184,7 +184,7 @@ namespace RavenfieldController
 
         void Man(VehiclePart part, DamageInfo info)
         {
-            int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied() || v.isInvulnerable) return; bool player = !v.seats[i].occupant.aiControlled; if (player && v.isInvulnerable) return;
+            if (EnemyIgla.Spares(info.sourceWeapon, v)) return; int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied() || v.isInvulnerable) return;      // an Igla's hit: whoever sits there lives while the helicopter does bool player = !v.seats[i].occupant.aiControlled; if (player && v.isInvulnerable) return;
             Tell(Named(part), info, "Your helicopter: "); Shot_ = Inside(v.seats[i]) ? v.seats[i].occupant : null; try { Kill(v.seats[i], info); } finally { Shot_ = null; } ended = manned = true;
         }
         void Crack(int i, Collider pane, DamageInfo info)
