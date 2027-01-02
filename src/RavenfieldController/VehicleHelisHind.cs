@@ -29,7 +29,7 @@ namespace RavenfieldController
                 Skin("mast", -.4f, .4f, 3.63f, 4.35f, -.4f, .4f, 0f, true), Skin("tail rotor", -1f, -.52f, 3.34f, 3.84f, -10.68f, -10.18f, 0f, true),
                 // The panes are bulged, so each is a whole box: the front one, the gunner's sides and roof, the pilot's rear right, sides and windshield.
                 Skin("glass0", -.26f, .26f, 1.46f, 1.9f, 5.41f, 5.74f, 0f, true), Skin("glass1", -.52f, -.26f, 1.44f, 1.91f, 5.25f, 5.63f, 0f, true), Skin("glass2", .29f, .53f, 1.46f, 2.09f, 4.72f, 5.6f, 0f, true), Skin("glass3", -.53f, .29f, 1.66f, 2.19f, 4.57f, 5.33f, 0f, true),
-                Skin("glass4", .44f, .61f, 2.16f, 2.54f, 3.59f, 3.96f, 0f, true), Skin("glass5", -.64f, -.26f, 1.98f, 2.64f, 3.54f, 4.5f, 0f, true), Skin("glass6", .26f, .56f, 2.02f, 2.62f, 4f, 4.62f, 0f, true), Skin("glass7", -.26f, .26f, 2.24f, 2.63f, 4.01f, 4.46f, 0f, true),
+                Skin("glass4", .44f, .61f, 2.16f, 2.54f, 3.59f, 3.96f, 0f, true), Skin("glass5", -.65f, -.29f, 1.97f, 2.66f, 3.53f, 4.62f, 0f, true), Skin("glass6", .29f, .56f, 1.98f, 2.64f, 3.96f, 4.62f, 0f, true), Skin("glass7", -.29f, .29f, 2.22f, 2.64f, 3.96f, 4.48f, 0f, true),
             };
         }
         public static readonly VehicleSpec Mi24 = new VehicleSpec
@@ -38,7 +38,8 @@ namespace RavenfieldController
             Heli = new HeliSpec
             {
                 Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner }, SecondPilot = VehiclePart.Gunner, Seats = new[] { new P3(0f, 1.775f, 3.6f), new P3(0f, 1.2f, 4.71f) }, SeatTurn = new[] { 0f, 0f },      // the real gunner has a stick too
-                PilotEye = new P3(0f, 2.48f, 3.66f), SecondEye = new P3(0f, 1.895f, 4.79f), Engines = 2, Hub = new P3(0f, 4.062f, 0f), TailHub = new P3(-.76f, 3.59f, -10.43f), RotorR = 8.65f, TailR = 1.954f, FuelHolds = 20f, FuelFire = new P3(0f, 1.7f, -1.8f),
+                PilotEye = new P3(0f, 2.48f, 3.73f), SecondEye = new P3(0f, 1.895f, 4.79f), Engines = 2, Hub = new P3(0f, 4.062f, 0f), TailHub = new P3(-.76f, 3.59f, -10.43f), RotorR = 8.65f, TailR = 1.954f, FuelHolds = 20f, FuelFire = new P3(0f, 1.7f, -1.8f),
+                Fans = new[] { new HeliFan { At = new P3(.25f, 2.436f, 4.15f), Yaw = 30f, Pitch = 10f }, new HeliFan { At = new P3(.292f, 1.845f, 5.085f), Yaw = 25f, Pitch = 12f } },      // the pilot's and the gunner's
                 Gear = new[] { 3.33f, .24f, .6f, -1.086f, .36f, 3.2f }, Agile = 2.8f, Attack = true, Pods = new[] { new P3(1.77f, 1.18f, .4f), new P3(-1.77f, 1.18f, .4f), new P3(2.38f, 1.085f, .4f), new P3(-2.38f, 1.085f, .4f) },
                 NoseGun = new HeliNose
                 {

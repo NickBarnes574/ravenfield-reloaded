@@ -204,6 +204,8 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 3. Its side and kind in `OwnVehicles.For`. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>`.
 4. `Gear` also decides what its front and rear pair weigh (`FrontWeight`): both hang on the body as weights, and with the game's own 50 and 10 kg the Huey, the SuperCobra, the Mi-24 and the Little Bird fell on their noses in flight (.553). A test flies each one in sums.
 
+Fans in the cockpit: `Fans` (middle of the blades, turned right and down) and the piece `fan` (zero in its middle, axis along z, motor and arm belong to the hull). They turn with the engine.
+
 With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunner is `VehiclePart.Gunner` and has no door gun; if he flies on, `SecondPilot = VehiclePart.Gunner`. Pieces: `gunN` (zero on the axis it tips about, barrel along z); if there are any `gunT` (only turns, zero in `Turns`), `sightN` (the ball with the sight, zero in `Sight`) and `missile` (zero in its middle, hangs at every place in `Missiles.At` until it is fired). `Ahead` puts the sight's camera clear of the model: check it at the far end of `Aside` too. Seats within 0.15 m of the middle count as one behind the other. The sight's look is a line in `SightStyle` with the same `Id`.
 
 ## Not there yet

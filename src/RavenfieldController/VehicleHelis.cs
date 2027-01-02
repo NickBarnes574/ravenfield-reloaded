@@ -23,6 +23,11 @@ namespace RavenfieldController
         public HeliGun[] DoorGuns = new HeliGun[0]; public P3[] Pods = new P3[0], FixedGuns = new P3[0];      // Pods, FixedGuns: where a rocket and a bullet leave
         public HeliNose NoseGun; public HeliMissiles Missiles;      // the gunner's (VehiclePart.Gunner): VehicleHelisAttack.cs
 
+        public HeliFan[] Fans = new HeliFan[0];          // small fans in the cockpit, piece "fan"
+
+        // They start and stop with the engine, a little behind it: share of full speed after dt, and degrees a second at full speed.
+        public const float FanSpeed = 1100f; public static float FanTurns(float now, float engine, float dt) { float to = Math.Max(0f, Math.Min(1f, engine)); return now + (to - now) * (1f - (float)Math.Exp(-dt / (to > now ? .9f : 2f))); }
+
         // ---------- how it flies with something broken ----------
         // What is left of the pull: one of two engines carries it, but hardly lifts it.
         public static float Pull(int engines, int lost) { return lost <= 0 ? 1f : lost < engines ? .5f : 0f; }
@@ -40,6 +45,7 @@ namespace RavenfieldController
         public float FrontWeight { get { float front = GearArm(Gear[0], Gear[1]), rear = GearArm(Gear[3], Gear[4]); return Math.Max(3f, Math.Min(GearWeight - 3f, GearWeight * -rear / (front - rear))); } }
         public const float TakeOver = .6f, FireHurts = 90f;      // seconds until the second pilot has it; health a second
     }
+    internal sealed class HeliFan { public P3 At; public float Yaw, Pitch; }      // middle of its blades; turned to the right and down, degrees
     internal sealed class HeliGun { public VehiclePart Who; public string Name, Piece; public P3 At, Eye; public float SightY = .135f, SightZ = -.45f;      // the eye when aiming, from the gun's axis
         public float Turn, Muzzle, Cooldown, Aside = 65f, Up = 25f, Down = 55f; }
 
