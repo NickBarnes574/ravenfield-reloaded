@@ -116,3 +116,7 @@ rocket smoke trails". Cause: the game's anti-air gun (our ZU-23-2 and M167) and 
 replaced each with a rocket's. `ShotPathModel.Smokes`: only what has a motor smokes. Shells of mounted guns from 150 m/s on (so the grenades of the Mk 19 and the AGS-17 too) leave a thin pale
 line instead that fades in 0.45 s (1.1 s for a tank's main gun): `GunFxModel.Line*`, drawn by GunFx.cs. Anti-air shells also get our tracer now.
 Plain bullets of mounted machine guns keep their tracers and get no line; rockets and missiles are unchanged.
+
+## The stun grenade (2 Jan 2027)
+`BlastKind.Flash`, for our M84: a white star and ring, white heart, 44 sparks, no fireball and no soot, a small white cloud that is soon gone.
+Preview: scene `flash` in `tools/fx_preview`. Untested in game.

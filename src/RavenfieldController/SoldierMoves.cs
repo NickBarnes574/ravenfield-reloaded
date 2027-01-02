@@ -78,13 +78,13 @@ namespace RavenfieldController
             var turn = Quaternion.Inverse(b.Root.rotation); var facing = a.controller.FacingDirection(); if (facing.sqrMagnitude < 0.01f) facing = b.Root.forward;
             b.Aim = b.Aim == Vector3.zero ? facing.normalized : Vector3.Slerp(b.Aim, facing.normalized, 1f - Mathf.Exp(-18f * Time.deltaTime));
             var speed = turn * a.Velocity(); speed.y = 0f; if (speed.magnitude > 9f) speed = speed.normalized * 9f;
-            bool sprint = a.controller.UseSprintingAnimation(), crouch = a.stance == Actor.Stance.Crouch, idle = a.controller.IdlePose();
+            bool dazed = Flashbang.Dazed(a), sprint = !dazed && a.controller.UseSprintingAnimation(), crouch = a.stance == Actor.Stance.Crouch, idle = a.controller.IdlePose();
             // A man turns his gun only so far without turning himself.
             var aim = Vector3.RotateTowards(Vector3.forward, turn * b.Aim, 70f * Mathf.Deg2Rad, 0f);
             var m = new MotionInput
             {
                 Dt = Time.deltaTime, Turned = turned, Speed = To(speed), Aim = To(aim), Alert = !idle, Sprint = sprint, Crouch = crouch, Shots = shots, Weight = weight, Gun = held ? b.Gun : null, Clip = SoldierMotion.ClipSpeed(To(speed), crouch, sprint),
-                Fighting = Time.time - b.Shot < 2f || a.IsAiming() || a.controller.HasSpottedTarget(), Reload = w != null && w.reloading
+                Dazed = dazed, Fighting = !dazed && (Time.time - b.Shot < 2f || a.IsAiming() || a.controller.HasSpottedTarget()), Reload = w != null && w.reloading
             };
             Pace(b, own || m.Reload ? 1f : SoldierMotion.Pace(speed.magnitude, m.Clip));
 

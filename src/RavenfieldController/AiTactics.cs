@@ -424,6 +424,7 @@ namespace RavenfieldController
                 if (f.Stage == 0)
                 {
                     if (f.Witness == null || f.Witness.actor == null || f.Witness.actor.dead) { fallen.RemoveAt(i); continue; }   // he told nobody
+                    if (Flashbang.Dazed(f.Witness.actor)) { f.At = t + 0.5f; continue; }                                            // not before he is himself again
                     mourned[f.Squad] = t;
                     bool knew = f.Squad.isAlert;
                     if (!knew) { alarms++; f.Witness.SetAlert(); Log("squad " + f.Squad.number + " saw a man go down and raises the alarm"); }
@@ -450,7 +451,7 @@ namespace RavenfieldController
         {
             foreach (var a in ActorManager.instance.actors)
             {
-                if (a == null || a.dead || a.team != so.defendingTeam || !a.aiControlled || !a.IsSeated() || a.seat.vehicle == null || !a.seat.vehicle.isTurret) continue;
+                if (a == null || a.dead || a.team != so.defendingTeam || !a.aiControlled || !a.IsSeated() || a.seat.vehicle == null || !a.seat.vehicle.isTurret || Flashbang.Dazed(a)) continue;      // deaf for now
                 var ai = a.controller as AiActorController;
                 if (ai == null) continue;
                 Actor who = null; float near = 999f, sum = 0f; bool sure = false;
