@@ -21,9 +21,9 @@ namespace RavenfieldController
         public float FireHurts = 80f;                              // health a second
 
         public static bool IsWheel(VehiclePart p) { return p >= VehiclePart.Wheel0 && p <= VehiclePart.Wheel7; }
-        public static bool IsMan(VehiclePart p) { return p == VehiclePart.Driver || p == VehiclePart.Gunner || p >= VehiclePart.Passenger1; }
+        public static bool IsMan(VehiclePart p) { return p == VehiclePart.Driver || p == VehiclePart.Gunner || p >= VehiclePart.Passenger1 && p <= VehiclePart.GunnerR; }
         // The place of whoever that is among the game's seats; its gunner has the second one.
-        public int SeatOf(VehiclePart p) { bool gun = Manned; return p == VehiclePart.Driver ? 0 : p == VehiclePart.Gunner ? gun ? 1 : -1 : p - VehiclePart.Passenger1 + (gun ? 2 : 1); }
+        public int SeatOf(VehiclePart p) { if (Heli != null) return Array.IndexOf(Heli.Crew, p); bool gun = Manned; return p == VehiclePart.Driver ? 0 : p == VehiclePart.Gunner ? gun ? 1 : -1 : p - VehiclePart.Passenger1 + (gun ? 2 : 1); }
 
         // What a round meets behind the place where it came in. A bullet ends in the engine or in a wheel; the people are not its business.
         public VehicleHit Meet(P3 p, P3 d, float yaw, VehicleShot k)

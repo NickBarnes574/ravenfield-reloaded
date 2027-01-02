@@ -26,12 +26,12 @@ namespace RavenfieldController
         static bool Theirs(GameObject prefab) { var v = prefab != null ? prefab.GetComponent<ArcadeCar>() : null; return v != null && v.tankTurning && v.name == "RHINO"; }
 
         // Which of the game's this is, among those we have our own for.
-        static bool KindOf(GameObject prefab, out VehicleSpawner.VehicleSpawnType type) { type = VehicleSpawner.VehicleSpawnType.Tank; if (Theirs(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.Apc; if (TheirApc(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.JeepMachineGun; if (TheirJeep(prefab, true)) return true; type = VehicleSpawner.VehicleSpawnType.Jeep; return TheirJeep(prefab, false); }
+        static bool KindOf(GameObject prefab, out VehicleSpawner.VehicleSpawnType type) { type = VehicleSpawner.VehicleSpawnType.Tank; if (Theirs(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.Apc; if (TheirApc(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.JeepMachineGun; if (TheirJeep(prefab, true)) return true; type = VehicleSpawner.VehicleSpawnType.TransportHelicopter; if (TheirHeli(prefab, TheirTransport)) return true; type = VehicleSpawner.VehicleSpawnType.AttackHelicopter; if (TheirHeli(prefab, TheirAttack)) return true; type = VehicleSpawner.VehicleSpawnType.Jeep; return TheirJeep(prefab, false); }
         // What a side gets for it; null = the game's. Later vehicles: by side and kind here.
         static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type)
         {
             bool yours = team == GameManager.PlayerTeam(); if (!Here) return null;
-            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; default: return null; }
+            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; case VehicleSpawner.VehicleSpawnType.TransportHelicopter: return yours ? VehicleSpec.BlackHawk : null; case VehicleSpawner.VehicleSpawnType.AttackHelicopter: return yours ? VehicleSpec.Huey : null; default: return null; }
         }
         // A side with more than one of a kind gets any of them.
         static VehicleSpec OneOf(params VehicleSpec[] of) { return of[UnityEngine.Random.Range(0, of.Length)]; }
@@ -74,7 +74,7 @@ namespace RavenfieldController
         // ---------- the prefab ----------
         static GameObject Make(VehicleSpec s)
         {
-            if (s.Car) return MakeCar(s);
+            if (s.Car) return MakeCar(s); if (s.Heli != null) return MakeHeli(s);
             var from = s.Carrier ? GameApc() : ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Tank]; if (!s.Carrier && !Theirs(from)) throw new Exception("another kind of tank: " + (from != null ? from.name : "none"));
             var go = GunKit.CopyRound(from, s.Name); go.name = "Reloaded " + s.Name; go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity;      // kept switched off; at zero, so that places in the world are places on the tank
             try { Dress(s, go); return go; } catch { UnityEngine.Object.DestroyImmediate(go); throw; }
@@ -188,7 +188,7 @@ namespace RavenfieldController
         internal static bool Broken(Vehicle v) { var t = Of(v); return t != null && (t.State.Broken || t.State.Fire); }      // for the squad's mechanic: something to do though its health is full
         static Seat Free(VehicleSpec s, Seat x)
         {
-            var all = x.vehicle.seats; int at = all.IndexOf(x), place = s.PlaceOf(at); var d = place >= 0 ? s.DoorOf(place) : null; if (d == null && !s.Carrier) return x;
+            var all = x.vehicle.seats; int at = all.IndexOf(x), place = s.PlaceOf(at); var d = place >= 0 ? s.DoorOf(place) : null; if (d == null && !s.Carrier && s.Heli == null) return x;
             for (int i = 0; i < all.Count; i++) { int p = s.PlaceOf(i); if ((d != null ? p >= 0 && d.Takes(p) : i > 0) && all[i] != null && all[i].gameObject.activeSelf && !all[i].IsOccupied()) return all[i]; } return x;
         }
         static readonly FieldInfo lastExplosion = AccessTools.Field(typeof(ActorManager), "lastExplosion");
@@ -222,7 +222,7 @@ namespace RavenfieldController
             static void On(Projectile __instance, Ray ray, ref RaycastHit hitInfo, float distance, int mask, ref bool __result)
             {
                 if (!__result || Live.Count == 0 || __instance is ExplodingProjectile || __instance.armorDamage > Vehicle.ArmorRating.HeavyArms) return; if (hitInfo.collider == null || hitInfo.collider.gameObject.layer != Layer) return;
-                var t = Of(hitInfo.collider.GetComponentInParent<Vehicle>()) as OwnCar; if (t == null) return; bool through; try { through = t.Through(__instance, hitInfo, ray.direction, KindOf(__instance)); } catch (Exception e) { t.Off(e); return; } if (!through) return;
+                var t = Of(hitInfo.collider.GetComponentInParent<Vehicle>()) ; if (t == null) return; bool through; try { through = t.Through(__instance, hitInfo, ray.direction, KindOf(__instance)); } catch (Exception e) { t.Off(e); return; } if (!through) return;
                 const float step = .01f; float gone = hitInfo.distance + step; var from = ray.origin + ray.direction * gone; if (gone >= distance) { hitInfo = new RaycastHit(); __result = false; return; }
                 RaycastHit next; __result = __instance.ProjectileRaycast(new Ray(from, ray.direction), out next, distance - gone, mask); hitInfo = next;      // comes by here again for the next wall
             }
@@ -249,18 +249,19 @@ namespace RavenfieldController
     // What tanks and cars of ours have in common: what is broken, who mends it, the fire.
     internal abstract class OwnParts : MonoBehaviour
     {
-        public string Id; internal VehicleState State; internal float MechanicAt = -100f; protected VehicleSpec s; protected ArcadeCar v; protected Transform body; protected bool dead, ownFire, wreck; protected float burn, accel, back, turnA, turnB, times = 1f; protected int frame = -1; DamageInfo lit;
+        public string Id; internal VehicleState State; internal float MechanicAt = -100f; protected VehicleSpec s; protected Vehicle v; protected ArcadeCar car; protected Transform body; protected bool dead, ownFire, wreck; protected float burn, accel, back, turnA, turnB, times = 1f; protected int frame = -1; DamageInfo lit;
 
         internal abstract void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind);
         internal abstract void Damaged(ref DamageInfo info);
+        internal virtual bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind) { return false; }      // a bullet at one of its boxes: true = it goes on through it
         internal virtual bool Silent(MountedWeapon w) { return false; }
         internal virtual float TurretYaw { get { return 0f; } } internal Vehicle Car { get { return v; } }
         protected abstract void Mended(VehiclePart p);
-        protected void Start_() { v = GetComponent<ArcadeCar>(); s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); accel = v.acceleration; back = v.reverseAcceleration; turnA = v.baseTurnTorque; turnB = v.speedTurnTorque; burn = v.burnTime; OwnVehicles.Live[v] = this; }
-        protected void Drive(float share, float turn) { v.acceleration = accel * share; v.reverseAcceleration = back * share; v.baseTurnTorque = turnA * turn; v.speedTurnTorque = turnB * turn; }
+        protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; }
+        protected void Drive(float share, float turn) { if (car == null) return; car.acceleration = accel * share; car.reverseAcceleration = back * share; car.baseTurnTorque = turnA * turn; car.speedTurnTorque = turnB * turn; }
         internal void Off(Exception e) { if (dead) return; dead = true; Plugin.Log.LogWarning("[Vehicles] " + name + " has no parts any more: " + e); if (v != null) Drive(1f, 1f); }
 
-        protected bool Stands { get { return v.rigidbody == null || v.rigidbody.velocity.sqrMagnitude < .25f; } }
+        protected virtual bool Stands { get { return v.rigidbody == null || v.rigidbody.velocity.sqrMagnitude < .25f; } }
         protected bool Mine { get { return v.playerIsInside; } }
         protected static P3 P(Vector3 a) { return new P3(a.x, a.y, a.z); }
         protected static void Kill(Seat seat, DamageInfo info) { var a = seat.occupant; a.LeaveSeat(false); a.Kill(info); }

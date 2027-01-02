@@ -601,6 +601,7 @@ namespace RavenfieldController
             var why = AirProblem();
             if (why != null) return why;
             var info = GameManager.instance.gameInfo.team[so.defendingTeam].vehicleSlot[VehicleSpawner.VehicleSpawnType.AttackHelicopter].RollVehicle(RarityTier.Common, RarityTier.Common, RarityTier.Rare, rollHigherTiers: true);
+            if (info != null && info.prefab != null) info = new VehicleInfo(OwnVehicles.Ours(info.prefab, so.defendingTeam), info.sourceMod);      // our own helicopter instead of the game's
             var pre = info != null && info.prefab != null ? info.prefab.GetComponent<Helicopter>() : null;
             if (pre == null || pre.seats == null || pre.seats.Count == 0 || pre.seats.Any(x => x == null)) return "no usable attack helicopter rolled";
             var seats = So01DirectorModel.HeliCrew(pre.seats.Select(x => x.HasAnyMountedWeapons()).ToList());

@@ -33,9 +33,26 @@ namespace RavenfieldController
         // The crew, engine and ammunition where this one has them.
         static void PlaceOutline(VehicleSpec s)
         {
-            if (drawn == s) return; drawn = s; Shape(s); oGunner.transform.SetParent(s.Below ? outlineTurret.parent : outlineTurret, false); outlineTurret.anchoredPosition = new Vector2(s.Ring.X, s.Ring.Z) * OutlineM;
+            if (drawn == s) return; drawn = s; var whole = (RectTransform)outlineTurret.parent; bool heli = s.Heli != null; whole.localScale = Vector3.one * (heli ? HeliShare : 1f); whole.anchoredPosition = new Vector2(OutlineW / 2f, heli ? HeliBack * OutlineM * HeliShare : 0f);
+            oAmmo.transform.SetParent(outlineTurret, false); oAmmo.transform.SetSiblingIndex(2); Active(oGun.gameObject, true); ((RectTransform)oAmmo.transform).sizeDelta = new Vector2(2.3f, .75f) * OutlineM; if (heli) { ShapeHeli(s); return; } Shape(s); oGunner.transform.SetParent(s.Below ? outlineTurret.parent : outlineTurret, false); outlineTurret.anchoredPosition = new Vector2(s.Ring.X, s.Ring.Z) * OutlineM;
             var parts = new[] { VehiclePart.Driver, VehiclePart.Engine, VehiclePart.Gunner, VehiclePart.Commander, VehiclePart.Loader, VehiclePart.Ammo }; var on = new[] { oDriver, oEngine, oGunner, oCommander, oLoader, oAmmo };
             for (int i = 0; i < parts.Length; i++) { float x, z; if (s.Middle(parts[i], out x, out z)) ((RectTransform)on[i].transform).anchoredPosition = new Vector2(x, z) * OutlineM; Active(on[i].gameObject, s.Middle(parts[i], out x, out z)); }
+        }
+
+        // A helicopter: longer than any car, so drawn smaller. Cabin, boom, tail rotor, and its rotor's middle as the round in front of the engines.
+        const float HeliShare = .5f, HeliBack = 2.9f;      // share of OutlineM; metres from the mast to the middle of the whole
+        static void ShapeHeli(VehicleSpec s)
+        {
+            var h = s.Heli; foreach (var i in oWheels) Active(i.gameObject, false); foreach (var i in oSeats) Active(i.gameObject, false); foreach (var i in new[] { oDriver, oGunner, oCommander, oLoader, oGun }) Active(i.gameObject, false); foreach (var i in new[] { oTrackL, oTrackR, oAmmo, oEngine }) Active(i.gameObject, true); Active(outlineTurret.gameObject, true); outlineTurret.anchoredPosition = new Vector2(h.Hub.X, h.Hub.Z) * OutlineM;
+            At(oHull, 0f, .9f, s.Wide, 6.6f); At(oTrackL, 0f, (h.TailHub.Z - 2.4f) / 2f, .8f, -h.TailHub.Z - 2.4f); At(oTrackR, h.TailHub.X, h.TailHub.Z, .5f, h.TailR * 2f); At(oTurret, 0f, 0f, 1.3f, 1.3f);
+            float x, z; foreach (var e in new[] { VehiclePart.Engine, VehiclePart.EngineR }) { var i = e == VehiclePart.Engine ? oEngine : oAmmo; bool on = s.Middle(e, out x, out z); if (i == oAmmo) i.transform.SetParent(oHull.transform.parent, false); Active(i.gameObject, on); if (on) At(i, x, Mathf.Min(z, -1.3f), .7f, 1.7f); }
+            int n = 0; foreach (var f in s.Zones) if (f.Part == VehiclePart.Fuel && n < oFuel.Length) At(oFuel[n++], (f.X0 + f.X1) / 2f, (f.Z0 + f.Z1) / 2f - .9f, f.X1 - f.X0, f.Z1 - f.Z0); for (int i = 0; i < oFuel.Length; i++) Active(oFuel[i].gameObject, i < n);
+            for (int i = 0; i < h.Crew.Length && i < oSeats.Length; i++) { Active(oSeats[i].gameObject, true); At(oSeats[i], h.Seats[i].X, h.Seats[i].Z, .75f, .75f); }
+        }
+        static void PaintHeli(OwnParts t, VehicleState s)
+        {
+            Paint(oTrackL, Mendable(s.TailRotor, Theme.TextDisabled)); Paint(oTrackR, Mendable(s.TailRotor, Theme.TextSecondary)); Paint(oTurret, Mendable(s.MainRotor, Theme.TextSecondary)); Paint(oAmmo, s.Fire ? Theme.Danger : Mendable(s.EngineR, Theme.TextSecondary)); foreach (var f in oFuel) Paint(f, s.Fire ? Theme.Danger : Theme.TextSecondary);
+            for (int i = 0; i < s.Spec.Heli.Crew.Length && i < oSeats.Length; i++) Paint(oSeats[i], Taken(t.Car, i));
         }
 
         static void At(Image i, float x, float z, float w, float l) { var t = (RectTransform)i.transform; t.anchoredPosition = new Vector2(x, z) * OutlineM; t.sizeDelta = new Vector2(w, l) * OutlineM; }
@@ -71,6 +88,7 @@ namespace RavenfieldController
             Size(outline, HudElement.Health); outline.Rt.anchoredPosition = new Vector2(Inset + left.OuterWidth * left.Rt.localScale.x + Tokens.Space.S, Inset); float now = Time.time;
             string line = t.Line; if (line != shownOutline) { shownOutline = line; outlineLine.text = line; outline.Size(line == "" ? OutlineW : OutlineW + OutlineText, OutlineH); }
             PlaceOutline(s.Spec);
+            if (s.Spec.Heli != null) { Paint(oHull, Theme.TextDisabled); Paint(oEngine, s.Fire ? Theme.Danger : Mendable(s.Engine, Theme.TextSecondary)); PaintHeli(t, s); return; }
             Paint(oHull, Theme.TextDisabled); Paint(oTurret, Theme.TextSecondary); Paint(oTrackL, Mendable(s.TrackL, Theme.TextSecondary)); Paint(oTrackR, Mendable(s.TrackR, Theme.TextSecondary));
             Paint(oEngine, s.Fire ? Theme.Danger : Mendable(s.Engine, Theme.TextSecondary)); Paint(oGun, Mendable(s.Gun, Theme.TextSecondary)); Paint(oAmmo, s.Ammo ? Theme.Danger : Theme.TextDisabled);
             if (s.Spec.Car) PaintCar(t, s); else {
