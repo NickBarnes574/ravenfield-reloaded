@@ -23,7 +23,10 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
 | `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80` (`vehicle-<Id>` for the next ones) |
+| `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
+| `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
+| `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
@@ -36,6 +39,8 @@ The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on you
 The LMTV has no place of its own either: no army's list has a truck. It brings your squad when it is driven in and is too big for one car (one truck instead of two cars), you can call one from the vehicle spawner (LMTV, among the light vehicles), and a map can ask for `OwnVehicles.Named("lmtv")`.
 
 The Bradley or the M113 (your side) and the BMP-2 or the MT-LB (the enemy's), picked at random each time, take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
+
+On your side the Black Hawk takes the place of the game's transport helicopter and the armed Huey that of its attack helicopter, also when your squad is flown in and when you call one. The enemy keeps the game's until the Mi-24.
 
 ## What a hit does
 
@@ -108,6 +113,18 @@ Looks approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. T
 - **A shared door:** pointing at a door whose seat is taken gets you the next free one behind it. Also for the tracked carriers.
 - Nobody inside can shoot out. The BTR-80 cannot swim here.
 
+## Helicopters: Black Hawk and Huey
+
+Shapes approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. The space's zero is on the ground under the rotor's mast, the game's zero 1.9 m above it.
+
+- **Skin** stops no bullet: it goes on and ends in what is on its way. A bullet hurts the whole helicopter only as the game has it (rifles hardly).
+- **Pilots** sit behind glass: one rifle bullet through the windshield kills. 0.6 s later the copilot flies on; with nobody left it falls. Door gunners and passengers sit in the open.
+- **Engines:** 16 rifle bullets or 4 of a .50, a rocket at once. The Black Hawk flies on one of two with half the lift. Without any it glides down at about 9 m/s, slower while you pull up (5), and pulling up in the last 14 m softens the landing once. A hit on a dead engine lights it.
+- **Main rotor** (40 points, mast and gearbox): it falls. **Tail rotor** (20, also its shaft in the boom): it spins, less at speed.
+- **Fuel:** 10 rifle bullets (Black Hawk 20) and it burns: 90 health a second.
+- **Repairs** and putting out a fire only on the ground.
+- Black Hawk: 2,500 health, two miniguns, the pilot fires nothing. Huey: 1,900 health, 24 rockets and two fixed miniguns for the pilot, an M240 on each side.
+
 ## On screen
 
 The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
@@ -140,7 +157,15 @@ More for a car behind armor (all in `VehicleApcs.cs`): `Doors` (which seats each
 
 A car without a gun is used by the Willys. More than two axles (Ural), more seats than the jeep's four and turned seats (both trucks) have never run in the game.
 
+## A new helicopter
+
+1. Model: `GLASS` (names of the panes in order) and `AIMED` (guns that turn) in its file. Pieces: `hull` (doors, mast, stabilizer, wheels, pods, fixed guns), `glass0`... and broken `glass0x`..., `rotorhead`, `blades` (zero in the hub, turn about y), `tailhead`, `tailblades` (zero in the hub, turn about x), `gunL`, `gunR` (zero on the axis they tip about, bore along z), `far_hull`. Under 32,000 triangles near and 3,000 far after `fixcar.py`.
+2. A `VehicleSpec` with `Heli` in `VehicleHelis.cs`, and into `All`. `Crew` in the order of the game's seats (at most eight; the second and third are its door guns, without a line in `DoorGuns` they become plain seats). `SecondPilot` flies on when the pilot is dead. Boxes for panes are called `glass0`....
+3. Its side and kind in `OwnVehicles.For`. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>`.
+
 ## Not there yet
+
+- A gun under a helicopter's nose and guided missiles.
 
 - A tank's wheels do not move on their springs; the hull does.
 - A light car without a gun for the enemy: his is the Ural.
@@ -161,6 +186,7 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 - The LMTV in the vehicle spawner's list: its picture, the space it needs, where it lands.
 - The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.
 - The eight-wheelers: level on eight wheels and not tipping over in turns (they weigh more than the jeep they are made from); the second axle steers; every seat from the ground, the taken ones behind a shared door too; getting out behind the ramp and beside the doors, not in the air; the ramp opens and closes, and a round goes in while it is down; the Stryker's gunner turns only the gun, his view through its sight; the BTR-80's gunner turns with the turret and gets out beside it wherever it points; the driver sees out through the windshield; the gun's rate and sound; nobody sticks through roof or walls.
+- The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size.
 
 ## First person view
 
