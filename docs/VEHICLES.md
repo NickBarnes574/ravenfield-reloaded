@@ -251,6 +251,18 @@ The fast aluminum boat of the US Navy's river crews (your side, 10 m, woodland c
 - The menus have no map yet, so the team editor and the list for the drops show what comes on our maps (`VehicleCatalog.Ours`, by side; more than one = "M2 BRADLEY + 2 more", the details name them all) and say what the game's maps have. Only the look: the army and its file still hold the game's vehicle.
 - Seen in the game with 0.85.20.601: the spawner's list and pictures. To check since then: the team editor's vehicles for both sides and after switching sides, the drops' list, the time of the line "vehicle spawner" in the log after a second in the pause menu, and that the pause menu itself moves smoothly.
 
+## Parts you choose: the vehicle workbench
+
+Nick, 2 Jan 2027: a vehicle edit screen like the weapon edit screen, the Humvee and the LMTV first. Status: built, rules tested, not seen in the game yet.
+
+- **Ways in:** pause menu > YOUR VEHICLES, the squad page (View or V), and `VehicleListScreen.Show(tabs, tabTo)` for the armory in the main menu. The screens need no match.
+- **Files:** `VehicleKitModel.cs` (places, parts, numbers, what goes with what, the list; no Unity), `OwnVehicleKits.cs` (the parts on the real vehicle and what they do, and the figure for the screens), `VehicleListScreen.cs`, `VehicleBenchScreen.cs` (with `VehicleStage`), `tests/VehicleKitTests.cs`.
+- **A build** is text: `humvee:roof=tow;cover=open` names only what differs from standard. `VehicleBuild.Spec` turns it into a `VehicleSpec` of its own; prefabs are kept by `Key`. Yours are in the config, section Vehicles, saved ones in `RavenfieldReloaded.vehicle-builds.txt`.
+- **It counts** for every vehicle of that kind on your side, from the next one that appears, in single player. If a build can't be put together, the standard one comes and the log says why.
+- **Pieces** are in `assets/weapons/humvee_kit.bin` and `lmtv_kit.bin` (`expkitv.py`, then `fixcar.py`); a piece of the kit is named with a `+` in the spec.
+- **Another vehicle:** its kit file, its `VehicleKit` with places and parts, its branch in `VehicleSpec.Built`, its views in `VehicleStage.Aim`. The list picks it up by itself.
+- **Lab:** `GUNLAB=screens-vehicles` takes the screens from the main menu at three window shapes, `GUNLAB='kit-humvee:roof=tow;cover=open'` tries one build: every place, its guns, a drive, a full crew.
+
 ## A new tank
 
 1. Model: same space (metres, x right, y up from the ground, z forward, zero in the middle of the hull). Pieces: `hull`, `grilles`, `grilles_burnt`, `hatch` (zero on its pivot), `head`, `glass0`... with the broken `glass0x`..., `skirtL0`..., `wheel`, `idler`, `sprocket` (zero in the hub), `track0` to `track5` (one link's way in six steps), `tracklaid`, `turret` (its height from the ground, x and z from the ring), `mantlet`, `barrel` (from the trunnion), `far_hull`, `far_turret`, `far_barrel`. If there are any: `panel0`, `panel1`, `hole`, `ringhole` (hull space, shown once the turret is gone).
