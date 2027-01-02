@@ -191,6 +191,24 @@ The Polaris Military 850 TITAN 155 (your side, white) and the Russian A-1 (the e
 - A blast close by takes a ski or the track, whichever is nearer. Repairs 20 s a part, as on the cars.
 - Health 600 and 700; they pull at 90 and 65 % of the quad (the quad's limit would be about 144 km/h on flat ground, worked out from its drag, not measured).
 
+## Motorcycles: the dirt bike
+
+The Christini AWD 450 Military Edition in olive green, your side's. Looks, controls and plan approved by Nick from pictures, 2 Jan 2027 ("Looks amazing"). Status: Built, Automated-test verified (rules and numbers), UNTESTED IN GAME. All numbers are our choices. The rules of riding are in `RidingModel.cs`, sticks, keys and camera in `Riding.cs`, numbers and parts in `VehicleBikes.cs`, the vehicle in `OwnBikes.cs`.
+
+- **Where:** it takes the quad's place on your side on our maps without snow, also in the vehicle spawner. `OwnVehicles.Named("dirtbike")` gives one on any of our maps. The enemy gets none of this kind.
+- **Controls:** left stick steers, right stick leans and moves your weight back and ahead, RT gas, LT brakes and then goes backward, A slides the rear wheel, RB held looks around, X held gets off. Aiming and firing do nothing while you ride. Keyboard: W, A, S, D as in any car and it leans by itself; Q and E lean further, Shift and Ctrl move your weight back and ahead, Space slides, the mouse looks around.
+- **The lean:** steering alone gives a little over half of a turn, the lean the rest. Leaned as far as the turn needs, it holds best. Weight back with full gas lifts the front wheel. In the air the right stick turns the whole bike.
+- **Riding help** (setting `Vehicles.RidingHelp`): On leans half as far as needed by itself, and you fall only from real mistakes (hitting something hard, landing on your side). Full leans by itself and never falls. Off leaves all of it to you.
+- **A fall** throws off everybody on it and costs up to 40 health, never the last. The bike lies there until somebody gets on, which stands it up.
+- **Underneath** it is the game's quad, whose body stays upright on four springs close together; only what one sees and what shots meet leans (`Reloaded body`). So soldiers drive it as they drive a car, and lean as the turn asks. They fall only when a wheel is shot off.
+- **Damage:** health 450. Five rifle bullets take a wheel, and without one it doesn't drive until it is repaired (20 s). Engine 8 bullets, tank 7. The bodies stop no rifle.
+- **Another motorcycle:** a `VehicleSpec` with `Bike` filled in, pieces `hull`, `grilles`, `grilles_burnt`, `bars` (fork and handlebar, already tilted, zero at `Bars`), `wheelF`, `wheelR`, `hubF`, `hubR`, `far_hull`. **With a sidecar:** `Side` -1 (left) or +1 (right), `SideX`, a third place in `At`, pieces `wheelS`, `hubS` and `FarSide`. It then neither leans nor falls, for you or for soldiers, and drives with the normal car controls. Its zones and boxes need `Wheel2` and `wheel box2`.
+- **The enemy's: a Ural Gear-Up with a sidecar** (`VehicleUralMoto.cs`, look approved by Nick, 2 Jan 2027: "Yes, in camouflage"). Sidecar on the right with the PKM (`MountSpec.Pku`, 35 degrees each way, because its stock is at his shoulder), a driver, the gunner and room for a third man behind the driver. Health 700, six rifle bullets a wheel, engine 10, tank 8, 95 km/h; the numbers are our choices.
+  Without the front or rear wheel it stays where it is, without the sidecar's it drags itself on. On our maps the enemy's armed jeep is the UAZ or this one, so patrols, convoys and support calls bring it, and the hunters of Spec Ops ride two of them (`So04Encounters.Riders`). Model: `expuralmoto.py` and `exppku.py` (project files, docs/vehicles/source/uralmoto), then `fixsno.py` and `fixfaces.py`. `OwnVehicles.Named("uralmoto")`, `GUNLAB=vehicle-uralmoto`. Status: Built, Automated-test verified (rules and numbers), UNTESTED IN GAME.
+- **The man in a sidecar:** set `RoofGunMount`, `RoofGun`, `Ring` (the gun's axis), `RoofGunner` (his seat), `Aside`, and `Bike.GunnerFeet`. He sits, and takes his gun's turn along in seat and back (`Follows`, `Twists`, `Sways`). A gun held by stock and pistol grip gives his wrists in `MountSpec.Hands`. `tests/BikeTests.cs` checks that both hands stay on it as far as it turns.
+- **Parts** (vehicle workbench, `dirtbike_kit.bin`, written by `expdb.py <file> kit`; built and rules tested, UNTESTED IN GAME): sidecar with an M240B and its gunner (50 degrees each way, 90 km/h) or with a stretcher that heals the squad while it stands; a rack with ammunition in the passenger's place; a quiet exhaust (in Spec Ops, enemies who don't know about you notice you from half as far, `SquadStealth`); hand guards and crash bars (half the damage in a fall); tool bags (first wheel back in 8 s); an AT4 that the first soldier with a spent rocket takes; four paints.
+- **Test:** `GUNLAB=vehicle-dirtbike` rides it with both sticks first, then shoots at every part. `GUNLAB='kit-dirtbike:sidecar=gun;rack=ammo;front=guard'` tries the sidecar.
+
 ## On four tracks: the Sno-Cat
 
 The Tucker Sno-Cat 1600 the Marines train with in the mountains (your side, winter white), an M2 in a ring on the roof. Look approved by Nick from pictures, 2 Jan 2027. Numbers and rules in `VehicleSnocat.cs`, the tracks in `OwnTracked.cs`, everything else as on the cars. Never run in the game yet; all numbers of damage and speed are our choices.
@@ -279,7 +297,7 @@ The fast aluminum boat of the US Navy's river crews (your side, 10 m, woodland c
 
 ## Parts you choose: the vehicle workbench
 
-Nick, 2 Jan 2027: a vehicle edit screen like the weapon edit screen, the Humvee and the LMTV first. Status: built, rules tested, not seen in the game yet.
+Nick, 2 Jan 2027: a vehicle edit screen like the weapon edit screen, the Humvee and the LMTV first, then the dirt bike. Status: built, rules tested, not seen in the game yet.
 
 - **Ways in:** pause menu > YOUR VEHICLES, the squad page (View or V), and `VehicleListScreen.Show(tabs, tabTo)` for the armory in the main menu. The screens need no match.
 - **Files:** `VehicleKitModel.cs` (places, parts, numbers, what goes with what, the list; no Unity), `OwnVehicleKits.cs` (the parts on the real vehicle and what they do, and the figure for the screens), `VehicleListScreen.cs`, `VehicleBenchScreen.cs` (with `VehicleStage`), `tests/VehicleKitTests.cs`.

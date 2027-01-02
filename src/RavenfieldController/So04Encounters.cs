@@ -36,6 +36,8 @@ namespace RavenfieldController
             public bool Triggered, Hunting, Returned, Defending;
             public float NextRefresh, Turn, HuntAt;
             public int Step;           // SO-07: search point around the last known position
+            public float LostAt = -1f;  // hunters on a motorcycle: since when they ride to the last known position without seeing anyone
+            public bool Riding { get { return Alive && Squad.HasSquadVehicle(); } }
             public bool Alive { get { return Squad != null && Squad.members != null && Squad.members.Count > 0; } }
         }
 
@@ -379,7 +381,7 @@ namespace RavenfieldController
 
         static void SearchAndDestroy(Group g)
         {
-            g.HuntAt = Time.time;
+            g.HuntAt = Time.time; g.LostAt = -1f;
             // The native patrol reaction (SpecOpsPatrol.SearchAndDestroy): attack the player's squad, sprinting, alert.
             var order = new Order(Order.OrderType.Attack, null, null, enabled: true);
             order.targetSquad = so.attackerSquad;
@@ -481,7 +483,7 @@ namespace RavenfieldController
                 if (!haveLastKnown) return;              // awareness stopped
                 contact.Feed(t, true);
                 var out1 = groups.FirstOrDefault(g => g.Kind == "hunter" && g.Alive && !g.Returned);
-                if (out1 != null) { if (!out1.Hunting) { MoveTo(out1, at); out1.Ordered = at; } Write("[" + Now() + "] drone report: " + out1.Name + " moves on the reported position"); return; }
+                if (out1 != null) { foreach (var g in groups) if (g.Kind == "hunter" && g.Alive && !g.Returned && !g.Hunting) { MoveTo(g, at); g.Ordered = at; if (g.Riding) g.LostAt = t; } Write("[" + Now() + "] drone report: " + out1.Name + " moves on the reported position"); return; }
                 var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, float.MaxValue, Bool("exfiltrationSpawned"), So07Threat.Hunters(So04EncounterModel.Of(So04EncounterModel.HunterMax, density)));
                 if (why != null) { Write("[" + Now() + "] drone report: no hunter-killer team (" + why + ")"); return; }
                 Hunt(t, "an enemy drone reported the player");
@@ -498,15 +500,66 @@ namespace RavenfieldController
             string w;
             var home = PickFlag(from, So04EncounterModel.HunterFlagMin, So04EncounterModel.HunterFlagMax, null, out w);
             if (home == null) { Write("[" + Now() + "] skip " + name + " after " + reason + ": " + w); return; }
-            var g = Response("hunter", name, home, true);
-            if (g == null) return;
+            var team = Riders(name, home); bool ride = team != null;
+            if (!ride) { var walk = Response("hunter", name, home, true); if (walk == null) return; team = new List<Group> { walk }; }
             huntersUsed++;
-            g.Squad.SetAlert();
-            MoveTo(g, lastKnown); g.Ordered = lastKnown;
-            g.NextRefresh = t + So04EncounterModel.HunterRefresh;
-            Write("[" + Now() + "] created " + name + " after " + reason + ": " + g.Actors.Count + " Veterans from " + home.shortName + " ("
+            foreach (var g in team) { g.Squad.SetAlert(); MoveTo(g, lastKnown); g.Ordered = lastKnown; g.NextRefresh = t + So04EncounterModel.HunterRefresh; g.LostAt = ride ? t : -1f; }
+            Write("[" + Now() + "] created " + name + " after " + reason + ": " + team.Sum(g => g.Actors.Count) + " Veterans" + (ride ? " on " + team.Count + " motorcycles" : "") + " from " + home.shortName + " ("
                 + So01Director.Ground(home.transform.position, from).ToString("0") + " m), moving on the last known position. Response ledger " + responseLedger.Created + "/" + responseLedger.Budget);
-            Say("p eyes", "An enemy hunter team is tracking you. They're moving on your last known position.");
+            Say("p eyes", ride ? "Enemy motorcycles with machine guns. They're riding to your last known position." : "An enemy hunter team is tracking you. They're moving on your last known position.");
+        }
+
+        // The hunters on two motorcycles with sidecars; null = they walk (why is in the log). Everything made so far goes when one of them can't be made.
+        static List<Group> Riders(string name, SpawnPoint home)
+        {
+            var go = OwnVehicles.Named("uralmoto"); var prefab = go != null ? go.GetComponent<Vehicle>() : null; if (prefab == null || prefab.seats.Count < So04EncounterModel.RiderCrew) return null;
+            var spots = new List<Vector3>(); var turn = Quaternion.identity; string why;
+            try
+            {
+                Vector3 a, b; uint from, to; bool near = So08Road.Snap(home.transform.position, out a, out from), far = So08Road.Snap(lastKnown, out b, out to);
+                why = So04EncounterModel.RideProblem((float)rng.NextDouble(), density, near ? So01Director.Ground(a, home.transform.position) : -1f, far ? So01Director.Ground(b, lastKnown) : -1f, near && far && from == to);
+                var road = why == null ? So08Road.Now(a, b, from) : null; if (why == null && (road == null || road.Count < 2)) why = "no road from there to you";
+                if (why == null)
+                {
+                    var line = road.Select(F).ToList();
+                    for (float along = 0f; along < 60f && spots.Count < So04EncounterModel.RiderBikes; along += 2f)
+                    {
+                        float[] p, d; So08ConvoyModel.At(line, along, out p, out d); Vector3 pos; if (!Ground(V(p), out pos) || WaterLevel.IsInWater(pos)) continue;
+                        pos += Vector3.up * .5f; if (spots.Any(x => So01Director.Ground(x, pos) < So04EncounterModel.RideApart) || Physics.CheckSphere(pos, prefab.CalculateAvoidanceRadius(), 5376) || Seen(pos)) continue; if (spots.Count == 0) turn = Quaternion.LookRotation(V(d)); spots.Add(pos);      // as the game asks whether a place for a vehicle is free
+                    }
+                    if (spots.Count < So04EncounterModel.RiderBikes) why = "no room on the road at their flag";
+                }
+            }
+            catch (Exception e) { why = "asking for the road failed: " + e.Message; }
+            if (why != null) { Write("[" + Now() + "] " + name + ": " + why + ", so they walk"); return null; }
+            responseLedger.Living = Living(x => x.Kind != "ambush"); why = responseLedger.Admit(So04EncounterModel.RiderBikes * So04EncounterModel.RiderCrew, So01Director.DefendersCounted(so.defendingTeam), So01ProbeModel.CapSingle); if (why != null) return null;      // on foot it is the same and gets logged there
+            var made = new List<Group>(); var bikes = new List<Vehicle>();
+            try
+            {
+                foreach (var pos in spots)
+                {
+                    var v = UnityEngine.Object.Instantiate(prefab.gameObject, pos, turn).GetComponent<Vehicle>(); bikes.Add(v); var g = new Group { Kind = "hunter", Name = name + (made.Count == 0 ? "a" : "b"), Home = home }; made.Add(g);
+                    string note; g.Actors = Bots(Enumerable.Repeat(pos, So04EncounterModel.RiderCrew).ToList(), true, false, false, out note);
+                    var seats = Enumerable.Range(0, v.seats.Count).OrderBy(i => i == 0 ? 0 : v.seats[i].HasAnyMountedWeapons() ? 1 : 2).ToList();      // the driver, then the machine gun
+                    for (int i = 0; i < g.Actors.Count; i++) if (!g.Actors[i].EnterSeat(v.seats[seats[i]], kickOutOccupant: false)) throw new Exception("seat " + seats[i] + " was not free");
+                    var order = new Order(Order.OrderType.Move, null, null, enabled: true); order.SetOverrideTargetPosition(lastKnown); g.Squad = new Squad(g.Actors, home, order, v, 0f); g.Squad.allowRequestNewOrders = false; g.Squad.autoAssignNewOrders = false; g.Squad.autoDropTransportedPassengers = false;      // stuck for good, they go on on foot: the game's own rule
+                }
+            }
+            catch (Exception e)
+            {
+                foreach (var g in made) foreach (var a in g.Actors) try { if (a != null && !a.dead) a.KillSilently(); } catch { }
+                foreach (var v in bikes) try { VehicleStore.Remove(v); } catch { }
+                Write("[" + Now() + "] " + name + ": motorcycles failed, so they walk: " + e.Message); return null;
+            }
+            responseLedger.Record(made.Sum(g => g.Actors.Count)); groups.AddRange(made); return made;
+        }
+
+        // Nobody in sight: they ride on to the last known position and get off there. True = still riding, nothing else to do for them.
+        static bool RideOn(Group g, float t)
+        {
+            if (!g.Riding) return false; if (g.LostAt < 0f) { g.LostAt = t; MoveTo(g, Around(g)); g.Ordered = Around(g); }
+            var v = g.Squad.squadVehicle; if (!v.dead && !So04EncounterModel.GetsOff(So01Director.Ground(v.transform.position, Around(g)), t - g.LostAt)) { g.NextRefresh = t + 2f; return true; }
+            g.Squad.ExitVehicle(); g.LostAt = -1f; Write("[" + Now() + "] " + g.Name + " got off and searches on foot"); return false;
         }
 
         static void MoveTo(Group g, Vector3 p)
@@ -551,13 +604,14 @@ namespace RavenfieldController
         static void LoseSight(Group g, float t)
         {
             g.Ordered = Around(g);
-            g.Hunting = false; g.Step = 0; g.Turn = (float)(rng.NextDouble() * 6.28); g.NextRefresh = t + So07ThreatModel.SearchStep;
+            g.Hunting = false; g.Step = 0; g.Turn = (float)(rng.NextDouble() * 6.28); g.NextRefresh = t + So07ThreatModel.SearchStep; if (RideOn(g, t)) { Write("[" + Now() + "] " + g.Name + " lost the team: riding to the last known position"); return; }
             if (!AiTactics.SearchStep(g.Squad, g.Ordered, 0)) MoveTo(g, So07Threat.SearchPoint(g.Ordered, 0, g.Turn));
             Write("[" + Now() + "] " + g.Name + " lost the team: searching the last known position");
         }
 
         static void NextSearch(Group g, float t)
         {
+            if (RideOn(g, t)) return;
             g.Step = g.Step % (So07ThreatModel.SearchSteps - 1) + 1; g.NextRefresh = t + So07ThreatModel.SearchStep;
             if (!AiTactics.SearchStep(g.Squad, Around(g), g.Step)) MoveTo(g, So07Threat.SearchPoint(Around(g), g.Step, g.Turn));
         }

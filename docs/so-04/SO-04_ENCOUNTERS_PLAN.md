@@ -80,6 +80,10 @@ skipped one leaves nothing behind and writes its reason to `BepInEx/so01/enhance
 - **Behaviour:** a Move order to your last known position (native extrapolation, refreshed every 10 s from any
   defender who still sees you). Once they spot you: native search and destroy. If they lose you for 120 s they return
   to the flag and become a garrison there.
+- **On motorcycles** (2 Jan 2027, UNTESTED IN GAME): on our own maps, six times out of ten, the same four come on two
+  Urals with sidecars and a PKM each, when a road joins their flag and your last known position (60 m at most from
+  either). They ride there, hunt you from the saddle as long as anyone sees you, and get off within 30 m of the place to
+  search on foot when they have lost you. No road, no room or anything else wrong: they walk as before, and the log says why.
 - **Limits:** once per match on Standard, twice on Heavy (with 5 min between), never after exfil is called, never
   within 150 m of insertion during the first minute. Radio: "Enemy hunter team is tracking you."
 - **Risk:** low-medium (native orders, native navmesh). Must not feel unfair: they head for where you were seen, not

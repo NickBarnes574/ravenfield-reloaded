@@ -49,6 +49,7 @@ namespace RavenfieldController
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Free look";
                     d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
                     d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
+                    if (Riding.Yours != null) { d["LS"] = "Steer"; d["RS"] = "Lean / shift weight"; d["RT"] = "Gas"; d["LT"] = "Brake / reverse"; d["A"] = "Rear brake (slide)"; d["RB"] = "Look around"; d["X"] = "Hold: get off"; d.Remove("B"); d.Remove("Y"); }
                     break;
                 case Ctx.Plane:
                     if (p.PlaneModern)

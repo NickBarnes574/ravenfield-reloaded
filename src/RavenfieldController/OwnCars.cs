@@ -166,7 +166,7 @@ namespace RavenfieldController
         protected void Weigh(Vector3 inTheAir, Vector3 grounded) { if (car == null || inAir == null || onGround == null) return; inAir.SetValue(car, inTheAir); onGround.SetValue(car, grounded); v.rigidbody.centerOfMass = inTheAir; }
         void Balance()
         {
-            if (car == null || s.Sled || s.Axles == null) return; var at = OwnVehicles.V(s.Weight) - new Vector3(0f, s.Under, 0f); Weigh(at, at); v.rigidbody.inertiaTensor = OwnVehicles.V(s.Spread) * v.rigidbody.mass; v.rigidbody.inertiaTensorRotation = Quaternion.identity;
+            if (car == null || s.Saddle || s.Axles == null) return; var at = OwnVehicles.V(s.Weight) - new Vector3(0f, s.Under, 0f); Weigh(at, at); v.rigidbody.inertiaTensor = OwnVehicles.V(s.Spread) * v.rigidbody.mass; v.rigidbody.inertiaTensorRotation = Quaternion.identity;
         }
         // Every second truck drives without its canvas.
         protected virtual void Start()

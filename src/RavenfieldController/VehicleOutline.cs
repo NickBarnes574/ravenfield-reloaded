@@ -33,7 +33,7 @@ namespace RavenfieldController
         // The crew, engine and ammunition where this one has them.
         static void PlaceOutline(VehicleSpec s)
         {
-            if (drawn == s) return; drawn = s; var whole = (RectTransform)outlineTurret.parent; bool heli = s.Heli != null; whole.localScale = Vector3.one * (heli ? HeliShare : s.Sled ? SledShare : s.Jets ? JetShare : s.TwoPart ? TwoShare : 1f); whole.anchoredPosition = new Vector2(OutlineW / 2f, heli ? HeliBack * OutlineM * HeliShare : s.TwoPart ? -s.JointZ * OutlineM * TwoShare : 0f);
+            if (drawn == s) return; drawn = s; var whole = (RectTransform)outlineTurret.parent; bool heli = s.Heli != null; whole.localScale = Vector3.one * (heli ? HeliShare : s.Bike != null && !s.Bike.Leans ? 1.1f : s.Saddle ? SledShare : s.Jets ? JetShare : s.TwoPart ? TwoShare : 1f); whole.anchoredPosition = new Vector2(OutlineW / 2f, heli ? HeliBack * OutlineM * HeliShare : s.TwoPart ? -s.JointZ * OutlineM * TwoShare : 0f);
             oAmmo.transform.SetParent(outlineTurret, false); oAmmo.transform.SetSiblingIndex(2); Active(oGun.gameObject, true); ((RectTransform)oAmmo.transform).sizeDelta = new Vector2(2.3f, .75f) * OutlineM; if (heli) { ShapeHeli(s); return; } Shape(s); oGunner.transform.SetParent(s.Below ? outlineTurret.parent : outlineTurret, false); outlineTurret.anchoredPosition = new Vector2(s.Ring.X, s.Ring.Z) * OutlineM;
             var parts = new[] { VehiclePart.Driver, VehiclePart.Engine, VehiclePart.Gunner, VehiclePart.Commander, VehiclePart.Loader, VehiclePart.Ammo }; var on = new[] { oDriver, oEngine, oGunner, oCommander, oLoader, oAmmo };
             for (int i = 0; i < parts.Length; i++) { float x, z; if (s.Middle(parts[i], out x, out z)) ((RectTransform)on[i].transform).anchoredPosition = new Vector2(x, z) * OutlineM; Active(on[i].gameObject, s.Middle(parts[i], out x, out z)); }
@@ -62,8 +62,8 @@ namespace RavenfieldController
         // A car: its wheels in place of the tracks, a seat for everybody, the tanks for its fuel, and a turret only as big as the gunner's place.
         static void Shape(VehicleSpec s)
         {
-            bool car = s.Car, gun = s.Manned, riders = car || s.Carrier; Active(oTrackL.gameObject, !car); Active(oTrackR.gameObject, !car); Active(outlineTurret.gameObject, !car || gun); At(oHull, 0f, 0f, car ? s.Wide - .5f : 2.1f, car ? s.Long : s.Carrier ? s.Long : 7.6f); At(oEngine, 0f, -2.85f, car || s.Carrier ? 1f : 1.8f, car ? 1f : 1.3f); At(oTurret, 0f, car ? 0f : -.1f, car ? .9f : 2.5f, car ? .9f : 2.5f); At(oGun, 0f, car ? 1f : 2.7f, car ? .2f : .34f, car ? 1.2f : 3.4f);
-            for (int i = 0; i < oWheels.Length; i++) { bool on = car && i < s.WheelCount; Active(oWheels[i].gameObject, on); if (on) { var p = s.WheelAt(i); At(oWheels[i], p.X, p.Z, s.Boat ? s.ChamberSize[i].X : s.Tracked ? s.TrackW : .4f, s.Boat ? s.ChamberSize[i].Z : s.Tracked ? s.TrackLong : s.WheelR * 2f); } } if (s.Jets) At(oHull, 0f, .4f, 2.5f, 9f); else if (s.Boat) At(oHull, 0f, -.3f, 1.5f, 5.5f);      // a boat: its collar all around
+            bool car = s.Car, gun = s.Manned, riders = car || s.Carrier; Active(oTrackL.gameObject, !car); Active(oTrackR.gameObject, !car); Active(outlineTurret.gameObject, !car || gun); At(oHull, 0f, 0f, s.Bike != null ? .3f : car ? s.Wide - .5f : 2.1f, car ? s.Long : s.Carrier ? s.Long : 7.6f); At(oEngine, 0f, -2.85f, car || s.Carrier ? 1f : 1.8f, car ? 1f : 1.3f); At(oTurret, 0f, car ? 0f : -.1f, car ? .9f : 2.5f, car ? .9f : 2.5f); At(oGun, 0f, car ? 1f : 2.7f, car ? .2f : .34f, car ? 1.2f : 3.4f);
+            for (int i = 0; i < oWheels.Length; i++) { bool on = car && i < s.WheelCount; Active(oWheels[i].gameObject, on); if (on) { var p = s.WheelAt(i); At(oWheels[i], p.X, p.Z, s.Boat ? s.ChamberSize[i].X : s.Bike != null ? .16f : s.Tracked ? s.TrackW : .4f, s.Boat ? s.ChamberSize[i].Z : s.Tracked ? s.TrackLong : s.WheelR * 2f); } } if (s.Jets) At(oHull, 0f, .4f, 2.5f, 9f); else if (s.Boat) At(oHull, 0f, -.3f, 1.5f, 5.5f);      // a boat: its collar all around
             for (int i = 0; i < oSeats.Length; i++) { bool on = riders && i + 1 < s.Seats.Length; Active(oSeats[i].gameObject, on); if (on) At(oSeats[i], s.Seats[i + 1].X, s.Seats[i + 1].Z, .6f, .6f); }
             if (s.Carrier)      // as wide as its own tracks and turret, so that a small one hides nobody
             {
@@ -74,7 +74,7 @@ namespace RavenfieldController
             else { At(oTrackL, -1.45f, 0f, .62f, 7.2f); At(oTrackR, 1.45f, 0f, .62f, 7.2f); }
             if (s.TwoPart) { float back = s.Long - s.WholeLong; Active(oTrackR.gameObject, true); At(oTrackR, 0f, s.JointZ * 2f - .2f, s.Wide - .5f, -back - .95f); }      // its rear part, drawn straight behind the front one
             if (s.Sled) foreach (var z in s.Zones) if (z.Part == VehiclePart.TrackL) { Active(oTrackL.gameObject, true); At(oTrackL, 0f, (z.Z0 + z.Z1) / 2f, z.X1 - z.X0, z.Z1 - z.Z0); At(oHull, 0f, z.Z1 + .35f, .8f, .9f); foreach (var i in oSeats) ((RectTransform)i.transform).sizeDelta = Vector2.one * .36f * OutlineM; }      // the hood in front, the track behind it under the two
-            ((RectTransform)oDriver.transform).sizeDelta = Vector2.one * (s.Sled ? .36f : .7f) * OutlineM;
+            ((RectTransform)oDriver.transform).sizeDelta = Vector2.one * (s.Saddle ? .36f : .7f) * OutlineM;
             int n = 0; if (riders) foreach (var z in s.Zones) if (z.Part == VehiclePart.Fuel && n < oFuel.Length) At(oFuel[n++], (z.X0 + z.X1) / 2f, (z.Z0 + z.Z1) / 2f, z.X1 - z.X0, z.Z1 - z.Z0); for (int i = 0; i < oFuel.Length; i++) Active(oFuel[i].gameObject, i < n);
         }
         // Everybody who is in it; the places nobody sits in are not drawn darker.

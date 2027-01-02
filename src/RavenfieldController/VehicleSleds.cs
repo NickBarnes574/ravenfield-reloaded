@@ -7,14 +7,14 @@ namespace RavenfieldController
 {
     internal sealed partial class VehicleSpec
     {
-        public bool Sled;
+        public bool Sled; public bool Saddle { get { return Sled || Bike != null; } }      // astride and at a handlebar: a snowmobile or a motorcycle
         public float SpringX, SkiTurn = 28f, BarsTilt, Slide = 1f; public P3 Bars, Grip, Eyes;      // where the two springs under the track are (from the middle); how far the skis turn; where the handlebar turns, how far its post leans back, the right grip from there; the driver's eyes from his seat, lower and further back than the game's, so that bars and hands come up in the picture; how well it holds sideways, as a share of the game's quad
         public float Belt = VehicleState.TrackHolds, Motor = VehicleState.EngineHolds, Tank = VehicleState.FuelHolds;      // points each of them stands, see VehicleState.Wear
 
         // What a blast beside it takes: the nearest wheel; on a snowmobile a ski or the track, whichever is nearer; on a boat a chamber of its collar, on separate tracks the nearest of them.
         public VehiclePart BlastTakes(P3 p, float reach, P3? rp = null)
         {
-            if (!Sled && !Boat && !Tracked) return WheelNear(p, reach); var best = VehiclePart.None;
+            if (!Saddle && !Boat && !Tracked) return WheelNear(p, reach); var best = VehiclePart.None;
             foreach (var z in Zones) { if (!IsWheel(z.Part) && z.Part != VehiclePart.TrackL) continue; var q = Behind((z.Z0 + z.Z1) / 2f) ? rp ?? p : p; float far = new P3(Out(q.X, z.X0, z.X1), Out(q.Y, z.Y0, z.Y1), Out(q.Z, z.Z0, z.Z1)).Length; if (far <= reach && (best == VehiclePart.None || far < reach)) { reach = far; best = z.Part; } } return best;
         }
         static float Out(float v, float a, float b) { return Math.Max(0f, Math.Max(a - v, v - b)); }
@@ -80,7 +80,7 @@ namespace RavenfieldController
     internal sealed partial class VehicleState
     {
         // How much of its steering is left: a car without a front wheel half; one on separate tracks, which steers with all of them, less for each that is gone; a snowmobile without one ski half, without both hardly any.
-        public float Steers { get { if (Spec.Boat) return BoatSteers; if (Spec.Tracked) return 1f - .3f * WheelsOff; if (!Spec.Sled) return !Wheel[0] && !Wheel[Spec.Axles.Length] ? 1f : .5f; int n = WheelsOff; return n == 0 ? 1f : n == 1 ? .5f : .12f; } }
+        public float Steers { get { if (Spec.Bike != null) return WheelsOff == 0 ? 1f : .5f; if (Spec.Boat) return BoatSteers; if (Spec.Tracked) return 1f - .3f * WheelsOff; if (!Spec.Sled) return !Wheel[0] && !Wheel[Spec.Axles.Length] ? 1f : .5f; int n = WheelsOff; return n == 0 ? 1f : n == 1 ? .5f : .12f; } }
         // A snowmobile without a ski, slower than a crawl: the push its track adds to the game's, which gives none with fewer than three springs on the ground. ask: what the driver wants, ahead 1, back -1.
         public const float Crawl = 2.5f;
         public float Crawls(int springs, float ask, float speed, float push)
@@ -88,6 +88,6 @@ namespace RavenfieldController
             if (!Spec.Sled || WheelsOff == 0 || TrackL || springs < 1 || Math.Abs(ask) < .1f || speed * Math.Sign(ask) > Crawl) return 0f; return ask * (springs >= 3 ? 2.5f : push + 2.5f);
         }
         // How hard what is left of it drags, a second: no track = it stops at once and stays; a bare ski leg plows the snow; no engine = it rolls out.
-        public float Drags(float speed) { if (Spec.Jets) return .03f * WheelsOff; if (Spec.Boat) return .06f * WheelsOff; if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff * Math.Min(1f, speed / 3f) + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
+        public float Drags(float speed) { if (Spec.Bike != null) return BikeDrags; if (Spec.Jets) return .03f * WheelsOff; if (Spec.Boat) return .06f * WheelsOff; if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff * Math.Min(1f, speed / 3f) + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
     }
 }

@@ -115,6 +115,9 @@ namespace RavenfieldController
                     l.Add(new KbRow("Zoom", "Aim"));
                     l.Add(new KbRow("Next weapon", "NextWeapon"));
                     l.Add(new KbRow("Countermeasures", "Countermeasures"));
+                    l.Add(new KbRow("Motorcycle: lean further", "Lean", "Lean~"));
+                    l.Add(new KbRow("Motorcycle: weight back / ahead", "Sprint", "Crouch"));
+                    l.Add(new KbRow("Motorcycle: rear brake (slide)", "Jump"));
                     l.Add(new KbRow("1st / 3rd person", "ThirdPersonToggle"));
                     l.Add(new KbRow("Get out", "Use"));
                     l.Add(new KbRow("Seats", Seats));

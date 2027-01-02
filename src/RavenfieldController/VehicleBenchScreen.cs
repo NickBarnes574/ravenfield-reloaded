@@ -173,6 +173,16 @@ namespace RavenfieldController
         static void Aim(KitSlot? slot)
         {
             whole = slot == null; bool truck = spec.Id == "lmtv"; Action<float, float, float, float, float, float> at = (x, y, z, h, yw, p) => { lookWanted = new Vector3(x, y, z); halfWanted = h; yawWanted = yw; pitchWanted = p; };
+            if (spec.Bike != null)
+            {
+                bool side = !spec.Bike.Leans; float x = side ? .45f : 0f;
+                switch (slot)
+                {
+                    case KitSlot.Sidecar: at(side ? .7f : 0f, .7f, 0f, 1.1f, 52f, 16f); break; case KitSlot.Rack: at(0f, .9f, -.6f, .8f, -130f, 18f); break; case KitSlot.Exhaust: at(.1f, .75f, -.4f, .75f, side ? 155f : 118f, 12f); break;
+                    case KitSlot.Front: at(0f, .85f, .4f, .8f, -34f, 10f); break; case KitSlot.Bags: at(0f, .7f, -.7f, .75f, -125f, 12f); break; case KitSlot.Launcher: at(-.15f, .8f, -.6f, .8f, -95f, 10f); break; default: at(x, .65f, 0f, side ? 1.25f : 1f, 44f, 12f); break;
+                }
+                return;
+            }
             switch (slot)
             {
                 case KitSlot.Roof: case KitSlot.Cover: at(0f, 2.1f, -.1f, 1.15f, 48f, 12f); break; case KitSlot.Sides: at(0f, 1.1f, -.1f, 1.6f, 78f, 8f); break; case KitSlot.Snorkel: at(.9f, 1.5f, .9f, 1.1f, 60f, 10f); break; case KitSlot.Back: at(-.2f, 1f, -2.3f, 1.4f, 152f, 10f); break;
