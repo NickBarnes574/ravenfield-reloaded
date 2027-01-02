@@ -169,7 +169,7 @@ namespace RavenfieldController
             string key = r.Part != null ? r.Part.Key : build[r.Slot]; var now = r.Reset ? Plain : r.Part == null ? build : !ours ? SoldierBuild.Of(r.Part.Key, build.Color) : build.With(r.Slot, r.Part.Key);
             detailName.text = r.Reset ? "The faction's own gear" : !ours && r.Part == null ? "Faction" : SoldierBuild.Name(r.Slot, key); detailText.text = r.Reset ? "Takes off what you changed." : !ours && r.Part == null ? "Three factions, each in six colors." : SoldierBuild.Text(r.Slot, key);
             detailNote.text = r.Reset ? "" : r.Slot == SoldierSlot.Faction || r.Slot == SoldierSlot.Color ? "For everyone on your team." : "Only for you. It changes how you look, nothing else.";
-            SoldierStage.Set(now, r.Reset || r.Part == null ? (SoldierSlot?)null : r.Slot);
+            SoldierStage.Enemy = false; SoldierStage.Set(now, r.Reset || r.Part == null ? (SoldierSlot?)null : r.Slot);
         }
 
         void DetailFoe(Row r)
@@ -178,7 +178,7 @@ namespace RavenfieldController
             detailName.text = named ? SoldierBuild.Name(r.Slot, key) : SoldierSides.Label(Enemy); detailText.text = named ? SoldierBuild.Text(r.Slot, key) : "The enemy wears this skin now. Pick a faction for our own soldiers.";
             detailNote.text = "For every enemy, in this match and the next ones.";
             if (!named) { SoldierStage.Clear(); return; }      // another pack's soldier cannot stand here
-            SoldierStage.Set(r.Part == null ? foe : foeOurs ? foe.With(r.Slot, r.Part.Key) : SoldierBuild.Of(r.Part.Key, foe.Color), null);
+            SoldierStage.Enemy = true; SoldierStage.Set(r.Part == null ? foe : foeOurs ? foe.With(r.Slot, r.Part.Key) : SoldierBuild.Of(r.Part.Key, foe.Color), null);
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
@@ -205,7 +205,7 @@ namespace RavenfieldController
             cam.backgroundColor = StageLight.Backdrop; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 30f; cam.allowHDR = false; cam.allowMSAA = true; cam.gameObject.AddComponent<StageLight>().Studio(0.34f);      // about the light of our own guns: more washes the painted colors out
         }
 
-        public static void Open(SoldierBuild b, WeaponManager.WeaponEntry gun = null, GunBuild parts = null) { Ensure(); carried = gun; carriedParts = parts; yaw = yawWanted = Facing; zoom = 1f; worn = ""; Set(b, null); height = heightWanted; far = farWanted; cam.enabled = true; }
+        public static void Open(SoldierBuild b, WeaponManager.WeaponEntry gun = null, GunBuild parts = null) { Ensure(); Enemy = false; carried = gun; carriedParts = parts; yaw = yawWanted = Facing; zoom = 1f; worn = ""; Set(b, null); height = heightWanted; far = farWanted; cam.enabled = true; }
         public static void Close() { if (cam != null) cam.enabled = false; Drop(); }
         public static void Clear() { Drop(); }      // the next Set fills it again
         static void Drop()
@@ -214,14 +214,15 @@ namespace RavenfieldController
             soldier.SetActive(false); UnityEngine.Object.Destroy(soldier); soldier = null; worn = "";
         }
 
+        public static bool Enemy;      // the one standing here is the enemy's: on a snow map he wears other paints
         static WeaponManager.WeaponEntry carried; static GunBuild carriedParts;      // what he holds, null = your own gun
         public static void Set(SoldierBuild b, SoldierSlot? slot, WeaponManager.WeaponEntry gun, GunBuild parts) { if (gun != carried || (parts + "") != (carriedParts + "")) { carried = gun; carriedParts = parts; worn = ""; } Set(b, slot); }
         public static void Set(SoldierBuild b, SoldierSlot? slot)
         {
-            Ensure(); string s = b.Write();
+            Ensure(); string s = b.Write() + (Enemy ? " enemy" : "");
             if (s != worn || soldier == null)
             {
-                Drop(); soldier = SoldierKit.Stage(b); if (soldier == null) return; soldier.transform.SetParent(turn, false); worn = s;
+                Drop(); soldier = SoldierKit.Stage(b, Enemy); if (soldier == null) return; soldier.transform.SetParent(turn, false); worn = s;
                 foreach (var t in soldier.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
                 SquadStage.Arm(soldier, carried ?? SquadStage.Yours, carriedParts, Layer);
             }

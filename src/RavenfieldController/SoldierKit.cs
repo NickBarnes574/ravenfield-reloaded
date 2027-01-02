@@ -61,7 +61,7 @@ namespace RavenfieldController
         {
             var s = Skin(faction, color); if (s == null || team < 0 || team > 1) return;
             GameManager.instance.gameInfo.team[team].skin = s; SoldierSides.Remember(team);
-            if (GameModeBase.activeGameMode != null && ActorManager.instance != null && ActorManager.instance.actorSkin != null) ActorManager.SetGlobalTeamSkin(team, s);
+            if (GameModeBase.activeGameMode != null && ActorManager.instance != null && ActorManager.instance.actorSkin != null) ActorManager.SetGlobalTeamSkin(team, Dressed(team, s));
         }
         public static ActorSkin Skin(string faction, string color)
         {
@@ -72,7 +72,7 @@ namespace RavenfieldController
 
         // Your soldier standing still with his hands where a gun goes: a plain object without game scripts, for a preview. "Gun" is where
         // the gun lies. The caller destroys it; the mesh is his alone, so destroy that too (it is on the MeshFilter).
-        public static GameObject Stage(SoldierBuild b)
+        public static GameObject Stage(SoldierBuild b, bool enemy = false)
         {
             if (!Ready()) return null;
             var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
@@ -96,12 +96,33 @@ namespace RavenfieldController
             var mesh = new Mesh { name = "Reloaded soldier preview", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0); mesh.RecalculateBounds();
             var go = new GameObject("Reloaded soldier");
-            go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = Material(b.Color);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = Material(Winter ? SoldierWinter.Paints(b.Color, enemy) : b.Color);
             var gun = new GameObject("Gun").transform; gun.SetParent(go.transform, false);
             var f = file.Gun; gun.localPosition = Stand(new Vector3(f[0], f[1], f[2])); gun.localRotation = Quaternion.LookRotation(Stand(new Vector3(f[3], f[4], f[5])), Vector3.up);
             return go;
         }
         static Vector3 Stand(Vector3 v) { return new Vector3(v.x, v.z, -v.y); }        // mesh space (z up, facing -y) to a standing object
+
+        // ================================================================ winter
+        // Only on a snow map, and only in the match: the army keeps its usual skin, so nothing of this is ever saved.
+        static readonly Dictionary<string, ActorSkin> winter = new Dictionary<string, ActorSkin>();
+        static bool Winter { get { return GameModeBase.activeGameMode != null && OwnMaps.Winter; } }
+        static ActorSkin Dressed(int team, ActorSkin s)
+        {
+            var b = Whose(s); if (b == null || !OwnMaps.Winter) return s;                // another pack's soldiers stay as they are
+            var paints = SoldierWinter.Paints(b.Color, SoldierWinter.Enemy(team, GameManager.PlayerTeam())); var key = b.Faction + " " + paints;
+            ActorSkin w; if (winter.TryGetValue(key, out w)) return w;
+            var own = ActorManager.instance.defaultActorSkin;
+            w = new ActorSkin { name = s.name + ", winter", sourceMod = s.sourceMod, rigSettings = s.rigSettings, characterSkin = new ActorSkin.MeshSkin(s.characterSkin.mesh, new[] { Material(paints) }, -1),
+                armSkin = Sleeves(own.armSkin, paints), kickLegSkin = Sleeves(own.kickLegSkin, paints) };
+            plain[w] = b; return winter[key] = w;
+        }
+        // At the start of a match, once the teams have their skins and before anyone is there.
+        public static void DressTeams()
+        {
+            var am = ActorManager.instance; if (!OwnMaps.Winter || am == null || am.actorSkin == null || !Ready()) return;
+            for (int t = 0; t < 2; t++) { var s = Dressed(t, am.actorSkin[t]); if (s != am.actorSkin[t]) ActorManager.SetGlobalTeamSkin(t, s); }
+        }
 
         // ================================================================ the skins
         static SoldierBuild Whose(ActorSkin s) { SoldierBuild b; return s != null && plain.TryGetValue(s, out b) ? b : null; }

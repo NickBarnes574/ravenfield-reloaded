@@ -40,6 +40,14 @@ namespace RavenfieldController
         }
     }
 
+    // Winter uniforms (Nick, 2 Jan 2027, for the Arctic radar map): the player's side in white, the enemy in pale gray with helmet and trim in
+    // his color, because all white he is hard to see. Gear keeps the team's color. The paints are color tables of their own in soldiers.bin.
+    internal static class SoldierWinter
+    {
+        public static string Paints(string color, bool enemy) { return color + (enemy ? "/pale" : "/white"); }
+        public static bool Enemy(int team, int playerTeam) { return playerTeam == 1 ? team == 0 : team == 1; }      // watching: the red side
+    }
+
     // One choice per slot. Never changes: With() gives a new one.
     internal class SoldierBuild
     {

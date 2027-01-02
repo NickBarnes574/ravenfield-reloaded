@@ -60,4 +60,15 @@ Measured in .395 by the weapons work: 30 Raven soldiers in view cost about 3 ms 
 - The near model is unchanged. `lod.py` (project files, `ravenfield-mod/docs/soldiers/source-2/`) draws the levels as large as the screen shows them and compares them.
 - `SoldierKit.Count()` says how many soldiers wear which level and the triangles drawn, for a test lab.
 
-Status 0.85.20.396: Built, Automated-test verified. Untested in game, the gain is not measured yet.
+Status 0.85.20.397: Built, Automated-test verified, measured in the separate copy on 31 Dec (Mountain Base, 30 Ravens in view, 1280x720): 25 ms a frame before, 21 ms now; Raven costs about 0.75 ms more than the game's own soldier, before about 3. No visible jump at the borders in still pictures, add-on gear sits right. Not tested: 1080 lines, the switch through a scope.
+
+## Winter uniforms (`SoldierWinter`, `SoldierKit.DressTeams`)
+
+Nick, 2 Jan 2027, for the Arctic radar map: winter uniforms for both sides. The player's side is white, the enemy pale gray with helmet, trousers and trim in his color (all white he was much harder to see). Gear keeps the team's color, whatever faction and color is picked; job gear keeps its own colors, the marksman's cloth strips turn white.
+
+- A map switches them on: its plugin calls `RavenfieldController.OwnMaps.SetWinter(sceneName, true)` once (by reflection), with the `sceneName` of its map entry. Only Reloaded's own maps count.
+- The team is dressed in the match only. The army setup, team files and the kept choice never see the winter skins. Other packs' soldiers and the game's own stay as they are.
+- White goes by the player's side, so on the red side the red team is white.
+- The paints are 12 more color tables in `soldiers.bin` ("olive/white", "red/pale", ... from `winter()` in `p6.py`); the meshes are shared. Pictures: project files, `ravenfield-mod/docs/soldiers/winter/`, drawn by `win.py`.
+
+Status: Built, Automated-test verified (paints and sides). Untested in game: there is no snow map yet, and the brightness has to be looked at there.

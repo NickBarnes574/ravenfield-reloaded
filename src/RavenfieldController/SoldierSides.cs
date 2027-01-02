@@ -93,6 +93,8 @@ namespace RavenfieldController
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[Soldiers] start: " + e.Message); }
             }
+            [HarmonyPostfix, HarmonyPatch(typeof(ActorManager), "StartGame")]
+            static void Winter() { try { if (!Campaign) SoldierKit.DressTeams(); } catch (Exception e) { Plugin.Log.LogWarning("[Soldiers] winter: " + e.Message); } }
         }
     }
 }

@@ -60,7 +60,13 @@ static class SoldierKitTests
         check(at(11, 1080, -1) == 0 && at(11, 480, -1) == 1 && at(20, 4320, -1) == at(20, 1080, -1), "a larger picture keeps the detail longer, up to a point");
         check(SoldierBuild.Level(50, 8, 720, 3) == 0, "a scope brings the detail back");
         // the file
-        check(f.Paints == 29 && f.Shades == 8 && SoldierBuild.All(SoldierSlot.Color).All(c => f.Colors.ContainsKey(c.Key)), "every color has its paints");
+        foreach (var c in SoldierBuild.All(SoldierSlot.Color)) foreach (var foe in new[] { false, true })
+        {
+            byte[] w; check(f.Colors.TryGetValue(SoldierWinter.Paints(c.Key, foe), out w), "winter paints " + c.Key + " " + foe); if (w == null) continue;
+            int mid = f.Shades / 2 * f.Paints * 3; check(w[mid] > 160 && w[mid + 1] > 160 && w[mid + 2] > 160, "winter cloth is light: " + c.Key + " " + foe);
+        }
+        check(!SoldierWinter.Enemy(0, 0) && SoldierWinter.Enemy(1, 0) && SoldierWinter.Enemy(0, 1) && !SoldierWinter.Enemy(1, 1) && SoldierWinter.Enemy(1, -1), "white is always the player's side");
+        check(f.Paints == 33 && f.Shades == 8 && SoldierBuild.All(SoldierSlot.Color).All(c => f.Colors.ContainsKey(c.Key)), "every color has its paints");
         foreach (var p in f.Pieces) for (int l = 0; l < SoldierBuild.Levels; l++)
         {
             var g = p.Value[l]; bool weights = true, bones = true, tris = true, wind = true, paint = g.Color.All(c => c < f.Paints), size = g.Pos.All(x => Math.Abs(x) < 2.5f);
