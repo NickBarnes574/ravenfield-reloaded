@@ -66,6 +66,19 @@ namespace RavenfieldController
         // Not already in Make: that runs while the game starts, and asking whether co-op is on belongs after all plugins are loaded.
         internal static void Hide() { foreach (var e in made) e.hidden = !GunKit.On; }
 
+        // Ours are listed by what they are, not by the gun they stand in for: the PKM lies with the machine guns, though the game's gun under it is a submachine gun.
+        // With ours off, the game's own groups are back.
+        static readonly Dictionary<Entry, string[]> games = new Dictionary<Entry, string[]>();
+        static void Group()
+        {
+            foreach (var g in GunSpec.All)
+            {
+                if (g.Tag == null || g.OwnPlace) continue; var e = GunKit.Of(g.Prefab); if (e == null) continue;
+                string[] own; if (!games.TryGetValue(e, out own)) { games[e] = own = e.tags; Plugin.Log.LogInfo("[Guns] " + g.Name + ": " + g.Tag + " (the game's " + e.name + ": " + (own != null ? string.Join(", ", own) : "none") + ")"); }
+                e.tags = GunKit.EntryOf(g) != null ? new[] { g.Tag } : own;
+            }
+        }
+
         public static class Patches
         {
             // Before the game numbers and lists its own weapons, and again before it lists them anew, should it have been first.
@@ -76,7 +89,7 @@ namespace RavenfieldController
 
             // Every list and every saved loadout asks one of these.
             [HarmonyPrefix, HarmonyPatch(typeof(WeaponManager), "GetWeaponTagDictionary")]
-            static void Listed() { Hide(); }
+            static void Listed() { Hide(); Group(); }
             [HarmonyPrefix, HarmonyPatch(typeof(LoadoutUi), "CanUseWeaponEntry")]
             static void Asked(Entry __0) { if (__0 != null && made.Contains(__0)) __0.hidden = !GunKit.On; }
         }

@@ -114,6 +114,9 @@ static class GunKitTests
             for (int i = 2; i < q.Length; i += 3) most = Math.Max(most, q[i]); for (int i = 2; i < fly.Length; i += 3) { a = Math.Min(a, fly[i]); b = Math.Max(b, fly[i]); }
             check(Math.Abs(most - ahead.Front) < 0.002f && Math.Abs(a + b) < 0.002f, "gun kit: how far the " + p.Name + " sticks out, and its middle in flight");
         }
+        // Listed by what they are (Nick, 2 Jan 2027: the PKM and the RPD were not with the machine guns).
+        var groups = new[] { "ASSAULT", "MARKSMAN", "CLOSE QUARTERS", "SUPPORT", "STEALTH", "HANDGUNS", "PDW", "GRENADES", "ANTI ARMOR", "EQUIPMENT" };
+        check(GunSpec.All.All(g => g.Tag == null ? !g.OwnPlace : groups.Contains(g.Tag)) && GunSpec.All.All(g => g.Heavy == (g.Tag == "SUPPORT")) && GunSpec.All.All(g => !g.Pistol || g.Tag == "HANDGUNS"), "every gun in its group");
         foreach (var g in GunSpec.All)
         {
             var own = (g == GunSpec.SAIGA ? saiga : g == GunSpec.SCAR ? battle : g == GunSpec.VAL ? vss : g == GunSpec.MK18 ? cqb : g == GunSpec.PKM ? pkm : g == GunSpec.PM ? mak : g == GunSpec.M32 ? m32 : g == GunSpec.RPD ? rpd : g == GunSpec.SVD ? svd : g == GunSpec.M16 ? m16 : g == GunSpec.M240 ? gpmg : g == GunSpec.RPG7 ? rpgFile : g == GunSpec.AT4 ? tube : g == GunSpec.M590 ? moss : g == GunSpec.Skorpion ? sting : g == GunSpec.MP5 ? mp5 : g == GunSpec.M107 ? m107 : g == GunSpec.AK ? ak : g == GunSpec.M17 ? m17 : g == GunSpec.M249 ? m249 : g == GunSpec.M21 ? m21 : f).Pieces; Func<string, bool> has = n => own.ContainsKey(n) || g.Also != null && (g.Also == GunSpec.AK.Model ? ak : f).Pieces.ContainsKey(n) || shared.Pieces.ContainsKey(n);
