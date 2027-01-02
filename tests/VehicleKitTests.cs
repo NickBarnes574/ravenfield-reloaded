@@ -48,11 +48,15 @@ static class VehicleKitTests
         check("the TOW against the M2", fact("Gun").Now == "TOW" && fact("Gunner").Now == "Open" && fact("Gunner").Better < 0 && fact("Damage").Better > 0 && fact("Shots before reload").Now == "1" && fact("Top speed").Was == "105 km/h" && fact("Top speed").Now == "103 km/h" && fact("Seats").Name == null);
         check("nothing to say about the same", VehicleBuild.Compare(h, h, false).Count == 0 && VehicleBuild.Compare(h, h, true).Count == 3);
 
+        // the Sno-Cat has nothing but its paint
+        var cat = B("snocat:paint=orange"); check("the Sno-Cat comes white, and in five more colors", VehicleKit.Of("snocat").OnlyPaint && !VehicleKit.Of("humvee").OnlyPaint && VehicleKit.Of("snocat").Parts(S.Paint).Length == 6 && B("snocat")[S.Paint] == "white" && ReferenceEquals(B("snocat").Spec, VehicleSpec.Snocat));
+        check("its paint changes nothing else", cat.Spec.Paint == "orange" && cat.Spec.TopKmh == VehicleSpec.Snocat.TopKmh && cat.Spec.Boxes.Length == VehicleSpec.Snocat.Boxes.Length && cat.Spec.Tracked && !cat.Spec.CoverStays && VehicleBuild.Compare(B("snocat"), cat, false).Count == 0 && cat.Describe() == "Rescue orange paint" && B("snocat").Describe() == "Standard");
+
         // every vehicle that can be built: its pieces exist, its people have room, its parts are in the right place
         var random = new Random(7); int built = 0;
         foreach (var kit in VehicleKit.All)
         {
-            check(kit.Id + ": colors fit the paint picture", file(kit.File).Rgb.Count <= 28);
+            check(kit.Id + ": colors fit the paint picture", file(kit.File ?? VehicleSpec.Of(kit.Id).Model).Rgb.Count <= 28);
             foreach (var k in kit.Slots) { check(kit.Id + " " + k.Key + ": a choice", k.Value.Length > 1 && k.Value.Select(p => p.Id).Distinct().Count() == k.Value.Length); foreach (var p in k.Value) check(p.Name + ": no dashes, a gun that exists", !(p.Short + p.Text).Contains("—") && (p.Gun == null || MountSpec.All.Any(m => m.Id == p.Gun && m.Side == MountSide.Ours))); }
             foreach (var r in kit.Ready) check(r.Key + " is a whole build", r.Value == kit.Id || B(r.Value).ToString() == r.Value && B(r.Value).Changes().Count > 1);
             var used = new HashSet<string>();
@@ -60,14 +64,14 @@ static class VehicleKitTests
             {
                 var x = new VehicleBuild(kit); foreach (var k in kit.Slots) if (random.Next(2) == 0) x.Fit(k.Key, k.Value[random.Next(k.Value.Length)].Id); string key = x.ToString(); var s = x.Spec; built++;
                 if (B(key).ToString() != key) check(key + " survives the file", false);
-                var all = s.KitHull.Concat(s.KitFar).Concat(s.KitTop).ToList(); if (s.Shield != null) all.Add(s.Shield); foreach (var v in s.Swap.Values) if (v.Length > 0) all.Add(v); if (s.BedGuns.Length > 0) all.Add("bedshield"); foreach (var q in all) { used.Add(q); if (!file(kit.File).Pieces.ContainsKey(q)) check(key + " has " + q, false); } if (all.Distinct().Count() != all.Count) check(key + " hangs nothing twice", false);
+                var all = s.KitHull.Concat(s.KitFar).Concat(s.KitTop).ToList(); if (s.Shield != null) all.Add(s.Shield); foreach (var v in s.Swap.Values) if (v.Length > 0) all.Add(v); if (s.BedGuns.Length > 0) all.Add("bedshield"); foreach (var q in all) { used.Add(q); if (kit.File == null || !file(kit.File).Pieces.ContainsKey(q)) check(key + " has " + q, false); } if (all.Distinct().Count() != all.Count) check(key + " hangs nothing twice", false);
                 foreach (var q in s.Swap.Keys) if (!file(s.Model).Pieces.ContainsKey(q)) check(key + " swaps " + q + ", which it has", false);
                 if (s.SeatTurn != null && s.SeatTurn.Length != s.Seats.Length || s.Places != s.Crew) check(key + " counts its places", false);
                 for (int p = 0; p < s.Seats.Length; p++) { for (int o = 0; o < p; o++) if ((s.Seats[p] - s.Seats[o]).Length < .45f) check(key + ": places " + o + " and " + p + " have room", false); var part = p == 0 ? V.Driver : V.Passenger1 + p - 1; if (s.Zones.Count(z => z.Part == part) != 1 || s.SeatOf(part) != (p == 0 ? 0 : p + (s.Manned ? 1 : 0))) check(key + ": " + part + " sits there", false); else { var z = s.Zones.First(q => q.Part == part); if (s.Seats[p].X < z.X0 || s.Seats[p].X > z.X1 || s.Seats[p].Z < z.Z0 || s.Seats[p].Z > z.Z1) check(key + ": " + part + "'s box is where he sits", false); } }
                 if (s.Zones.Any(z => z.Part == V.Gunner) != s.Manned || s.Zones.Count(z => VehicleSpec.IsMan(z.Part)) != s.Places) check(key + " a box for everyone", false);
-                if (s.TopKmh < 70f || s.TopKmh > 115f || s.Pull < .55f || s.Pull > s.Pull + 1f) check(key + " still drives, " + s.TopKmh, false); if (s.Boxes.Select(q => q.Name + q.On).Distinct().Count() != s.Boxes.Length) check(key + " boxes have their own names", false);
+                if (s.TopKmh < (s.Tracked ? 40f : 70f) || s.TopKmh > 115f || s.Pull < .55f || s.Pull > s.Pull + 1f) check(key + " still drives, " + s.TopKmh, false); if (s.Boxes.Select(q => q.Name + q.On).Distinct().Count() != s.Boxes.Length) check(key + " boxes have their own names", false);
             }
-            var never = file(kit.File).Pieces.Keys.Where(q => !used.Contains(q)).ToList(); check(kit.Id + " uses all its pieces, not " + string.Join(", ", never.ToArray()), never.Count == 0);
+            if (kit.File == null) continue; var never = file(kit.File).Pieces.Keys.Where(q => !used.Contains(q)).ToList(); check(kit.Id + " uses all its pieces, not " + string.Join(", ", never.ToArray()), never.Count == 0);
         }
         Console.WriteLine("vehicle kits: " + (n - failed) + "/" + n + ", " + built + " builds"); return failed;
     }

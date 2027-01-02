@@ -30,7 +30,7 @@ namespace RavenfieldController
         // done: called when it closes; true = the build was confirmed and kept.
         public static void Show(string vehicle, Action<bool> done)
         {
-            var b = VehicleKits.BuildOf(vehicle); if (b == null) return; var s = Instance; s.build = b; s.vehicle = VehicleSpec.Of(vehicle); s.done = done; s.confirmed = false; s.page = Page.Parts; s.open = null; s.before = b.ToString();
+            var b = VehicleKits.BuildOf(vehicle); if (b == null) return; var s = Instance; s.build = b; s.vehicle = VehicleSpec.Of(vehicle); s.done = done; s.confirmed = false; s.page = b.Kit.OnlyPaint ? Page.Paint : Page.Parts; s.open = null; s.before = b.ToString();
             try { s.mine = File.Exists(FilePath) ? GunKitModel.ReadSaved(File.ReadAllText(FilePath)).Where(k => VehicleBuild.Parse(k.Value) != null).Select(k => new KeyValuePair<string, string>(k.Key, VehicleBuild.Parse(k.Value).ToString())).ToList() : new List<KeyValuePair<string, string>>(); } catch (Exception x) { Plugin.Log.LogWarning("[Vehicles] saved builds: " + x.Message); }
             s.Open();
         }
@@ -62,7 +62,7 @@ namespace RavenfieldController
         void Rebuild(Func<Row, bool> focus)
         {
             TitleText.text = "WORKBENCH"; SubText.text = Called + "  ·  " + (page == Page.Parts && open.HasValue ? VehicleKit.SlotName(open.Value) : build.Kit.Kind);
-            Kit.Clear(TabRow); Kit.Glyph(TabRow, "LB"); for (int i = 0; i < PageNames.Length; i++) { var to = (Page)i; Kit.Tab(TabRow, PageNames[i], to == page, () => Go(to)); } Kit.Glyph(TabRow, "RB");
+            Kit.Clear(TabRow); Kit.Glyph(TabRow, "LB"); for (int i = 0; i < PageNames.Length; i++) { var to = (Page)i; if (to == Page.Parts && build.Kit.OnlyPaint) continue; Kit.Tab(TabRow, PageNames[i], to == page, () => Go(to)); } Kit.Glyph(TabRow, "RB");
             Kit.Clear(list); rows.Clear(); GameObject first = null, wanted = null, fitted = null; var made = new List<Row>();
             if (page == Page.Parts && !open.HasValue) { caption.text = "PARTS"; foreach (var k in build.Kit.Slots) if (k.Key != KitSlot.Paint) made.Add(new Row { Slot = k.Key }); }
             else if (page == Page.Builds)
@@ -120,7 +120,7 @@ namespace RavenfieldController
             if (open.HasValue) { CloseSlot(); return true; } if (build.ToString() == before) { Close(); return true; }
             ActionMenu.Show("Keep your changes?", new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Keep them", () => OnPrimary()), new KeyValuePair<string, Action>("Leave without changes", Close) }); return true;
         }
-        public override bool OnTab(int dir) { Go((Page)(((int)page + dir + PageNames.Length) % PageNames.Length)); return true; }
+        public override bool OnTab(int dir) { int to = (int)page; do to = (to + dir + PageNames.Length) % PageNames.Length; while (to == 0 && build.Kit.OnlyPaint); Go((Page)to); return true; }
         public override bool OnPrimary() { confirmed = true; VehicleKits.Keep(build); Close(); return true; }
         public override bool OnInput(Gamepad pad, GameObject focus) { VehicleStage.Stick(pad); Row r; if (pad.Pressed(Btn.X) && focus != null && rows.TryGetValue(focus, out r) && r.Mine) More(r); return false; }
 
@@ -140,7 +140,7 @@ namespace RavenfieldController
         {
             var was = build; var now = build.Copy(); string name = Called, text = build.Describe(), note = "";
             if (r.Build != null) { now = VehicleBuild.Parse(r.Build); name = r.Name; var l = now.Changes(); text = l.Count == 0 ? "All standard parts." : string.Join(", ", l.ToArray()); }
-            else if (r.Part != null) { note = now.Fit(r.Slot, r.Part.Id); name = r.Part.Name; text = r.Slot == KitSlot.Paint ? "Paint for the whole " + (vehicle.Id == "lmtv" ? "truck" : "car") + ". It changes nothing else." : r.Part.Text; }
+            else if (r.Part != null) { note = now.Fit(r.Slot, r.Part.Id); name = r.Part.Name; text = r.Slot == KitSlot.Paint ? "Paint for the whole " + build.Kit.Word + ". It changes nothing else." : r.Part.Text; }
             else if (r.Save) name = "Save this build"; else was = new VehicleBuild(build.Kit);      // the places: your build against the standard one
             bool whole = r.Part == null; detailName.text = name; detailText.text = text; detailNote.text = note.Length > 0 ? note : whole && r.Build == null ? "Compared with the standard parts. Your side gets it like this from the next one that comes." : ""; detailNote.color = note.Length > 0 ? Theme.Warning : Theme.TextSecondary;
             facts.Set(VehicleBuild.Compare(was, now, whole).Select(f => new KeyValuePair<string, string>(f.Name, LoadoutScreen.Shift(f.Was == f.Now ? null : VehicleBuild.Bare(f.Was, f.Now), f.Now, f.Better))).ToList()); VehicleStage.Set(now.Spec, page == Page.Parts ? open : null, false);
@@ -179,7 +179,7 @@ namespace RavenfieldController
                 case KitSlot.Rack: case KitSlot.Load: at(0f, 1.9f, -1.1f, 1.7f, 130f, 22f); break; case KitSlot.Bed: at(0f, 1.9f, -1.2f, 2.5f, 128f, 26f); break; case KitSlot.Ring: at(.3f, 3f, 2f, 1.4f, 50f, 14f); break; case KitSlot.CabRack: at(0f, 3f, 2.1f, 1.6f, 55f, 20f); break;
                 case KitSlot.Front: if (truck) at(0f, 1.3f, 3.2f, 1.7f, 32f, 8f); else at(0f, .9f, 2.1f, 1.25f, 30f, 10f); break; case KitSlot.Lights: if (truck) at(0f, 2.8f, 2.8f, 1.4f, 24f, 8f); else at(0f, 1.9f, .7f, 1.15f, 24f, 12f); break;
                 case KitSlot.Electronics: if (truck) at(-.7f, 3.2f, 1.5f, 1.6f, -58f, 10f); else at(-.6f, 2f, -2.1f, 1.45f, -128f, 12f); break;
-                default: at(0f, truck ? 1.65f : spec.RoofGunMount != null ? 1.25f : 1f, 0f, (spec.Long + spec.Wide) * .34f, 44f, 14f); break;
+                default: at(0f, truck || spec.Tracked ? 1.65f : spec.RoofGunMount != null ? 1.25f : 1f, 0f, (spec.Long + spec.Wide) * .34f, 44f, 14f); break;
             }
         }
         public static void Open(RawImage on, VehicleSpec s) { Ensure(); Put(s); Aim(null); look = lookWanted; half = halfWanted; yaw = yawWanted; pitch = pitchWanted; zoom = 1f; Size(on); Pose(); cam.enabled = true; }

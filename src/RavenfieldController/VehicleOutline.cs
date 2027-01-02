@@ -62,7 +62,7 @@ namespace RavenfieldController
         static void Shape(VehicleSpec s)
         {
             bool car = s.Car, gun = s.Manned, riders = car || s.Carrier; Active(oTrackL.gameObject, !car); Active(oTrackR.gameObject, !car); Active(outlineTurret.gameObject, !car || gun); At(oHull, 0f, 0f, car ? s.Wide - .5f : 2.1f, car ? s.Long : s.Carrier ? s.Long : 7.6f); At(oEngine, 0f, -2.85f, car || s.Carrier ? 1f : 1.8f, car ? 1f : 1.3f); At(oTurret, 0f, car ? 0f : -.1f, car ? .9f : 2.5f, car ? .9f : 2.5f); At(oGun, 0f, car ? 1f : 2.7f, car ? .2f : .34f, car ? 1.2f : 3.4f);
-            for (int i = 0; i < oWheels.Length; i++) { bool on = car && i < s.WheelCount; Active(oWheels[i].gameObject, on); if (on) { var p = s.WheelAt(i); At(oWheels[i], p.X, p.Z, s.Boat ? s.ChamberSize[i].X : .4f, s.Boat ? s.ChamberSize[i].Z : s.WheelR * 2f); } } if (s.Jets) At(oHull, 0f, .4f, 2.5f, 9f); else if (s.Boat) At(oHull, 0f, -.3f, 1.5f, 5.5f);      // a boat: its collar all around
+            for (int i = 0; i < oWheels.Length; i++) { bool on = car && i < s.WheelCount; Active(oWheels[i].gameObject, on); if (on) { var p = s.WheelAt(i); At(oWheels[i], p.X, p.Z, s.Boat ? s.ChamberSize[i].X : s.Tracked ? s.TrackW : .4f, s.Boat ? s.ChamberSize[i].Z : s.Tracked ? s.TrackLong : s.WheelR * 2f); } } if (s.Jets) At(oHull, 0f, .4f, 2.5f, 9f); else if (s.Boat) At(oHull, 0f, -.3f, 1.5f, 5.5f);      // a boat: its collar all around
             for (int i = 0; i < oSeats.Length; i++) { bool on = riders && i + 1 < s.Seats.Length; Active(oSeats[i].gameObject, on); if (on) At(oSeats[i], s.Seats[i + 1].X, s.Seats[i + 1].Z, .6f, .6f); }
             if (s.Carrier)      // as wide as its own tracks and turret, so that a small one hides nobody
             {

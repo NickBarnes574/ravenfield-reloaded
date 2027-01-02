@@ -67,7 +67,7 @@ namespace RavenfieldController
         static readonly Dictionary<Mesh, string> origin = new Dictionary<Mesh, string>();
         internal static Mesh Piece(VehicleSpec s, string name)
         {
-            string file; if (!s.Locate(ref name, out file)) return null; string key = file + "/" + name + (s.Paint == "woodland" ? "+" + s.Paint : ""); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
+            string file; if (!s.Locate(ref name, out file)) return null; string key = file + "/" + name + (GunKit.VehicleCamo(s.Paint) ? "+" + s.Paint : ""); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
             if (!GunKit.HasPiece(file, name)) return null; m = GunKit.VehiclePiece(file, name, s.Paint); origin[m] = file; return meshes[key] = m;
         }
         internal static Material Look(VehicleSpec s, string piece = "hull") { string file; return GunKit.VehiclePaint(s.Locate(ref piece, out file) ? file : s.Model, s.Paint); }
@@ -336,7 +336,7 @@ namespace RavenfieldController
             if (lost && s.Car) { v.Die(lit); return; }
             if ((someone || mechanic) && !lost)
             {
-                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat, s.Jets);
+                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat, s.Jets, s.Tracked);
                 if (done == VehiclePart.Ammo) { ownFire = false; float h = v.health; for (int i = 0; i < 3 && v.burning; i++) v.Repair(0f); v.health = h; v.burnTime = burn; } else if (done != VehiclePart.None) Mended(done);
                 if (ready != null) Say(ready);
             }

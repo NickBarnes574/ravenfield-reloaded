@@ -47,8 +47,11 @@ namespace RavenfieldController
             for (int i = 0; i < axles * 2; i++)
             {
                 var w = wheelOf[i]; bool left = i < axles; string side = left ? "L" : "R"; var z = s.WheelAt(i); w.suspensionAcceleration *= 2f / axles * (s.Carry != null ? s.Carry[i % axles] : 1f); w.suspensionDrag *= s.Damping; w.suspensionHeight = s.Spring; w.wheelRadius = s.WheelR; if (i % axles > 0 && i % axles < s.Steered) w.turnAngle *= .62f; w.transform.localPosition = new Vector3(z.X, -s.Under + Rest * (w.suspensionHeight + s.WheelR) - w.suspensionHeight, z.Z);
+                if (s.Tracked) { w.name = "Track spring " + i; w.rotate = false; w.turnAngle = 0f; Empty("wheel" + i, w.transform, Vector3.zero); continue; }      // only a spring: the track hangs on its axle, see OwnTracked
                 foreach (var n in new[] { "wheel", "hub" }) { var r = Hang(s, n + side, w.wheelModel, Vector3.zero, n + i); r.transform.rotation = Quaternion.identity; near.Add(r); }
             }
+
+            if (s.Tracked) OnFour(s, body, near);
 
             // ---- seats: driver, gunner, the others. The game's jeep has two more in the back, switched off.
             var seats = v.seats.Where(x => x != (gun ? v.seats[1] : null)).ToList(); foreach (var n in new[] { "Back Seat", "Back Seat 2" }) { var t = root.Find(n); var x = t != null ? t.GetComponent<Seat>() : null; if (x != null && !seats.Contains(x)) seats.Add(x); }
@@ -86,7 +89,7 @@ namespace RavenfieldController
 
             // Smoke over the engine; the jeep never burns, so the fire is the tank's.
             Burns(s, v, root, at);
-            if (s.Rockets) go.AddComponent<OwnGrad>().Id = s.Key; else go.AddComponent<OwnCar>().Id = s.Key;
+            if (s.Rockets) go.AddComponent<OwnGrad>().Id = s.Key; else if (s.Tracked) go.AddComponent<OwnTracked>().Id = s.Key; else go.AddComponent<OwnCar>().Id = s.Key;
             Plugin.Log.LogInfo("[Vehicles] " + s.Name + (s.Build != null ? " (" + s.Key + ")" : "") + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
         }
         // The steering wheel: ours turns with the game's, and the driver's hands are on our rim: the jeep's leans 45 degrees and is .227 m wide from the middle. `theirs`: how wide the game's is.
@@ -237,7 +240,7 @@ namespace RavenfieldController
             FlyingPart.Throw(w.GetComponent<MeshFilter>().sharedMesh, OwnVehicles.Look(s), w.transform, v.Velocity() + body.right * (i < s.Axles.Length ? -1f : 1f) * UnityEngine.Random.Range(2f, 4f) + Vector3.up * UnityEngine.Random.Range(2f, 4f));
         }
         string Yours_ { get { return s.Boat ? "Your boat: " : "Your car: "; } }
-        void Ground(int i, bool on) { var t = body.Find("Reloaded wheel box" + i); if (t != null) t.GetComponent<Collider>().enabled = on; }
+        protected virtual void Ground(int i, bool on) { var t = body.Find("Reloaded wheel box" + i); if (t != null) t.GetComponent<Collider>().enabled = on; }
         protected override void Mended(VehiclePart p)
         {
             if (!VehicleSpec.IsWheel(p)) return; int i = p - VehiclePart.Wheel0; if (wheels[i] == null) return; wheels[i].SetActive(true); springs[i].wheelRadius = s.WheelR; Ground(i, true); if (spare != null) spare.SetActive(false); if (s.FirstWheel < VehicleState.RepairSeconds) { var at = body.Find("Reloaded spare box"); if (at != null) at.gameObject.SetActive(false); }      // the first one is the spare

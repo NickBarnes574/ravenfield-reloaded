@@ -268,8 +268,9 @@ namespace RavenfieldController
         // ---- the paint of a vehicle from the workbench (VehicleKitModel.cs): its metal and canvas in another color, everything else as the model comes. The woodland one lies over the whole vehicle, so its pieces need places in the picture (VehiclePiece).
         const float ClothZ = -4f, ClothY = -.5f, ClothW = 8f, ClothH = 5f, Patch = .42f;      // metres of the vehicle that picture covers, and how big a patch is
         static readonly string[] Sheet = { "hullc", "hull2", "hull3", "tarp", "tarp2" }; static readonly float[] Shade = { 1f, .8f, 1.12f, 1.05f, .9f };
-        static uint[] VehicleShades(string id) { switch (id) { case "tan": return new uint[] { 0x8C7A5C }; case "woodland": return PaintOf("woodland"); case "winter": return new uint[] { 0xC4C9CC }; default: return null; } }
-        public static Color[] VehicleColors(string id) { return (VehicleShades(id) ?? new uint[] { 0x39402A }).Select(x => Theme.Hex((int)x)).ToArray(); }
+        static uint[] VehicleShades(string id) { switch (id) { case "tan": return new uint[] { 0x8C7A5C }; case "woodland": return PaintOf("woodland"); case "winter": return new uint[] { 0xC4C9CC }; case "snow": return PaintOf("snow"); case "drab": return new uint[] { 0x39402A }; case "orange": return new uint[] { 0xCC3C0B }; case "gray": return new uint[] { 0x5B6268 }; default: return null; } }
+        internal static bool VehicleCamo(string id) { var c = VehicleShades(id); return c != null && c.Length > 1; }      // such a paint needs pieces of its own
+        public static Color[] VehicleColors(string id) { return (VehicleShades(id) ?? new uint[] { id == "white" ? 0xB2B6B9u : 0x39402Au }).Select(x => Theme.Hex((int)x)).ToArray(); }      // white and olive: how the models come
         internal static Material VehiclePaint(string file, string id)
         {
             var c = VehicleShades(id); if (c == null) return LoosePaint(file); string key = "file " + file + " " + id; Material m; if (paints.TryGetValue(key, out m) && m != null) return m; var g = Model(file); var px = new Color[TexW * TexH];
