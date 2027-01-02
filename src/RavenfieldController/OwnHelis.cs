@@ -243,6 +243,11 @@ namespace RavenfieldController
 
         // ---------- each frame ----------
         // The detailed cockpit while he sits in any of its seats and looks out in first person; from outside, through a drone or the PDA, and in a wreck the plain one.
+        internal static bool LitInside(Vector3 flash, bool mounted)
+        {
+            var a = LocalPlayer.actor; var x = a != null && a.seat != null ? a.seat.vehicle : null; if (x == null || x.GetComponent<OwnHelicopter>() == null || !ClearGlass.LooksOut(x)) return false;
+            var eye = LocalPlayer.controller.GetActiveCamera(); return eye != null && HeliSpec.FlashReaches(Vector3.Distance(eye.transform.position, flash), mounted);
+        }
         GameObject inside, cabin; bool looked;
         void LateUpdate()
         {

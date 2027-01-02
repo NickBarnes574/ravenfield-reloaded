@@ -45,6 +45,9 @@ namespace RavenfieldController
         public const float GearWeight = 60f, MiddleY = 1.5f, MiddleZ = .1f, Leans = .0526f;      // kg; the body's middle of weight, from the ground and from the mast
         public static float GearArm(float z, float radius) { return z - MiddleZ + Leans * (MiddleY - radius); }
         public float FrontWeight { get { float front = GearArm(Gear[0], Gear[1]), rear = GearArm(Gear[3], Gear[4]); return Math.Max(3f, Math.Min(GearWeight - 3f, GearWeight * -rear / (front - rear))); } }
+        // The game lights up what is around a muzzle for one frame, 10 m far and 20 m for a mounted gun, and that light has no shadow: it went through the hull, and the whole panel flashed with every shot (0.85.20.579, Nick's recordings).
+        // So a shot whose light would reach whoever looks out of a helicopter of ours gives none. The flame itself is drawn on its own (GunFx.cs) and stays.
+        public static bool FlashReaches(float distance, bool mounted) { return distance < (mounted ? 20f : 10f) + 1f; }
         public const float TakeOver = .6f, FireHurts = 90f;      // seconds until the second pilot has it; health a second
     }
     internal sealed class HeliFan { public P3 At; public float Yaw, Pitch; }      // middle of its blades; turned to the right and down, degrees
