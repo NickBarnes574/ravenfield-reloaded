@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.566";
+        public const string Version = "0.85.20.570";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -296,6 +296,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(SoldierSides.Patches));    // which soldiers each side wears, kept over the game's presets
             harmony.PatchAll(typeof(Mounts.Patches));          // our own mounted guns on our own maps
+            harmony.PatchAll(typeof(SeatGuns.Patches));        // the player's eyes behind the windshield of our own cars
             harmony.PatchAll(typeof(OwnVehicles.Patches));     // our own vehicles on our own maps, damage by part
             harmony.PatchAll(typeof(OwnPlaces.Patches));       // our guns that don't stand in for one of the game's, in its weapon list
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers

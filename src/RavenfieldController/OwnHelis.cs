@@ -45,6 +45,8 @@ namespace RavenfieldController
             }
             for (int i = 0; i < s.Panes; i++) { var g = Hang(s, "glass" + i, body, Vector3.zero, "pane" + i); if (g != null && clear != null) g.sharedMaterial = clear; near.Add(g); }
 
+            for (int i = 0; i < h.Fans.Length; i++) { var place = Empty("fan place" + i, body, V(h.Fans[i].At)); place.localRotation = Quaternion.Euler(h.Fans[i].Pitch, h.Fans[i].Yaw, 0f); near.Add(Hang(s, "fan", place, Vector3.zero)); }
+
             // Both rotors turn with the game's engine, and become a blur as its own do.
             Spins(s, turns, at(h.Hub), Quaternion.identity, new Vector3(0f, 1000f, 0f), "rotorhead", "blades", Quaternion.identity, 2.06f * h.RotorR, new Vector3(0f, .05f, 0f), Quaternion.Euler(-90f, 0f, 0f));
             Spins(s, tail, at(h.TailHub), Quaternion.LookRotation(V(h.TailAxis)), new Vector3(0f, 0f, -1000f), "tailhead", "tailblades", Quaternion.FromToRotation(Vector3.right, Vector3.forward), 2.13f * h.TailR, Vector3.zero, Quaternion.Euler(0f, h.TailHub.X * h.TailAxis.X > 0f ? 180f : 0f, 0f));      // its blur looks outward
@@ -133,16 +135,43 @@ namespace RavenfieldController
         }
     }
 
+    // A helicopter's zero is 1.9 m above its wheels, and whoever puts one on the ground may not know: Mountain Base parked the Mi-24 some 40 cm deep in its airfield, and Nick could not lift off (0.85.20.565, Nick, 2 Jan 2027).
+    // So every helicopter on our maps looks where its lowest parts are when it appears, and again when somebody takes the stick, and gets on its wheels.
+    internal class OnItsWheels : MonoBehaviour
+    {
+        const int Ground = 4194305; const float Above = 2.5f, Deepest = 4f;      // the game's own mask; from how high over its zero it looks down; deeper than that it isn't ours to fix
+        Helicopter v; bool manned;
+        void Start() { v = GetComponent<Helicopter>(); Lift(.05f); }
+        void FixedUpdate() { if (v == null || v.dead) return; bool now = v.HasDriver(); if (now && !manned) { Lift(.25f); Say(); } manned = now; }
+        // for the log: how high the zero is over the ground when a pilot sits down (1.9 on its wheels)
+        void Say()
+        {
+            float low = float.MaxValue; foreach (var hit in Physics.RaycastAll(transform.position + Vector3.up * Above, Vector3.down, 30f, Ground, QueryTriggerInteraction.Ignore)) if (hit.collider.GetComponentInParent<Vehicle>() == null) low = Mathf.Min(low, hit.distance - Above);
+            Plugin.Log.LogInfo("[Vehicles] pilot in " + v.name + ": zero " + (low > 100f ? "over 27" : low.ToString("0.00")) + " m above the ground");
+        }
+        void Lift(float least)
+        {
+            if (v == null || v.rigidbody == null || v.rigidbody.velocity.sqrMagnitude > 4f) return; Physics.SyncTransforms(); float from = transform.position.y + Above, deep = 0f;
+            foreach (var c in GetComponentsInChildren<Collider>())
+            {
+                if (!c.enabled || c.isTrigger || c.GetComponentInParent<Actor>() != null) continue; var b = c.bounds;
+                foreach (var hit in Physics.RaycastAll(new Vector3(b.center.x, from, b.center.z), Vector3.down, Above + Deepest, Ground, QueryTriggerInteraction.Ignore)) if (hit.collider.GetComponentInParent<Vehicle>() == null) deep = Mathf.Max(deep, hit.point.y - b.min.y);
+            }
+            if (deep < least || deep > Deepest) return; transform.position += Vector3.up * (deep + .05f); Physics.SyncTransforms();
+            foreach (var b in GetComponentsInChildren<Rigidbody>()) if (!b.isKinematic && b.GetComponentInParent<Actor>() == null) { b.velocity = Vector3.zero; b.angularVelocity = Vector3.zero; } Plugin.Log.LogInfo("[Vehicles] " + v.name + " was " + deep.ToString("0.00") + " m in the ground, set on its wheels");
+        }
+    }
+
     // Lives on each helicopter: what is broken and how it flies with that.
     internal class OwnHelicopter : OwnParts
     {
         static readonly FieldInfo driverInput = AccessTools.Field(typeof(Vehicle), "driverInput");
-        Helicopter heli; HeliSpec h; Rotor main, tail; GameObject[] mainParts, tailParts; float force, agile, ground, lift, spare, pilotless; bool lit, seen, air; Actor pilot; DamageInfo who;
+        Helicopter heli; HeliSpec h; Rotor main, tail; GameObject[] mainParts, tailParts; Transform[] fans; float force, agile, ground, lift, spare, pilotless, fan; bool lit, seen, air; Actor pilot; DamageInfo who;
 
         void Awake()
         {
             Start_(); heli = (Helicopter)v; h = s.Heli; force = heli.rotorForce; agile = heli.manouverability; ground = heli.groundEffectAcceleration; lift = heli.aerodynamicLift; main = transform.Find("Rotor").GetComponent<Rotor>(); tail = transform.Find("Tail Rotor Parent").GetComponent<Rotor>();
-            mainParts = Turning(main); tailParts = Turning(tail); var b = GetComponent<Rigidbody>(); if (b != null) b.centerOfMass = new Vector3(0f, HeliSpec.MiddleY - s.Under, HeliSpec.MiddleZ); spare = HeliSpec.FlareSeconds;      // its boxes weigh as much in the tail as in the cabin: it would hang on its rotor tail down
+            fans = Enumerable.Range(0, h.Fans.Length).Select(i => body.Find("Reloaded fan place" + i + "/Reloaded fan")).Where(t => t != null).ToArray(); mainParts = Turning(main); tailParts = Turning(tail); var b = GetComponent<Rigidbody>(); if (b != null) b.centerOfMass = new Vector3(0f, HeliSpec.MiddleY - s.Under, HeliSpec.MiddleZ); spare = HeliSpec.FlareSeconds;      // its boxes weigh as much in the tail as in the cabin: it would hang on its rotor tail down
         }
         // In the cockpit of one of ours that still flies or stands: a shut seat. Shot_: whom we are taking out of it right now (he leaves the seat before he dies).
         internal static Actor Shot_; internal static bool Inside(Seat x) { return x != null && x.enclosed && x.vehicle != null && !x.vehicle.dead && OwnVehicles.Of(x.vehicle) is OwnHelicopter; }
@@ -226,7 +255,7 @@ namespace RavenfieldController
             if (dead || Time.deltaTime <= 0f) return;
             try
             {
-                if (v.dead) { if (!wreck) { Sooty(); Flies(0f, 0f); } return; } float now = Time.time; bool stands = Stands, mechanic = now - MechanicAt < 3f; Crew(now);
+                if (v.dead) { if (!wreck) { Sooty(); Flies(0f, 0f); } return; } if (fans.Length > 0) { fan = HeliSpec.FanTurns(fan, v.engine.power, Time.deltaTime); foreach (var t in fans) t.Rotate(0f, 0f, HeliSpec.FanSpeed * fan * Time.deltaTime, Space.Self); } float now = Time.time; bool stands = Stands, mechanic = now - MechanicAt < 3f; Crew(now);
                 if (v.HasDriver() || mechanic) { var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done); if (done == VehiclePart.MainRotor) Lose(main, mainParts, false, Vector3.zero); if (done == VehiclePart.TailRotor) Lose(tail, tailParts, false, Vector3.zero); if (ready != null) Say(ready); }
                 Burns(); if (v.smokeParticles != null && State.EnginesLost > 0 && !v.smokeParticles.isPlaying) v.smokeParticles.Play(); else if (v.smokeParticles != null && State.EnginesLost == 0 && v.smokeParticles.isPlaying && v.health >= v.maxHealth * .5f) v.smokeParticles.Stop();
             }

@@ -231,6 +231,10 @@ namespace RavenfieldController
                 RaycastHit next; __result = __instance.ProjectileRaycast(new Ray(from, ray.direction), out next, distance - gone, mask); hitInfo = next;      // comes by here again for the next wall
             }
 
+            [HarmonyPatch(typeof(Helicopter), "Awake")]
+            [HarmonyPostfix]
+            static void Appears(Helicopter __instance) { if (Here && __instance.GetComponent<OnItsWheels>() == null) __instance.gameObject.AddComponent<OnItsWheels>(); }
+
             // Who dies behind a helicopter's glass: the game puts his body outside, where it hangs at the shut cockpit, and the other pilot needs the seat. So it is put out of sight.
             [HarmonyPatch(typeof(Actor), "Die")]
             [HarmonyPrefix]
@@ -276,7 +280,7 @@ namespace RavenfieldController
         internal virtual bool Silent(MountedWeapon w) { return false; }
         internal virtual float TurretYaw { get { return 0f; } } internal Vehicle Car { get { return v; } }
         protected abstract void Mended(VehiclePart p);
-        protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); SeatLegs.For(v, body, s); }
+        protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); SeatLegs.For(v, body, s); SeatGuns.For(v, body, s); }
         protected void Drive(float share, float turn) { if (car == null) return; car.acceleration = accel * share; car.reverseAcceleration = back * share; car.baseTurnTorque = turnA * turn; car.speedTurnTorque = turnB * turn; }
         internal void Off(Exception e) { if (dead) return; dead = true; Plugin.Log.LogWarning("[Vehicles] " + name + " has no parts any more: " + e); if (v != null) Drive(1f, 1f); }
 

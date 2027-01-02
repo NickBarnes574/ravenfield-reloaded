@@ -20,6 +20,17 @@ namespace RavenfieldController
         public float[] Carry;                                      // what part of the weight each axle has, as a share of an even one, where they don't stand evenly around the middle; none = all the same
         public float FireHurts = 80f;                              // health a second
 
+        public const float EyeHigh = .85f, EyeUsual = .2f; public float EyeAhead = EyeUsual;      // where the game puts the player's eyes, from the seat; ahead less where the glass is close. What is nearer than .2 m isn't drawn
+        // How far ahead of a place the windshield is, at that height; 99 = none, or a low one he looks over.
+        public float GlassAhead(P3 p)
+        {
+            float best = 99f; foreach (var b in Boxes)
+            {
+                if (!b.Name.StartsWith("glass") || b.On != VehicleOn.Hull || b.Z1 - b.Z0 > b.Y1 - b.Y0 || p.X < b.X0 - .1f || p.X > b.X1 + .1f || p.Y > b.Y1 + .15f) continue; float far = (b.Z0 + b.Z1) / 2f + (p.Y - (b.Y0 + b.Y1) / 2f) * (float)Math.Tan(b.Tilt * Math.PI / 180.0) - p.Z; if (far > 0f && far < best) best = far;
+            }
+            return best;
+        }
+
         public static bool IsWheel(VehiclePart p) { return p >= VehiclePart.Wheel0 && p <= VehiclePart.Wheel7; }
         public static bool IsMan(VehiclePart p) { return p == VehiclePart.Driver || p == VehiclePart.Gunner || p >= VehiclePart.Passenger1 && p <= VehiclePart.GunnerR; }
         // The place of whoever that is among the game's seats; its gunner has the second one.
@@ -97,7 +108,7 @@ namespace RavenfieldController
             return new[]
             {
                 Zone(VehiclePart.Engine, -330, 330, 560, 1130, 720, 1560), Zone(VehiclePart.Fuel, -760, -260, 520, 760, -330, 300), Zone(VehiclePart.Fuel, 260, 760, 520, 760, -330, 300), Zone(VehiclePart.Gunner, -240, 240, 830, 2580, -1560, -1200, true),
-                Zone(VehiclePart.Driver, -600, -170, 820, 1720, -200, 330), Zone(VehiclePart.Passenger1, 170, 600, 820, 1720, -200, 330),
+                Zone(VehiclePart.Driver, -600, -170, 820, 1720, -330, 200), Zone(VehiclePart.Passenger1, 170, 600, 820, 1720, -330, 200),
                 Zone(VehiclePart.Wheel0, -834, -618, 0, 770, 805, 1575), Zone(VehiclePart.Wheel1, -834, -618, 0, 770, -1575, -805), Zone(VehiclePart.Wheel2, 618, 834, 0, 770, 805, 1575), Zone(VehiclePart.Wheel3, 618, 834, 0, 770, -1575, -805),
             };
         }
@@ -118,7 +129,7 @@ namespace RavenfieldController
         {
             Id = "uaz", Name = "UAZ-469", Model = "uaz", Car = true, Under = .734f, Health = 1000f, FireHurts = 50f, Crew = 3,
             WheelX = .726f, WheelY = .385f, Axles = new[] { 1.19f, -1.19f }, WheelR = .385f, HubR = .135f, Panes = 2, Windows = new VehicleWindow[0], Steering = new P3(-.38f, 1.17f, .37f),
-            Seats = new[] { new P3(-.38f, .83f, 0f), new P3(.38f, .83f, 0f) },
+            Seats = new[] { new P3(-.38f, .83f, -.13f), new P3(.38f, .83f, -.13f) }, EyeAhead = .125f,
             Ring = new P3(0f, 1.75f, -.64f), RoofGun = new P3(0f, 2.075f, -.64f), RoofGunner = new P3(0f, .83f, -1.4f), RoofGunMount = "dshk", Aside = 110f, GunUp = 45f, GunDown = 15f, EyeUp = .2f,
             TurretY = 1.9f, Zones = UazZones(), Boxes = UazBoxes(), Wide = 1.79f, Long = 4.03f, Smoke = new P3(0f, 1.2f, 1.2f), AmmoFire = new P3(0f, .9f, 0f),
         };
@@ -130,10 +141,10 @@ namespace RavenfieldController
         {
             var l = new List<VehicleZone>
             {
-                Zone(VehiclePart.Engine, -230, 230, 520, 1030, 560, 1200), Zone(VehiclePart.Fuel, -560, -130, 470, 655, -440, 20), Zone(VehiclePart.Driver, -550, -140, 760, 1660, -460, 60), Zone(VehiclePart.Passenger1, 140, 550, 760, 1660, -460, 60),
+                Zone(VehiclePart.Engine, -230, 230, 520, 1030, 560, 1200), Zone(VehiclePart.Fuel, -560, -130, 470, 655, -440, 20), Zone(VehiclePart.Driver, -550, -140, 690, 1590, -520, 0), Zone(VehiclePart.Passenger1, 140, 550, 690, 1590, -520, 0),
                 Zone(VehiclePart.Wheel0, -702, -543, 0, 720, 656, 1376), Zone(VehiclePart.Wheel1, -702, -543, 0, 720, -1376, -656), Zone(VehiclePart.Wheel2, 543, 702, 0, 720, 656, 1376), Zone(VehiclePart.Wheel3, 543, 702, 0, 720, -1376, -656),
             };
-            if (gun) l.Add(Zone(VehiclePart.Gunner, -240, 240, 470, 2230, -1480, -1120, true)); else { l.Add(Zone(VehiclePart.Passenger2, -440, -20, 790, 1690, -1420, -900)); l.Add(Zone(VehiclePart.Passenger3, 20, 440, 790, 1690, -1420, -900)); }
+            if (gun) l.Add(Zone(VehiclePart.Gunner, -240, 240, 470, 2230, -1480, -1120, true)); else { l.Add(Zone(VehiclePart.Passenger2, -440, -20, 710, 1610, -1450, -930)); l.Add(Zone(VehiclePart.Passenger3, 20, 440, 710, 1610, -1450, -930)); }
             return l.ToArray();
         }
         static VehicleBox[] JeepBoxes(bool gun)
@@ -160,7 +171,7 @@ namespace RavenfieldController
                 Id = gun ? "jeepgun" : "jeep", Name = gun ? "WILLYS JEEP M2" : "WILLYS JEEP", Model = gun ? "jeepgun" : "jeep", Car = true, Under = .734f, Health = 800f, FireHurts = 40f, Crew = gun ? 3 : 4,
                 WheelX = .6225f, WheelY = .36f, Axles = new[] { 1.016f, -1.016f }, WheelR = .36f, HubR = .111f, Panes = 2, Windows = new VehicleWindow[0], Steering = new P3(-.345f, 1.15f, -.06f),
                 Ring = new P3(0f, 1.4f, -.56f), TurretY = 1.5f, Zones = JeepZones(gun), Boxes = JeepBoxes(gun), Wide = 1.575f, Long = 3.4f, Smoke = new P3(0f, 1.1f, .9f), AmmoFire = new P3(-.345f, .8f, -.2f),
-                Seats = gun ? new[] { new P3(-.345f, .77f, -.225f), new P3(.345f, .77f, -.225f) } : new[] { new P3(-.345f, .77f, -.225f), new P3(.345f, .77f, -.225f), new P3(-.235f, .8f, -1.19f), new P3(.235f, .8f, -1.19f) },
+                Seats = gun ? new[] { new P3(-.345f, .7f, -.385f), new P3(.345f, .7f, -.385f) } : new[] { new P3(-.345f, .7f, -.385f), new P3(.345f, .7f, -.385f), new P3(-.235f, .72f, -1.31f), new P3(.235f, .72f, -1.31f) }, Floor = .47f, EyeAhead = .125f,      // the game's men sit about .1 m ahead of their seat: this is their backs against the backrest (Nick, in the game: head and rifle through the windshield)
             };
             if (gun) { s.RoofGun = new P3(0f, 1.72f, -.56f); s.RoofGunner = new P3(0f, .47f, -1.32f); s.RoofGunMount = "m2"; s.Aside = 110f; s.GunUp = 45f; s.GunDown = 15f; s.EyeUp = .2f; }
             return s;

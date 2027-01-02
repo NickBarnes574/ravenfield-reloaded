@@ -70,7 +70,7 @@ namespace RavenfieldController
         public string SoundFrom;                                                   // another gun of the game that sounds more like it than the one it stands in for
         public const string OwnPrefab = "Reloaded ";                               // a Prefab that starts like this is none of the game's: the gun has a place of its own in the lists (OwnPlaces.cs)
         public bool OwnPlace { get { return Prefab.StartsWith(OwnPrefab, StringComparison.Ordinal); } }
-        public string Tag = "ASSAULT";                                             // the group it is listed under there, one of the game's (WeaponManager.OFFICIAL_WEAPON_TAGS)
+        public string Tag;                                                         // the group it is listed under, one of the game's (WeaponManager.OFFICIAL_WEAPON_TAGS); null = that of the gun it stands in for
         public bool Borrows { get { return Prefab != Carrier; } }                  // then the sound still comes from Prefab, or SoundFrom
         public string[] Mounts; public string Plain;                               // Plain: the build it comes with
         public float Top, SightAt;                                                 // height of the top rail, and where a sight with Back = 0 sits
@@ -138,7 +138,7 @@ namespace RavenfieldController
 
         public static readonly GunSpec M4 = new GunSpec
         {
-            Id = "m4", Name = "M4A1", Model = "m4", Setting = "GunPatriot", Prefab = "AR-15", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
+            Id = "m4", Name = "M4A1", Tag = "ASSAULT", Model = "m4", Setting = "GunPatriot", Prefab = "AR-15", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
             Mounts = new[] { Rail, FrontPost, Thread, Stanag, BufferTube, M4Barrel }, Plain = "holo,hider,carbine,none,none,30,light,black,own",
             Top = 0.034f, SightAt = 0f, SecondEnd = 0.178f,
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.112f, SeatZ = 0.026f, BoreAtAim = -0.0493f, FrontIron = new[] { "long" },
@@ -157,7 +157,7 @@ namespace RavenfieldController
         // Nick's favorite. On the PATRIOT's hands and animations, a little forward so its trigger lies under the finger; the sound is the SIGNAL DMR's.
         public static readonly GunSpec M21 = new GunSpec
         {
-            Id = "m21", Name = "M21", Model = "m21", Setting = "GunSignalDmr", Prefab = "DMR", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
+            Id = "m21", Name = "M21", Tag = "MARKSMAN", Model = "m21", Setting = "GunSignalDmr", Prefab = "DMR", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
             Mounts = new[] { Rail, M14, OwnPaint }, Plain = "art,m14hider,m21,none,none,m14,walnut,own,own",
             Top = 0.040f, SightAt = 0f, SecondEnd = 0.178f,      // clear of the magazine's front (-0.026)
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.163f, SeatZ = 0.016f, BoreAtAim = -0.0593f, FrontIron = new string[0],
@@ -184,7 +184,7 @@ namespace RavenfieldController
         // scopes: they would lie on its rear sight.
         public static readonly GunSpec M249 = new GunSpec
         {
-            Id = "m249", Name = "M249", Model = "m249", Setting = "GunHmg", Prefab = "Machine Gun", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
+            Id = "m249", Name = "M249", Tag = "SUPPORT", Model = "m249", Setting = "GunHmg", Prefab = "Machine Gun", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
             Mounts = new[] { Rail, Thread, M249Parts }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "m249irons,hider,m249,none,none,box,m249,black,own",
             Top = 0.046f, SightAt = -0.028f, SecondEnd = 0.136f, Legs = true, Heavy = true, Always = true,
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.157f, SeatZ = 0.037f, BoreAtAim = -0.0383f, FrontIron = new string[0],      // between the trigger (0.052 further forward than the M4's) and the grip (0.035)
@@ -212,7 +212,7 @@ namespace RavenfieldController
         // runs back with every shot and stays open on an empty magazine. In the side slot its light hangs below, on the rail under the barrel.
         public static readonly GunSpec M17 = new GunSpec
         {
-            Id = "m17", Name = "M17", Model = "m17", Setting = "GunPistol", Prefab = "S-IND7", Carrier = "S-IND7", SecondPrefab = "S-IND7",
+            Id = "m17", Name = "M17", Tag = "HANDGUNS", Model = "m17", Setting = "GunPistol", Prefab = "S-IND7", Carrier = "S-IND7", SecondPrefab = "S-IND7",
             Mounts = new[] { PistolRail, PistolSlide, PistolThread, M17Parts, OwnPaint }, Plain = "m17irons,m17muzzle,m17,none,none,m17mag,m17tan,own,own",
             Top = 0.0064f, SightAt = -0.144f, SecondEnd = 0f, Pistol = true, Body = "Handle", Loose = new[] { "Mag", "Bullet hole", "Cylinder" }, StageUp = -0.017f,      // its trigger 17 mm higher than the M4's, and as far back
             Magazine = "Mag", Pull = "Top.001", SeatY = -0.172f, SeatZ = 0.092f, BoreAtAim = -0.0257f, FrontIron = new string[0],
@@ -238,7 +238,7 @@ namespace RavenfieldController
         // It stands in for the game's RK-44 and uses that one's own hands, reload and sound. No launchers: they would run into the curved magazine.
         public static readonly GunSpec AK = new GunSpec
         {
-            Id = "ak", Name = "AK-74", Model = "ak", Setting = "GunAk", Prefab = "AK", Carrier = "AK", SecondPrefab = "AK", Always = true, NoSightSteps = true, OwnFirst = true,
+            Id = "ak", Name = "AK-74", Tag = "ASSAULT", Model = "ak", Setting = "GunAk", Prefab = "AK", Carrier = "AK", SecondPrefab = "AK", Always = true, NoSightSteps = true, OwnFirst = true,
             Mounts = new[] { Rail, AkParts, Russian }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "akirons,akbrake,ak,none,none,ak30,aksolid,black,own",
             Top = 0.046f, SightAt = -0.040f, SecondEnd = 0f, StageUp = -0.004f, StageFront = 0.050f,      // its trigger lies 55 mm further back than the M4's, its grip 40
             Magazine = "Magazine", Pull = "Slide", SeatY = -0.095f, SeatZ = 0.004f, BoreAtAim = -0.0658f, FrontIron = new string[0],
@@ -271,7 +271,7 @@ namespace RavenfieldController
         // soldier out to 1,600 m, and it harms what heavy machine guns harm: jeeps, helicopters, planes, boats. Rails only on top, so nothing hangs below or at the side.
         public static readonly GunSpec M107 = new GunSpec
         {
-            Id = "m107", Name = "Barrett M107", Model = "m107", Setting = "GunSlDefender", Prefab = "sniper", Carrier = "AR-15", SecondPrefab = "AR-15 GL", Always = true, Fifty = true,
+            Id = "m107", Name = "Barrett M107", Tag = "MARKSMAN", Model = "m107", Setting = "GunSlDefender", Prefab = "sniper", Carrier = "AR-15", SecondPrefab = "AR-15 GL", Always = true, Fifty = true,
             Mounts = new[] { Rail, M107Parts }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "laser", "light", "both", "left", "right" }, Plain = "mk5,m107brake,m107,none,none,m107mag,m107stock,black,own",
             Top = 0.042f, SightAt = 0.012f, SecondEnd = 0f, Legs = true, LeftUp = 0.032f, RestX = 0.020f, RestY = -0.070f, RestZ = 0.040f, RestsForScope = true,
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.149f, SeatZ = 0.053f, BoreAtAim = -0.0223f, FrontIron = new string[0],      // trigger 170 mm behind the receiver's front and 108 below the bore, under the finger
@@ -358,7 +358,7 @@ namespace RavenfieldController
         // empty gun. Buckshot: nine pellets a shot. Everything on the forend rides with it. No scopes and no grips: the hand that pumps holds the forend itself.
         public static readonly GunSpec M590 = new GunSpec
         {
-            Id = "m590", Name = "Mossberg 590A1", Model = "m590", Setting = "GunMossberg", Prefab = "Shotgun", Carrier = "Shotgun", SecondPrefab = "Shotgun", Always = true, OwnFirst = true, NoSightSteps = true,
+            Id = "m590", Name = "Mossberg 590A1", Tag = "CLOSE QUARTERS", Model = "m590", Setting = "GunMossberg", Prefab = "Shotgun", Carrier = "Shotgun", SecondPrefab = "Shotgun", Always = true, OwnFirst = true, NoSightSteps = true,
             Mounts = new[] { Rail, MossParts }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "holomag", "combat", "scope", "art", "m3a", "mk5", "atacr" }, Plain = "m590ghost,m590muzzle,m590,none,none,m590none,m590stock,black,own",
             Top = 0.029f, SightAt = 0.014f, SecondEnd = 0f, StageUp = -0.010f, StageFront = 0.039f,      // its trigger 39 mm further back than the M4's and 10 higher
             Pull = "Pump", SeatY = -0.060f, SeatZ = -0.018f, BoreAtAim = -0.0840f, FrontIron = new string[0], Pump = true, BoltBack = 0.068f, PortUp = 0.037f, RailedBack = 0.040f, Port = new[] { 0.017f, 0.002f, -0.054f },
@@ -390,7 +390,7 @@ namespace RavenfieldController
         // rail for a red dot. The game's hands hold two grips under a thinner tube, ours are lifted to its skin.
         public static readonly GunSpec AT4 = new GunSpec
         {
-            Id = "at4", Name = "AT4", Model = "at4", Setting = "GunAt4", Prefab = "SMAW", Carrier = "SMAW", SecondPrefab = "SMAW", Body = "Smaw", Always = true, OwnFirst = true, NoSightSteps = true, OwnColors = true,
+            Id = "at4", Name = "AT4", Tag = "ANTI ARMOR", Model = "at4", Setting = "GunAt4", Prefab = "SMAW", Carrier = "SMAW", SecondPrefab = "SMAW", Body = "Smaw", Always = true, OwnFirst = true, NoSightSteps = true, OwnColors = true,
             Mounts = new[] { Rail, At4Parts, OwnPaint }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "laser", "light", "both", "left", "right", "holomag", "specter", "combat", "scope", "art", "m3a", "mk5", "atacr" },
             Plain = "at4irons,at4muzzle,at4,none,none,at4round,at4stock,own,own", QuietMuzzle = null, Painted = new[] { "tube", "tube2" },
             Top = 0.080f, SightAt = -0.216f, SightX = -0.037f, SecondEnd = 0f, StageFront = 0.28f,      // z = 0 is the muzzle, so everything lies behind it
@@ -415,7 +415,7 @@ namespace RavenfieldController
         // own is a shell without smoke. It loads from the front, the game's from behind, so the reload is our own (FrontLoad).
         public static readonly GunSpec RPG7 = new GunSpec
         {
-            Id = "rpg7", Name = "RPG-7", Model = "rpg7", Setting = "GunRpg7", Prefab = "Carl Gustav", Carrier = "Carl Gustav", SecondPrefab = "Carl Gustav", RocketFrom = "SMAW", Always = true, OwnFirst = true, NoSightSteps = true, OwnColors = true,
+            Id = "rpg7", Name = "RPG-7", Tag = "ANTI ARMOR", Model = "rpg7", Setting = "GunRpg7", Prefab = "Carl Gustav", Carrier = "Carl Gustav", SecondPrefab = "Carl Gustav", RocketFrom = "SMAW", Always = true, OwnFirst = true, NoSightSteps = true, OwnColors = true,
             Mounts = new[] { Rail, RpgParts, OwnPaint }, Not = new[] { "vgrip", "agrip", "bipod", "launcher", "m320", "m26", "laser", "light", "both", "left", "right", "holomag", "specter", "combat", "scope", "art", "m3a", "mk5", "atacr" },
             Plain = "pgo,rpgmuzzle,rpg7,none,none,pg7,rpgsling,own,own", QuietMuzzle = null, Painted = new[] { "tube", "tube2" },
             Top = 0.084f, SightAt = -0.264f, SightX = -0.047f, SecondEnd = 0f, StageUp = -0.008f, StageFront = 0.061f,      // z = 0 is the muzzle; its trigger 61 mm further back than the M4's and 8 higher
@@ -444,7 +444,7 @@ namespace RavenfieldController
         // long range automatic rifle (it has no second machine gun), with the sound of the HMG.
         public static readonly GunSpec M240 = new GunSpec
         {
-            Id = "m240", Name = "M240B", Model = "m240", Setting = "GunM240", Prefab = "L85 _SA80", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "Machine Gun",
+            Id = "m240", Name = "M240B", Tag = "SUPPORT", Model = "m240", Setting = "GunM240", Prefab = "L85 _SA80", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "Machine Gun",
             Mounts = new[] { Rail, M240Parts }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "m240irons,m240hider,m240,none,none,soft100,m240,black,own",
             Top = 0.050f, SightAt = -0.086f, SecondEnd = 0.136f, Legs = true, Heavy = true, Always = true, OwnFirst = true, QuietMuzzle = "m240silencer",
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.214f, SeatZ = 0.038f, BoreAtAim = -0.0373f, LeftUp = -0.022f, LeftAside = -0.018f, LoadFront = 0.001f, PushArm = true, FrontIron = new string[0],
@@ -470,7 +470,7 @@ namespace RavenfieldController
         // PATRIOT's hands and sound fit as they are. It stands in for the PATRIOT TAC. Like the real one it has no full auto: three rounds a pull, or one.
         public static readonly GunSpec M16 = new GunSpec
         {
-            Id = "m16", Name = "M16A4", Model = "m16", Also = "m4", Setting = "GunM16", Prefab = "AR-15 Spec Ops", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "AR-15", Always = true,
+            Id = "m16", Name = "M16A4", Tag = "ASSAULT", Model = "m16", Also = "m4", Setting = "GunM16", Prefab = "AR-15 Spec Ops", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "AR-15", Always = true,
             Mounts = new[] { Rail, FrontPost, Thread, Stanag, BufferTube, M16Parts }, Plain = "combat,hider,m16,none,none,30,m16,black,gray",
             Top = 0.034f, SightAt = 0f, SecondEnd = 0.178f, Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.112f, SeatZ = 0.026f, BoreAtAim = -0.0493f, FrontIron = new string[0], Rear = 0.465f, CamoFrom = -0.47f,
             Rails = new Dictionary<string, GunRails> { { "m16", M16Rails("guard_ras") }, { "m16bare", M16Rails("guard_bare") }, { "m16round", M16Rails("guard_round") } },
@@ -498,7 +498,7 @@ namespace RavenfieldController
         // further forward; the shoulder comes along (PushArm).
         public static readonly GunSpec SVD = new GunSpec
         {
-            Id = "svd", Name = "Dragunov SVD", Model = "svd", Also = "ak", Setting = "GunSvd", Prefab = "RFB", Carrier = "AK", SecondPrefab = "AK", Always = true, NoSightSteps = true, OwnFirst = true,
+            Id = "svd", Name = "Dragunov SVD", Tag = "MARKSMAN", Model = "svd", Also = "ak", Setting = "GunSvd", Prefab = "RFB", Carrier = "AK", SecondPrefab = "AK", Always = true, NoSightSteps = true, OwnFirst = true,
             Mounts = new[] { Rail, Russian, SvdParts }, Not = new[] { "bipod", "launcher", "m320", "m26" }, Plain = "pso,svdhider,svd,none,none,svd10,svdwood,black,own",
             Top = 0.031f, SightAt = -0.020f, SecondEnd = 0f, StageUp = -0.001f, StageFront = 0.086f, PushArm = true, RightUp = 0.030f,      // the right hand up its grip, the finger at the trigger
             Magazine = "Magazine", Pull = "Slide", SeatY = -0.131f, SeatZ = 0.007f, BoreAtAim = -0.0628f, LoadFront = 0.038f, FrontIron = new string[0],      // its trigger 36 mm further back than the AK's and 3 lower
@@ -526,7 +526,7 @@ namespace RavenfieldController
         // right, and the AK's magazine hand holds the drum. The handguard lies just where the left hand is. The bipod is a part (Under), because the cut one has none.
         public static readonly GunSpec RPD = new GunSpec
         {
-            Id = "rpd", Name = "RPD", Model = "rpd", Also = "ak", Setting = "GunRpd", Prefab = "Garand", Carrier = "AK", SecondPrefab = "AK", SoundFrom = "AK", Always = true, Heavy = true, NoSightSteps = true, OwnFirst = true,
+            Id = "rpd", Name = "RPD", Tag = "SUPPORT", Model = "rpd", Also = "ak", Setting = "GunRpd", Prefab = "Garand", Carrier = "AK", SecondPrefab = "AK", SoundFrom = "AK", Always = true, Heavy = true, NoSightSteps = true, OwnFirst = true,
             Mounts = new[] { Rail, Russian, RpdParts }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "rpdirons,rpdnut,rpd,rpdbipod,none,rpddrum,rpdwood,black,own",
             Top = 0.046f, SightAt = -0.064f, SecondEnd = 0f, StageUp = -0.019f, StageFront = 0.080f, RightUp = 0.030f,      // the right hand up its grip, the finger at the trigger
             Magazine = "Magazine", Pull = "Slide", SeatY = -0.129f, SeatZ = 0.007f, BoreAtAim = -0.0628f, LoadFront = 0.001f, FrontIron = new string[0],      // LoadFront: only so that the hand follows GunPart.HandUp under the drum
@@ -552,7 +552,7 @@ namespace RavenfieldController
         // further forward and up. The belt comes in from the right. It stands in for the GREASER and sounds like the HMG. The bipod sits on the gas tube, so every barrel has it (Legs).
         public static readonly GunSpec PKM = new GunSpec
         {
-            Id = "pkm", Name = "PKM", Model = "pkm", Also = "ak", Setting = "GunPkm", Prefab = "Grease Gun", Carrier = "AK", SecondPrefab = "AK", SoundFrom = "Machine Gun", Always = true, Heavy = true, NoSightSteps = true, OwnFirst = true, Legs = true,
+            Id = "pkm", Name = "PKM", Tag = "SUPPORT", Model = "pkm", Also = "ak", Setting = "GunPkm", Prefab = "Grease Gun", Carrier = "AK", SecondPrefab = "AK", SoundFrom = "Machine Gun", Always = true, Heavy = true, NoSightSteps = true, OwnFirst = true, Legs = true,
             Mounts = new[] { Rail, Russian, PkmParts }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "pkmirons,pkmhider,pkm,none,none,pkmbox,pkmwood,black,own",
             Top = 0.058f, SightAt = -0.122f, SecondEnd = 0f, StageUp = 0.006f, StageFront = 0.138f, RightUp = 0.030f, GripDown = 0.018f, RestY = -0.015f, RestZ = 0.030f,
             Magazine = "Magazine", Pull = "Slide", SeatY = -0.187f, SeatZ = 0.032f, BoreAtAim = -0.0378f, LoadFront = 0.001f, FrontIron = new string[0],      // LoadFront: only so that the hand follows GunPart.HandUp under the big box
@@ -580,7 +580,7 @@ namespace RavenfieldController
         // handguard, its front sight, the stock and the tan silencer are its own pieces; the first version has the M4's short barrel, handguard and sight tower (Also).
         public static readonly GunSpec MK18 = new GunSpec
         {
-            Id = "mk18", Name = "Mk 18", Model = "mk18", Also = "m4", Setting = "GunMk18", Prefab = "Ingram M10", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "AR-15", Always = true,
+            Id = "mk18", Name = "Mk 18", Tag = "ASSAULT", Model = "mk18", Also = "m4", Setting = "GunMk18", Prefab = "Ingram M10", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "AR-15", Always = true,
             Mounts = new[] { Rail, FrontPost, Thread, Stanag, BufferTube, Mk18Parts }, Plain = "holo,hider,mk18,none,none,p30,crane,black,own",
             Top = 0.034f, SightAt = 0f, SecondEnd = 0.178f, Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.112f, SeatZ = 0.026f, BoreAtAim = -0.0493f, FrontIron = new[] { "mk18", "mk18black" }, QuietMuzzle = "mk18silencer",
             Rails = new Dictionary<string, GunRails>
@@ -639,7 +639,7 @@ namespace RavenfieldController
         // laser are the AK's (Also). The silencer never comes off. The numbers are a silenced gun's already, so a silencer takes nothing more off them (Silent).
         public static readonly GunSpec VAL = new GunSpec
         {
-            Id = "val", Name = "AS Val", Model = "val", Also = "ak", Setting = "GunVal", Prefab = "Quicksilver", Carrier = "AK", SecondPrefab = "AK", Always = true, NoSightSteps = true, OwnFirst = true, Silent = true,
+            Id = "val", Name = "AS Val", Tag = "STEALTH", Model = "val", Also = "ak", Setting = "GunVal", Prefab = "Quicksilver", Carrier = "AK", SecondPrefab = "AK", Always = true, NoSightSteps = true, OwnFirst = true, Silent = true,
             Mounts = new[] { Rail, Russian, ValParts }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "valirons,valmuzzle,val,none,none,val20,valfold,black,own",
             Top = 0.046f, SightAt = 0.012f, SecondEnd = 0f, StageUp = -0.022f, StageFront = -0.017f, LeftUp = 0.015f, RightUp = 0.036f, RestZ = 0.015f,      // both hands a little higher than on the AK
             Magazine = "Magazine", Pull = "Slide", SeatY = -0.028f, SeatZ = 0.004f, BoreAtAim = -0.0658f, LoadFront = -0.015f, FrontIron = new string[0],
@@ -665,7 +665,7 @@ namespace RavenfieldController
         // own in the lists (OwnPlace). On the PATRIOT's hands; the sound is the SUPERNOVA's, a slower and deeper automatic. All rail attachments fit, the rest is its own.
         public static readonly GunSpec SCAR = new GunSpec
         {
-            Id = "scar", Name = "SCAR-H", Model = "scar", Setting = "GunScar", Prefab = OwnPrefab + "SCAR-H", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "L85 _SA80", Always = true, OwnFirst = true,
+            Id = "scar", Name = "SCAR-H", Tag = "ASSAULT", Model = "scar", Setting = "GunScar", Prefab = OwnPrefab + "SCAR-H", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "L85 _SA80", Always = true, OwnFirst = true,
             Mounts = new[] { Rail, ScarParts, OwnPaint }, Plain = "combat,scarhider,scar,none,none,scar20,scar,own,own",
             Top = 0.042f, SightAt = 0f, SecondEnd = 0.196f, Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.112f, SeatZ = 0.026f, BoreAtAim = -0.0493f, FrontIron = new string[0], RearUp = "rear_up", RearDown = "rear_down", QuietMuzzle = "scarsilencer",
             Painted = new[] { "sand", "coyote", "sand2" }, Rear = 0.498f, CamoFrom = -0.5f, RestY = -0.015f, RestZ = 0.02f,
@@ -710,7 +710,7 @@ namespace RavenfieldController
         // too (EnemyGuns). No rail on the real one: its light clamps to the trigger guard, and the red dot takes the rear sight's place. Zero is the slide's front.
         public static readonly GunSpec PM = new GunSpec
         {
-            Id = "pm", Name = "Makarov", Model = "pm", Setting = "GunMakarov", Prefab = "Walther_ppk", Carrier = "Walther_ppk", SecondPrefab = "Walther_ppk", Always = true, OwnFirst = true, NoSightSteps = true, OwnColors = true, StockWord = "Grip", SideWord = "Light",
+            Id = "pm", Name = "Makarov", Tag = "HANDGUNS", Model = "pm", Setting = "GunMakarov", Prefab = "Walther_ppk", Carrier = "Walther_ppk", SecondPrefab = "Walther_ppk", Always = true, OwnFirst = true, NoSightSteps = true, OwnColors = true, StockWord = "Grip", SideWord = "Light",
             Mounts = new[] { PistolSlide, PmParts }, Plain = "pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own",
             Top = 0.0116f, SightAt = -0.127f, SecondEnd = 0f, Pistol = true, Body = "Walther PPK Grip_high", StageUp = -0.014f, StageFront = -0.044f,      // its trigger 14 mm higher than the M4's and 44 further forward
             Magazine = "Magazine.001", Pull = "Walther PPK Slide_high", SeatY = -0.105f, SeatZ = 0.025f, BoreAtAim = -0.0464f, PartScale = 0.8954f, FrontIron = new string[0],
