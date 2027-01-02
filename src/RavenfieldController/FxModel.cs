@@ -16,8 +16,8 @@ namespace RavenfieldController
 {
     internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Fume, Exhaust, Blood }
     internal enum FxShape { Puff, Shard, Streak, Ring, Spike }
-    // What went off (Nick, 29 Dec: every explosion its own character). Big = a mushroom cloud.
-    internal enum BlastKind { Shell, Frag, Rocket, Charge, Fuel, Big, Missile }
+    // What went off (Nick, 29 Dec: every explosion its own character). Big = a mushroom cloud, Flash = a stun grenade.
+    internal enum BlastKind { Shell, Frag, Rocket, Charge, Fuel, Big, Missile, Flash }
 
     internal static class FxPaint
     {
@@ -360,6 +360,8 @@ namespace RavenfieldController
             /* Fuel   */ new Look { Star = 0, Flash = .8f, Fire = 1.5f, FireSpeed = .95f, FireLong = 1.35f, Tongues = 8, Core = 1.3f, Smoke = 1.35f, SmokeHigh = 1.15f, SmokeLong = 1.2f, Pockets = .3f, Skirt = .5f, Sparks = 16, Chunks = 30, Burning = 7 },
             /* Big    */ new Look { Star = 10, Flash = 1.2f, Fire = .8f, FireSpeed = .85f, FireLong = .4f, Tongues = 8, Smoke = 0f, Skirt = 1.7f, SkirtFast = 1.3f, Haze = 2f, Spikes = 24, SpikeLow = .3f, Sparks = 14, Chunks = 48, Burning = 6, Reach = 1.2f, Ring = 2.8f, RingRamp = Ramp.Dust },
             /* Missile*/ new Look { Star = 12, Flash = 1.45f, Fire = 1.45f, FireSpeed = 1.1f, FireLong = .8f, Tongues = 10, Core = 2.2f, Smoke = 1.3f, SmokeHigh = 1.12f, SmokeLong = 1.15f, Pockets = .24f, Skirt = 1.5f, SkirtFast = 1.35f, Haze = 1.6f, Spikes = 18, SpikeLow = .45f, Fan = .3f, Sparks = 46, Chunks = 64, Burning = 9, Reach = 1.35f, Earth = .5f, Jet = .8f, Ring = 2.7f, RingRamp = Ramp.Flash },
+            // A stun grenade: all light. A white star and glowing magnesium flying off, no fireball, a thin white cloud that is soon gone.
+            /* Flash  */ new Look { Star = 18, Flash = 2.2f, Fire = 0f, Core = 1.6f, Smoke = .3f, SmokeHigh = .5f, SmokeLong = .6f, Ramp = Ramp.White, Skirt = .35f, Haze = .6f, Sparks = 44, Reach = 1.2f, Ring = 2f, RingRamp = Ramp.Flash },
         };
 
         // Large explosions become a mushroom cloud whatever set them off, except burning fuel: a vehicle keeps its own look.
@@ -396,11 +398,11 @@ namespace RavenfieldController
             for (int i = 0; i < (int)(6 * half * k.Core); i++)
             {
                 var p = Base(q, x + ox + q.N() * s * .16f + nx * s * .15f, y + s * q.R(.1f, .4f), z + oz + q.N() * s * .16f + nz * s * .15f);
-                p.Vy = s * q.R(.5f, 1.2f) / slow; p.Drag = 3f; p.Ramp = Ramp.Blast; p.Step1 = .34f; p.Size = s * q.R(.16f, .27f) * fine; p.Grow = .1f * slow; p.Life = q.R(.35f, .6f) * slow; p.StepTime = p.Life; p.Hold = .5f; q.Add(p);
+                p.Vy = s * q.R(.5f, 1.2f) / slow; p.Drag = 3f; p.Ramp = kind == BlastKind.Flash ? Ramp.Flash : Ramp.Blast; p.Step1 = .34f; p.Size = s * q.R(.16f, .27f) * fine; p.Grow = .1f * slow; p.Life = q.R(.35f, .6f) * slow; p.StepTime = p.Life; p.Hold = .5f; q.Add(p);
             }
             // the fireball: torn, not a dome. Tongues of different length, thick at the root and small at the tip, brake hard,
             // roll upwards and turn into smoke from the top down.
-            int n = (int)(34 * half * k.Fire) + 1, tongues = far || small ? 3 : k.Tongues; float turn = q.R(0, 6.2832f);
+            int n = k.Fire <= 0f ? 0 : (int)(34 * half * k.Fire) + 1, tongues = far || small ? 3 : k.Tongues; float turn = q.R(0, 6.2832f);
             for (int i = 0; i < n; i++)
             {
                 int c = i % tongues; float t = q.R(.12f, 1f);      // along the tongue
@@ -440,7 +442,7 @@ namespace RavenfieldController
                 var p = Base(q, x + q.N() * s * .22f, y + s * .15f, z + q.N() * s * .22f); float wide = .25f + .75f * t * t;
                 p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = Near(q.N()) * s * 1.15f * wide / slow; p.Vz = Near(q.N()) * s * 1.15f * wide / slow; p.Vy = s * (.05f + 2.65f * t) * k.SmokeHigh / slow;
                 p.Drag = 1.7f / slow; p.Rise = ((.5f + 1.1f * t) * Math.Min(1f, s / 3f) + s * .22f * t) * k.SmokeHigh; p.Wind = .5f + t; p.Curl = .25f + .16f * s; p.Spin = q.R(-50, 50);      // hot: it keeps climbing and rolling
-                p.Ramp = k.Ramp == Ramp.Soot || i % 3 == 0 ? Ramp.Soot : k.Ramp; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
+                p.Ramp = k.Ramp == Ramp.Soot || i % 3 == 0 && kind != BlastKind.Flash ? Ramp.Soot : k.Ramp; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
                 if (q.R(0f, 1f) < k.Pockets) { p.Ramp = Ramp.Blast; p.Step0 = q.R(.1f, .24f); p.Step1 = 1f; p.StepTime = q.R(2.2f, 3.6f) * slow; }      // still burning inside the smoke
                 p.Size = s * (.12f + .085f * t) * q.R(.7f, 1.3f) * 1.25f * fine * (far ? 1.5f : 1f); p.Grow = 2.2f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow * k.SmokeLong; p.Hold = .84f;      // keeps swelling while it spreads, so it stays one cloud
                 q.Add(p);

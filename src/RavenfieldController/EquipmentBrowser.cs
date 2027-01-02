@@ -247,7 +247,7 @@ namespace RavenfieldController
             var img = Kit.Img(pic, Theme.White(it.Restricted ? 0.3f : 1f), false); img.preserveAspect = true;
             img.sprite = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(e);
             img.enabled = img.sprite != null;
-            var name = Kit.Label(go.transform, it.Name.ToUpperInvariant(), TS.Body - 2, FontStyle.Bold, it.Restricted ? Theme.TextDisabled : Theme.TextPrimary, TextAnchor.MiddleLeft,
+            var name = Kit.Label(go.transform, (it.Shown.Length > 0 ? it.Shown : it.Name).ToUpperInvariant(), TS.Body - 2, FontStyle.Bold, it.Restricted ? Theme.TextDisabled : Theme.TextPrimary, TextAnchor.MiddleLeft,
                 new Vector2(0, 0), new Vector2(1, 0.34f), new Vector2(Tokens.Space.L, Tokens.Space.S), new Vector2(-Tokens.Space.L, 0));
             name.horizontalOverflow = HorizontalWrapMode.Wrap; name.resizeTextForBestFit = true; name.resizeTextMinSize = 12; name.resizeTextMaxSize = TS.Body - 2;
             string state = it.Note ?? (it.Restricted ? it.RestrictReason : it.Equipped ? "EQUIPPED" : it.Nothing ? "Leave empty" : it.Pack);
@@ -339,7 +339,7 @@ namespace RavenfieldController
             var e = it.Ref as Entry;
             var spr = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(e);
             detailImage.sprite = spr; detailImage.enabled = spr != null;
-            detailName.text = it.Name.ToUpperInvariant();
+            detailName.text = (it.Shown.Length > 0 ? it.Shown : it.Name).ToUpperInvariant();
             if (it.Nothing)
             {
                 detailMeta.text = "Leave this slot empty";

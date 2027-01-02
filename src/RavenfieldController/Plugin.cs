@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.599";
+        public const string Version = "0.85.20.611";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -302,11 +302,14 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Binoculars.Patches));     // our own binoculars instead of the squad leader kit
             harmony.PatchAll(typeof(Stinger.Patches));        // our own Stinger instead of the HYDRA, only its looks
+            harmony.PatchAll(typeof(EnemyShmel.Patches));      // the enemy's rocket against buildings, and when he may fire it
             harmony.PatchAll(typeof(EnemyIgla.Patches));      // when an enemy takes up his Igla and how often he fires it
             harmony.PatchAll(typeof(Javelin.Patches));        // our own Javelin instead of the SCALPEL
             harmony.PatchAll(typeof(Gadgets.Patches));        // our own C4 and Claymore
             harmony.PatchAll(typeof(Grenades.Patches));       // our own M67 and RGD-5 instead of the frag grenade
+            harmony.PatchAll(typeof(Flashbang.Patches));      // our own M84 stun grenade
             harmony.PatchAll(typeof(SquadKit.Patches));       // our own M18, medic bag, ammo can and tool kit
+            harmony.PatchAll(typeof(Knife.Patches));          // our own Ka-Bar: the kick button stabs whoever is right in front of you
             harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
             harmony.PatchAll(typeof(VehicleSights.Patches));  // first person in vehicles
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
@@ -343,7 +346,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr, silencerErr, scopeErr, binocularErr, javelinErr, stingerErr, gunErr;
+        bool switchErr, silencerErr, scopeErr, binocularErr, javelinErr, stingerErr, gunErr, warmErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -1013,10 +1016,12 @@ namespace RavenfieldController
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
             SoldierMoves.Tick();   // right after the animations: guns hang on the hands it moves. Catches its own errors
             MountCrews.Tick();
+            try { OwnVehicles.Warm(); } catch (Exception e) { if (!warmErr) { warmErr = true; Logger.LogWarning("Vehicles ahead of the spawner: " + e); } }
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
             try { Binoculars.Tick(); } catch (Exception e) { if (!binocularErr) { binocularErr = true; Logger.LogWarning("Binoculars: " + e); } }
             try { Javelin.Tick(); } catch (Exception e) { if (!javelinErr) { javelinErr = true; Logger.LogWarning("Javelin: " + e); } }
             try { Stinger.Tick(); } catch (Exception e) { if (!stingerErr) { stingerErr = true; Logger.LogWarning("Stinger: " + e); } }
+            EnemyShmel.Tick();      // the same
             EnemyIgla.Tick();      // catches its own errors and stops for good after one
             try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
             VehicleSights.Tick();  // catches its own errors and stops for good after one
@@ -1062,6 +1067,7 @@ namespace RavenfieldController
                 TankControls.DrawAimDot();
                 ModernFlight.DrawReticle();
             }
+            if (!MenuNav.MenuMode) Flashbang.DrawGui();      // white over all of the above
             if (MenuNav.MenuMode) SettingsTab.DrawPreview();
             if (MenuNav.MenuMode) ControlsScreen.DrawGui();
             menuNav.Draw();

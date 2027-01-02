@@ -67,7 +67,7 @@ namespace RavenfieldController
             title = Kit.Label(head.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.4f), Vector2.one, new Vector2(HeadIcon + m, 0), Vector2.zero); TitleFont.Apply(title); KitFitLabel.Attach(title);
             sub = Kit.Label(head.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.4f), new Vector2(HeadIcon + m, 0), Vector2.zero); KitFitLabel.Attach(sub);
             text = LoadoutScreen.Para(about, TS.Body, FontStyle.Normal, Theme.TextSecondary); weakHead = LoadoutScreen.Para(about, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary); weakHead.text = "WEAK POINT"; weak = LoadoutScreen.Para(about, TS.Body, FontStyle.Normal, Theme.TextSecondary);
-            var frame = Kit.Child("Weapon", about.transform); frame.AddComponent<LayoutElement>().preferredHeight = ArtH; Kit.Img(frame, Color.black, false).raycastTarget = false;      // pure black, no token: the ground most weapon pictures bring themselves, so their edge doesn't show
+            var frame = Kit.Child("Weapon", about.transform); frame.AddComponent<LayoutElement>().preferredHeight = ArtH; Kit.Img(frame, Theme.Thumbnail, true).raycastTarget = false;
             art = Kit.Place(Kit.Child("Picture", frame.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).AddComponent<Image>(); art.raycastTarget = false; art.preserveAspect = true;
             facts = KitControls.FactRows(about.transform, 40);
 

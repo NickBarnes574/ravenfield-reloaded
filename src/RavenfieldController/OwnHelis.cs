@@ -109,7 +109,11 @@ namespace RavenfieldController
         // The game's minigun at the side with our look, where ours tips and turns. Its gunner sits still and looks along it: his eyes go round with the gun.
         static Renderer DoorGun(VehicleSpec s, Vehicle v, HeliGun g, Func<P3, Vector3> at)
         {
-            var seat = v.seats[s.SeatOf(g.Who)]; var w = seat.weapons[0] as MountedStabilizedTurret; if (w == null) throw new Exception("its door gun is another kind"); var turn = w.bearingTransform; var tip = w.pitchTransform; var mount = w.transform; var flat = Quaternion.Euler(0f, g.Turn, 0f);
+            SideGun(v.seats[s.SeatOf(g.Who)], g, at); return Hang(s, g.Piece, ((MountedStabilizedTurret)v.seats[s.SeatOf(g.Who)].weapons[0]).pitchTransform, Vector3.zero);
+        }
+        static void SideGun(Seat seat, HeliGun g, Func<P3, Vector3> at)
+        {
+            var w = seat.weapons[0] as MountedStabilizedTurret; if (w == null) throw new Exception("its door gun is another kind"); var turn = w.bearingTransform; var tip = w.pitchTransform; var mount = w.transform; var flat = Quaternion.Euler(0f, g.Turn, 0f);
             foreach (var m in seat.GetComponents<MonoBehaviour>()) if (m != null && !(m is Seat)) UnityEngine.Object.DestroyImmediate(m);      // it followed the game's gun
             mount.rotation = flat; turn.localRotation = Quaternion.identity; tip.localRotation = Quaternion.identity; turn.localPosition = tip.localPosition = Vector3.zero; if (tip.parent != turn) throw new Exception("its door gun hangs otherwise"); mount.position = at(g.At);
             w.clampX.enabled = true; w.clampX.min = -g.Aside; w.clampX.max = g.Aside; w.clampY.enabled = true; w.clampY.min = -g.Up; w.clampY.max = g.Down; w.displayName = g.Name; w.configuration.muzzles = new[] { w.configuration.muzzles[0] }; if (g.Cooldown > 0f) w.configuration.cooldown = g.Cooldown;
@@ -117,8 +121,7 @@ namespace RavenfieldController
             var idle = Mounts.Find(mount, "Camera Idle"); var aim = Mounts.Find(mount, "Camera Aim"); var rig = idle != null ? idle.parent : null; if (rig != null && rig != mount) foreach (var m in rig.GetComponents<MonoBehaviour>()) UnityEngine.Object.DestroyImmediate(m);
             var eye = flat * Quaternion.identity; foreach (var t in new[] { idle, aim }) if (t != null) { foreach (var m in t.GetComponents<MonoBehaviour>()) UnityEngine.Object.DestroyImmediate(m); t.SetParent(tip, false); t.rotation = eye; } if (idle != null) idle.position = at(g.Eye); if (aim != null) aim.localPosition = new Vector3(0f, g.SightY, g.SightZ);
             if (seat.camera != null) { var c = seat.camera.transform; c.position = at(g.Eye); c.rotation = eye; seat.camera.nearClipPlane = .1f; }
-            foreach (var hand in new[] { seat.handTargetL, seat.handTargetR }) if (hand != null) hand.position = tip.TransformPoint(new Vector3((hand == seat.handTargetL ? -1f : 1f) * .065f, -.01f, -.43f));      // on its grips
-            return Hang(s, g.Piece, tip, Vector3.zero);
+            foreach (var hand in new[] { seat.handTargetL, seat.handTargetR }) if (hand != null) hand.position = tip.TransformPoint(g.Hands != null ? OwnVehicles.V(g.Hands[hand == seat.handTargetL ? 0 : 1]) : new Vector3((hand == seat.handTargetL ? -1f : 1f) * g.GripX, -.01f, -.43f));      // on its grips
         }
 
         // ---------- rockets and fixed guns ----------

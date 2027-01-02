@@ -47,7 +47,7 @@ H = heli(0, 0, 12.7) if kind == 'flying' else []; H0 = [o.location.copy() for o 
 for o, l in zip(H, H0): o.location.x = l.x - 62 + 12 * float(name.split('@')[1])
 def man(x, y):     # 1.8 m, for scale
     c = (.05, .10, .28); box((x, y, .45), (.35, .25, .9), (.04, .05, .10)); box((x, y, 1.2), (.5, .3, .6), c); box((x, y, 1.66), (.25, .25, .28), (.03, .06, .2))
-w = {'grenade': 11, 'rocket': 13, 'hydra': 27, 'missile': 27, 'shell': 17, 'charge': 20, 'vehicle': 18, 'bomb': 74, 'wreck': 24, 'signal': 118, 'air': 118, 'screen': 18, 'damage': 20, 'stages': 64, 'flying': 84, 'critical': 20, 'trail': 26}[kind]
+w = {'flash': 9, 'grenade': 11, 'rocket': 13, 'hydra': 27, 'missile': 27, 'shell': 17, 'charge': 20, 'vehicle': 18, 'bomb': 74, 'wreck': 24, 'signal': 118, 'air': 118, 'screen': 18, 'damage': 20, 'stages': 64, 'flying': 84, 'critical': 20, 'trail': 26}[kind]
 man(-w * .27, -w * .12); man(w * .3, w * .05)
 rng = np.random.default_rng(2)
 for i in range(60 if w < 100 else 400):

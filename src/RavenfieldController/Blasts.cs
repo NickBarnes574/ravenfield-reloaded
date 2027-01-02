@@ -34,7 +34,7 @@ namespace RavenfieldController
             string type = p is RemoteDetonatedProjectile ? "RemoteDetonatedProjectile" : p is TargetSeekingMissile ? "TargetSeekingMissile" : p is WireGuidedMissile ? "WireGuidedMissile" : p is Rocket ? "Rocket" : p.GetType().Name;
             var kind = FxRecipes.WeaponKind(type, w.name, c.damageRange);
             bool flies = ShotPathModel.KindOf(type, w.name, c.damageRange, p.configuration.speed) != SwayKind.None;
-            var r = BlastModel.For(kind, flies, c.damage, c.damageRange, w.configuration.auto, w.configuration.cooldown); BlastReach own; if (GunKit.ReachOf(w, out own) || Mounts.ReachOf(w, out own)) r = own;      // our own rockets for soldiers
+            var r = BlastModel.For(kind, flies, c.damage, c.damageRange, w.configuration.auto, w.configuration.cooldown); BlastReach own; if (GunKit.ReachOf(w, out own) || Mounts.ReachOf(w, out own) || OwnVehicles.ReachOf(w, out own)) r = own;      // our own rockets for soldiers
             if (named.Add(w.name))
                 Plugin.Log.LogInfo("[Blast] " + w.name + " (" + type + ", " + kind + "): the game's own " + c.damage + " over " + c.damageRange + " m, x" + c.infantryDamageMultiplier + " on soldiers, at 1/2/4 m " + Own(c, 1f) + "/" + Own(c, 2f) + "/" + Own(c, 4f)
                     + (r.Any ? "; now kills to " + r.Kill + " m, hurts to " + r.End + " m" : "; left as it is"));
@@ -53,7 +53,7 @@ namespace RavenfieldController
         static bool Soft(Vehicle v, int team)
         {
             if (v.dead || !v.gameObject.activeInHierarchy) return false;
-            bool open = v.seats.Count > 0 && v.seats[0] != null && !v.seats[0].enclosed;
+            bool open = v.seats.Count > 0 && v.seats[0] != null && !v.seats[0].enclosed; var ours = OwnVehicles.SpecOf(v); if (ours != null && ours.OpenTurret) open = false;      // armor, though its gunner sits in the open
             if (!BlastModel.Light(v.IsDamagedByRating(Vehicle.ArmorRating.SmallArms), v.IsDamagedByRating(Vehicle.ArmorRating.HeavyArms), open)) return false;
             foreach (var s in v.seats) if (s != null && s.IsOccupied() && Spared(s.occupant, team)) return false;
             return true;

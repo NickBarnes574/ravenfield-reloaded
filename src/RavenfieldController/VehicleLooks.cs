@@ -15,10 +15,10 @@ namespace RavenfieldController
                 case "Apc": return yours ? new[] { VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker } : new[] { VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80 };
                 case "JeepMachineGun": return yours ? new[] { VehicleSpec.Humvee } : new[] { VehicleSpec.Uaz };
                 case "Jeep": return yours ? new[] { VehicleSpec.Jeep } : new[] { VehicleSpec.Ural };
-                case "TransportHelicopter": return yours ? new[] { VehicleSpec.BlackHawk } : none;
+                case "TransportHelicopter": return yours ? new[] { VehicleSpec.BlackHawk } : new[] { VehicleSpec.Mi17 };
                 case "AttackHelicopter": return yours ? new[] { VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird } : new[] { VehicleSpec.Mi24 };
                 case "Quad": return !snow ? none : yours ? new[] { VehicleSpec.Titan } : new[] { VehicleSpec.A1 };
-                case "Rhib": return yours ? none : new[] { VehicleSpec.Bl680 };
+                case "Rhib": return yours ? new[] { VehicleSpec.Socr } : new[] { VehicleSpec.Bl680 };
                 default: return none;
             }
         }
@@ -29,12 +29,12 @@ namespace RavenfieldController
             switch (s.Id)
             {
                 case "abrams": case "t72": return "Tank";
-                case "bradley": case "bmp2": case "m113": case "mtlb": case "stryker": case "btr80": case "shilka": return "Apc";
+                case "bradley": case "bmp2": case "m113": case "mtlb": case "stryker": case "btr80": case "shilka": case "m163": return "Apc";
                 case "humvee": case "uaz": case "jeepgun": return "JeepMachineGun";
                 case "titan": case "a1": return "Quad";
-                case "blackhawk": return "TransportHelicopter";
+                case "blackhawk": case "mi17": return "TransportHelicopter";
                 case "huey": case "apache": case "cobra": case "littlebird": case "mi24": return "AttackHelicopter";
-                case "bl680": return "Rhib";
+                case "bl680": case "socr": return "Rhib";
                 default: return "Jeep";
             }
         }
@@ -45,8 +45,8 @@ namespace RavenfieldController
             switch (s.Id)
             {
                 case "bradley": case "bmp2": return "vehicle-ifv";
-                case "shilka": return "vehicle-light-tank";      // tracks, a turret and guns, nobody in the back
-                case "lmtv": case "ural": return "vehicle-transport-truck";
+                case "shilka": case "m163": return "vehicle-light-tank";      // tracks, a turret and guns, nobody in the back
+                case "lmtv": case "ural": case "grad": return "vehicle-transport-truck";
             }
             switch (Kind(s))
             {
@@ -60,6 +60,10 @@ namespace RavenfieldController
                 default: return "vehicle-jeep";
             }
         }
+
+        // For a list that shows one of the game's vehicles by what comes in its place: short for a card, whole for the details.
+        public static string Called(VehicleSpec[] of) { return of.Length == 1 ? of[0].Name : of[0].Name + " + " + (of.Length - 1) + " more"; }
+        public static string Listed(VehicleSpec[] of) { string s = of[0].Name; for (int i = 1; i < of.Length; i++) s += (i < of.Length - 1 ? ", " : " or ") + of[i].Name; return s; }
 
         public static string Picture(VehicleSpec s) { return "art.vehicles." + s.Id + ".png"; }
     }

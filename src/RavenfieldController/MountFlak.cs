@@ -77,10 +77,10 @@ namespace RavenfieldController
             var a = from.GetComponent<AudioSource>(); to.clip = a.clip; to.volume = a.volume; to.pitch = a.pitch * m.Shots.Rpm / (60f / from.configuration.cooldown); w.audioMode = Weapon.AudioMode.Looped;
             Plugin.Log.LogInfo("[Mounts] " + m.Name + " sounds like " + from.name + " (" + a.clip.name + ") at " + to.pitch.ToString("0.00"));
         }
-        // A light machine gun in a turret that has the sound of something heavier: the loop of the gun on the game's tank, at this rate.
-        internal static void Chatter(Weapon w, float rpm)
+        // A light machine gun in a turret that has the sound of something heavier: the loop of the gun on the game's tank, at this rate. whirrs: barrels that turn, the loop of our M167.
+        internal static void Chatter(Weapon w, float rpm, bool whirrs = false)
         {
-            var to = w.GetComponent<AudioSource>(); var from = Loop(FlakSound.Tank, 857f); if (to == null || from == null) { Plugin.Log.LogWarning("[Mounts] " + w.name + " keeps the sound of the game's autocannon"); return; }
+            var to = w.GetComponent<AudioSource>(); var from = whirrs ? Loop(FlakSound.Helicopter, 1200f) : Loop(FlakSound.Tank, 857f); if (to == null || from == null) { Plugin.Log.LogWarning("[Mounts] " + w.name + " keeps the sound of the game's autocannon"); return; }
             var a = from.GetComponent<AudioSource>(); to.clip = a.clip; to.volume = a.volume; to.pitch = a.pitch * rpm * from.configuration.cooldown / 60f; w.audioMode = Weapon.AudioMode.Looped;
         }
         static Weapon Loop(FlakSound of, float rpm)

@@ -43,7 +43,7 @@ namespace RavenfieldController
         public static string NameOf(string key)
         {
             var vi = Find(key);
-            if (vi != null) return vi.name ?? vi.prefab.name;
+            if (vi != null) return VehicleCatalog.Called(vi, MatchScreen.Current != null && MatchScreen.Current.Team == 1 ? 1 : 0);
             int at = key.IndexOf('@');
             return (at > 0 ? key.Substring(0, at) : key) + " (not installed)";
         }

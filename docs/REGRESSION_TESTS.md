@@ -1195,6 +1195,8 @@ Death (Hud > DeathCard on):
 - [ ] Put the amber arrow on a tank at 200 to 400 m and fire: the shell lands there. The shot shakes the sight for a moment, smoke and dust fade, the ring fills.
 - [ ] T-72, Bradley, BMP-2, BTR-80, MT-LB: round sight, each with other things around it. Stryker: flat screen.
 - [ ] Shilka: round sight with a radar screen at its left and three rings to lead by; at 2X and 5X the rings keep meaning the same speed.
+- [ ] M163: no eyepiece; the amber mark jumps onto its lead when an aircraft is near the middle, and shells burst at an aircraft that flies across while the mark is kept on it. Diamonds light up one by one while loading. With the dish shot off the mark stays on the barrels and the distance reads "--- m".
+- [ ] M163: a rifle kills the man at the gun over the turret's wall; get out with the turret turned to each side: you stand beside the hull.
 - [ ] Shilka with an enemy in it, calm: a helicopter of yours in the air within 600 m is fired at from any side, one behind a hill or just over the ground is not. With the dish shot off it does not find you all around, and no shell bursts beside you.
 - [ ] HEAT: soldiers and vehicles bright; off again after letting go, in third person and after getting out.
 - [ ] Helicopter as the pilot: none of the game's own displays, horizon level in turns, the winged circle shows where you go, drift line when slow. Lock warnings are still heard. Free look: the marks stay on the world.
@@ -1221,3 +1223,10 @@ Death (Hud > DeathCard on):
 - [ ] The recording (`.avi`, same folder) plays with game sound in step with the picture, also across a pause, a death and a map change
 - [ ] Quitting the game while recording keeps the recording
 - [ ] * F6 does the same as Share, tap and hold
+
+## The enemy's Shmel (our own maps)
+
+- [ ] Hide in a house in sight of an enemy with a Shmel: the radio warns you, he is marked, and the shot comes 5 s later at the earliest
+- [ ] Leave the house after the warning: no shot, and he takes his rifle again
+- [ ] The rocket breaks the wall wider than an RPG does, and nobody of his own side stands in it
+- [ ] In the open he never fires it at you

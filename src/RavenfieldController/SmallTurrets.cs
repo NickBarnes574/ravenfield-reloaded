@@ -21,10 +21,11 @@ namespace RavenfieldController
             var turn = main.bearingTransform; var tip = main.pitchTransform; var muzzle = main.configuration.muzzles[0]; var eye = main.aimCamera != null ? main.aimCamera.transform : null; var above = seat.thirdPersonCamera; var aboveAt = above != null ? above.transform.position : Vector3.zero;
             turn.position = at(s.Ring); turn.localRotation = Quaternion.identity; for (var t = tip; t != null && t != turn; t = t.parent) t.rotation = v.transform.rotation; tip.position = at(s.Trunnion);
             muzzle.position = at(new P3(s.Trunnion.X, s.Trunnion.Y, s.MuzzleZ)); muzzle.rotation = v.transform.rotation; if (eye != null) { eye.position = at(s.Sight); eye.rotation = v.transform.rotation; } if (above != null) above.transform.position = aboveAt + new Vector3(0f, .3f, -.6f);
-            main.displayName = s.MainGun.Name; main.useMaxTurnSpeed = true; main.maxTurnSpeed = s.TurnSpeed; main.clampX.enabled = s.Aside > 0f; main.clampX.min = -s.Aside; main.clampX.max = s.Aside; main.clampY.enabled = true; main.clampY.min = -s.Up; main.clampY.max = s.Down; Fast(s.MainGun, main);
+            main.displayName = s.MainGun.Name; main.useMaxTurnSpeed = true; main.maxTurnSpeed = s.TurnSpeed; main.clampX.enabled = s.Aside > 0f; main.clampX.min = -s.Aside; main.clampX.max = s.Aside; main.clampY.enabled = true; main.clampY.min = -s.Up; main.clampY.max = s.Down; if (s.Rockets) Rockets(s, main); else Fast(s.MainGun, main);
 
             var top = Empty("turret", turn, new Vector3(0f, -s.Ring.Y, 0f)); var gun = Empty("gun", tip, Vector3.zero);      // turret pieces have their y from the ground
             near.Add(Hang(s, "turret", top, Vector3.zero)); near.Add(Hang(s, "mantlet", gun, Vector3.zero)); near.Add(Hang(s, "barrel", gun, Vector3.zero)); far.Add(Hang(s, "far_turret", top, Vector3.zero)); far.Add(Hang(s, "far_barrel", gun, Vector3.zero));
+            if (s.Rockets) { var r = Hang(s, "rocket", gun, Vector3.zero, "rockets"); if (r != null) r.GetComponent<MeshFilter>().sharedMesh = Loaded(s, GradModel.Full(s.Tubes.Length, 0, s.Tubes.Length)); near.Add(r); if (above != null) above.transform.position += new Vector3(0f, 1f, -2f); }      // he sees over the launcher
             if (s.MainGun.Muzzles != null) Muzzles(s.MainGun, main, v.transform);
             if (s.Radar) AntiAir(s, main, turn, top, eye, near, far);
             if (s.Missile == null) return main;
@@ -45,7 +46,7 @@ namespace RavenfieldController
         static void AntiAir(VehicleSpec s, MountedStabilizedTurret w, Transform turn, Transform top, Transform eye, List<Renderer> near, List<Renderer> far)
         {
             near.Add(Hang(s, "arms", top, Vector3.zero)); near.Add(Hang(s, "radar", top, V(s.RadarAt), RadarPiece)); far.Add(Hang(s, "far_radar", top, V(s.RadarAt), FarRadar));
-            if (eye == null) return; var gaze = Empty(Gaze, turn, Vector3.zero); gaze.position = eye.position; gaze.rotation = eye.rotation; eye.SetParent(gaze, true);
+            if (eye == null) return; var gaze = Empty(Gaze, turn, Vector3.zero); gaze.position = s.SightAxis.Y > 0f ? turn.position + V(s.SightAxis - s.Ring) : eye.position; gaze.rotation = eye.rotation; eye.SetParent(gaze, true); near.Add(Hang(s, "sight", gaze, Vector3.zero));      // one in front of his eye, in the open, tips with the gun and takes the eye along
         }
         // Its round, whole and with the radar broken: then it has no distance to burst at and has to hit. The same numbers as on our mounted anti-air guns (MountFlak.cs).
         static readonly Dictionary<string, GameObject[]> flak = new Dictionary<string, GameObject[]>();
@@ -81,7 +82,7 @@ namespace RavenfieldController
             var x = g.Shots; var c = w.configuration; var sound = w.GetComponent<AudioSource>(); if (sound != null) sound.pitch *= x.Rpm * c.cooldown / 60f;      // the loop has the game's own rate in it
             if (g.Fuse > 0f)
             {
-                c.projectilePrefab = AirRound(g, false); MountFlaks.Chatter(w, x.Rpm); c.applyHeat = false; c.diffAir = c.diffAirFastMover = Weapon.Difficulty.Easy;
+                c.projectilePrefab = AirRound(g, false); MountFlaks.Chatter(w, x.Rpm, g.Spin > 0f); c.applyHeat = false; c.diffAir = c.diffAirFastMover = Weapon.Difficulty.Easy;
                 c.effAir = c.effAirFastMover = Weapon.Effectiveness.Preferred; c.effUnarmored = c.effInfantry = c.effInfantryGroup = Weapon.Effectiveness.Yes; c.effArmored = Weapon.Effectiveness.No;      // aircraft first, then whoever comes near; its shells do nothing to a tank
             }
             else if (g.Shells)
@@ -125,6 +126,16 @@ namespace RavenfieldController
                 var door = x.GetComponent<BoxCollider>(); if (door != null) { var size = back * around; door.center = back * (middle - x.transform.position); door.size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)); }      // you can get in from everywhere around it, as with the game's
             }
             var list = seats.Take(s.Seats.Length).ToList(); if (roof) list.Insert(1, gunner); v.seats = list;
+        }
+
+        // Whoever drives an anti-air vehicle with an open turret sits in that turret: seen, turning with it, both hands at the gun, and not behind armor (as RoofGun). Where he gets out is kept beside the hull by OwnTank.
+        internal static void InTurret(VehicleSpec s, Vehicle v, Transform turn, Func<P3, Vector3> at)
+        {
+            var x = v.seats[0]; x.transform.SetParent(turn, false); x.transform.position = at(s.Seats[0]); x.transform.rotation = Quaternion.identity; x.enclosed = false; x.animation = Seat.SitAnimation.Chair; x.soundMuffle = Seat.SoundMuffle.Off;
+            var door = x.GetComponent<BoxCollider>(); if (door != null) { float side = (s.Wide + s.Long) / 2f + .7f; door.center = at(new P3(s.Ring.X, 1.3f, s.Ring.Z)) - x.transform.position; door.size = new Vector3(side, 2.2f, side); }      // it turns with him, so it is as long as wide
+            var flat = new Quaternion(-.7071f, 0f, 0f, .7071f); var g = s.Grips; x.handTargetL = Empty("hand L", turn, Vector3.zero); x.handTargetR = Empty("hand R", turn, Vector3.zero);
+            x.handTargetL.position = at(new P3(-g.X - MountSpec.WristOut, g.Y, g.Z - MountSpec.WristBack)); x.handTargetR.position = at(new P3(g.X + MountSpec.WristOut, g.Y, g.Z - MountSpec.WristBack)); x.handTargetL.rotation = flat * new Quaternion(.5f, -.5f, .5f, .5f); x.handTargetR.rotation = flat * new Quaternion(.5f, .5f, -.5f, .5f);      // as the M167's
+            if (x.camera != null) x.camera.nearClipPlane = .1f;      // his sight is a hand's breadth before his eye
         }
 
         // A driver without a gun: the game's riders see the carrier from behind, with a camera that turns with the player. He gets one of those as his outside view, and one at his own place, looking around in the same way.

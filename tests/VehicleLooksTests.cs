@@ -28,10 +28,14 @@ static class VehicleLooksTests
             check(s.Id + " counts as what it stands in for", VehicleLooks.Kind(s) == k);
         check("no side gets the other's", !kinds.SelectMany(k => VehicleLooks.For(k, true, true)).Intersect(kinds.SelectMany(k => VehicleLooks.For(k, false, true))).Any());
         check("snowmobiles only in the snow", VehicleLooks.For("Quad", true, false).Length == 0 && VehicleLooks.For("Quad", true, true)[0] == VehicleSpec.Titan && VehicleLooks.For("Quad", false, true)[0] == VehicleSpec.A1);
-        check("no transport helicopter of the enemy's yet, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Length == 0 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
-        check("the enemy's small boat is the BL-680, yours stays the game's", VehicleLooks.For("Rhib", false, false)[0] == VehicleSpec.Bl680 && VehicleLooks.For("Rhib", true, false).Length == 0 && VehicleLooks.Icon(VehicleSpec.Bl680) == "vehicle-patrol-boat");
+        check("the enemy's transport helicopter is the Mi-17, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Single() == VehicleSpec.Mi17 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
+        check("the enemy's small boat is the BL-680, yours the SOC-R", VehicleLooks.For("Rhib", false, false)[0] == VehicleSpec.Bl680 && VehicleLooks.For("Rhib", true, false).Single() == VehicleSpec.Socr && VehicleLooks.Icon(VehicleSpec.Socr) == "vehicle-patrol-boat" && VehicleLooks.Icon(VehicleSpec.Bl680) == "vehicle-patrol-boat");
         check("finer icons", VehicleLooks.Icon(VehicleSpec.Bradley) == "vehicle-ifv" && VehicleLooks.Icon(VehicleSpec.M113) == "vehicle-apc" && VehicleLooks.Icon(VehicleSpec.Ural) == "vehicle-transport-truck" && VehicleLooks.Icon(VehicleSpec.Jeep) == "vehicle-jeep" && VehicleLooks.Icon(VehicleSpec.JeepGun) == "vehicle-armed-jeep");
+        check("the M163 only stands where a map asks for it", VehicleLooks.Kind(VehicleSpec.M163) == "Apc" && !kinds.Any(k => VehicleLooks.For(k, true, true).Concat(VehicleLooks.For(k, false, true)).Contains(VehicleSpec.M163)));
         check("the Shilka only stands where a map asks for it", VehicleLooks.Kind(VehicleSpec.Shilka) == "Apc" && !kinds.Any(k => VehicleLooks.For(k, true, true).Concat(VehicleLooks.For(k, false, true)).Contains(VehicleSpec.Shilka)));
+        check("what comes in a game vehicle's place, in words", VehicleLooks.Called(VehicleLooks.For("Tank", false, false)) == "T-72" && VehicleLooks.Called(VehicleLooks.For("Apc", true, false)) == "M2 BRADLEY + 2 more" && VehicleLooks.Listed(VehicleLooks.For("Apc", true, false)) == "M2 BRADLEY, M113 or STRYKER" && VehicleLooks.Listed(VehicleLooks.For("Tank", true, false)) == "M1 ABRAMS");
+        byte r = 120, g1 = 60, b = 0, a = 255; PictureCut.Solid(ref r, ref g1, ref b, ref a); check("a dim spot becomes a thin one, and lies on black as before", a == 120 && r == 255 && g1 * a / 255 == 59 && b == 0);
+        r = g1 = b = 4; a = 255; check("the sheet is found", PictureCut.OnBlack(r, g1, b, a) && !PictureCut.OnBlack(r, g1, b, 0) && !PictureCut.OnBlack(40, 4, 4, 255)); PictureCut.Solid(ref r, ref g1, ref b, ref a); check("the sheet goes", a == 0);
         Console.WriteLine("vehicle looks: " + (n - failed) + "/" + n); return failed;
     }
 }
