@@ -35,6 +35,8 @@ Second weapon (launcher): two quick taps of D-pad up, or Launcher on the gun whe
 ## Pictures in lists
 In a match `GunStage.Picture` draws your gun as you built it. In the menus there is no stage, so they show `assets/art/guns/<id>.png` (768 x 384, the usual build, same view): `tools/pictures/make.sh <id>`. The test run fails for a gun without one.
 
+The weapons that are still the game's are drawn in white on a black sheet. `WeaponPicker.SpriteOf` takes the sheet off (`PictureCut`), so they lie on the panels like ours. Lists show `EquipItem.Shown`, never `Name`: that one is the game's and what favorites are saved by.
+
 ## Rails: one set of attachments for every gun
 
 Nick, 29 Dec: the attachments are Picatinny, so they should fit other weapons too, without custom versions per gun.

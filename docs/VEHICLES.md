@@ -219,7 +219,9 @@ The Russian BL-680 (the enemy, 6.8 m, dark gray collar) with a PKB on a post in 
 - `assets/art/vehicles/<id>.png`, 768 x 512 on nothing, all from the same side and in the same light: `tools/pictures/make.sh <id>` renders it from the model, with every part where the game puts it. The test run fails for a vehicle without one.
 - `VehicleLooks.cs`: which of ours a side gets for one of the game's kinds, its icon (Bradley and BMP-2 as infantry fighting vehicles, LMTV and Ural as trucks) and its shape on the map. The vehicle decides, not the spawner it came from.
 - The vehicle spawner in a match on our maps lists ours in place of the game's they stand in for, so what you pick is what comes. Armies and the drops keep the game's entry, because they are saved with it; the drop wheel names what arrives.
-- Status: Implemented, Built, Automated-test verified, not seen in the game yet. To check: the time the spawner takes to open the first time (it makes the prefabs of our side then; see "[Vehicles] ... ready" and the line "vehicle spawner" in the log), the pictures in list, details and confirmation, a favorite, the icon over a Bradley and a truck, an Abrams from the spawner on the map.
+- The pause menu makes the spawner's prefabs one at a time while it is open (`OwnVehicles.Warm`), because the first opening took 461 ms with 0.85.20.601.
+- The menus have no map yet, so the team editor and the list for the drops show what comes on our maps (`VehicleCatalog.Ours`, by side; more than one = "M2 BRADLEY + 2 more", the details name them all) and say what the game's maps have. Only the look: the army and its file still hold the game's vehicle.
+- Seen in the game with 0.85.20.601: the spawner's list and pictures. To check since then: the team editor's vehicles for both sides and after switching sides, the drops' list, the time of the line "vehicle spawner" in the log after a second in the pause menu, and that the pause menu itself moves smoothly.
 
 ## A new tank
 

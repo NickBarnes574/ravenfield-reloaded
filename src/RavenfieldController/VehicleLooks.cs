@@ -61,6 +61,10 @@ namespace RavenfieldController
             }
         }
 
+        // For a list that shows one of the game's vehicles by what comes in its place: short for a card, whole for the details.
+        public static string Called(VehicleSpec[] of) { return of.Length == 1 ? of[0].Name : of[0].Name + " + " + (of.Length - 1) + " more"; }
+        public static string Listed(VehicleSpec[] of) { string s = of[0].Name; for (int i = 1; i < of.Length; i++) s += (i < of.Length - 1 ? ", " : " or ") + of[i].Name; return s; }
+
         public static string Picture(VehicleSpec s) { return "art.vehicles." + s.Id + ".png"; }
     }
 }

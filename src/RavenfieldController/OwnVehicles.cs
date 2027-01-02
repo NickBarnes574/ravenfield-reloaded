@@ -34,6 +34,8 @@ namespace RavenfieldController
         }
         // For the lists: those of ours that your side can get for this one of the game's; null = none, the game's stays.
         internal static VehicleSpec[] Instead(GameObject prefab) { VehicleSpawner.VehicleSpawnType type; if (!Here || !KindOf(prefab, out type)) return null; var of = VehicleLooks.For(type.ToString(), true, Snow); return of.Length > 0 ? of : null; }
+        // The same for the menus, before a map is chosen: what that side meets on our maps. Snowmobiles are left out, only a map with snow has them.
+        internal static VehicleSpec[] Meets(GameObject prefab, bool yours) { VehicleSpawner.VehicleSpawnType type; if (!GunKit.On || !KindOf(prefab, out type)) return null; var of = VehicleLooks.For(type.ToString(), yours, false); return of.Length > 0 ? of : null; }
         // Which of ours a prefab or a vehicle is; null = none of ours.
         internal static VehicleSpec SpecOf(GameObject go) { var t = go != null ? go.GetComponent<OwnParts>() : null; return t != null ? VehicleSpec.Of(t.Id) : null; }
         internal static VehicleSpec SpecOf(Vehicle v) { return v != null ? SpecOf(v.gameObject) : null; }
@@ -49,6 +51,16 @@ namespace RavenfieldController
             try { return made[s.Id] = Make(s); }
             catch (Exception e) { failed.Add(s.Id); Plugin.Log.LogWarning("[Vehicles] " + s.Name + " stays the game's: " + e); return null; }
         }
+
+        // Those the vehicle spawner lists, made one at a time while the pause menu is open: its first opening took half a second (2 Jan 2027).
+        static VehicleSpec[] listed;
+        internal static void Warm()
+        {
+            if (Time.frameCount % 3 != 0 || !Here || IngameMenuUi.instance == null || !IngameMenuUi.IsOpen()) return;
+            bool snow = Snow; if (listed == null || listedSnow != snow) { listedSnow = snow; listed = Enum.GetNames(typeof(VehicleSpawner.VehicleSpawnType)).SelectMany(k => VehicleLooks.For(k, true, snow)).Concat(new[] { VehicleSpec.Lmtv }).Distinct().ToArray(); }
+            foreach (var s in listed) { GameObject go; if (failed.Contains(s.Id) || made.TryGetValue(s.Id, out go) && go != null) continue; Prefab(s); return; }
+        }
+        static bool listedSnow;
 
         // ---------- pieces ----------
         internal static Mesh Piece(VehicleSpec s, string name)

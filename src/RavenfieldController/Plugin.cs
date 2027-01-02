@@ -344,7 +344,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr, silencerErr, scopeErr, binocularErr, javelinErr, stingerErr, gunErr;
+        bool switchErr, silencerErr, scopeErr, binocularErr, javelinErr, stingerErr, gunErr, warmErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -1014,6 +1014,7 @@ namespace RavenfieldController
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
             SoldierMoves.Tick();   // right after the animations: guns hang on the hands it moves. Catches its own errors
             MountCrews.Tick();
+            try { OwnVehicles.Warm(); } catch (Exception e) { if (!warmErr) { warmErr = true; Logger.LogWarning("Vehicles ahead of the spawner: " + e); } }
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
             try { Binoculars.Tick(); } catch (Exception e) { if (!binocularErr) { binocularErr = true; Logger.LogWarning("Binoculars: " + e); } }
             try { Javelin.Tick(); } catch (Exception e) { if (!javelinErr) { javelinErr = true; Logger.LogWarning("Javelin: " + e); } }

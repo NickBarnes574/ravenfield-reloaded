@@ -23,6 +23,7 @@ namespace RavenfieldController
     // Prefab facts the browser shows (null / empty = the prefab doesn't list it; never shown as 0).
     public class PrefabFacts
     {
+        public string OurMaps, GameMaps;      // the menus: one of the game's that ours stand in for
         public string Category = "", MadeFor = "", Source = "";
         public bool Aircraft, Watercraft, Amphibious, Turret;
         public int? Seats, Weapons;
@@ -155,6 +156,8 @@ namespace RavenfieldController
             var l = new List<KeyValuePair<string, string>>();
             if (f == null) return l;
             Action<string, string> add = (k, v) => { if (!string.IsNullOrEmpty(v)) l.Add(new KeyValuePair<string, string>(k, v)); };
+            add("Our maps", f.OurMaps);
+            add("The game's maps", f.GameMaps);
             add("Category", f.Category);
             add("Made for", f.MadeFor);
             add("Type", ClassName(f));
