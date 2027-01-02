@@ -79,15 +79,15 @@ namespace RavenfieldController
         }
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            Action<string, string> add = (k, v) => p.Add(new KeyValuePair<string, string>(k, v)); var b = Mine; if (b != null) add("A", "Edit parts"); add("LT RT", "Type"); if (view.enabled) add("RS|Drag", "Turn"); if (b != null && !b.Standard) add("Y", "Back to standard"); if (tabs != null) add("LB RB", "Armory"); add("B", "Back");
+            Action<string, string> add = (k, v) => p.Add(new KeyValuePair<string, string>(k, v)); var b = Mine; if (b != null) add("A", b.Kit.OnlyPaint ? "Change paint" : "Edit parts"); add("LT RT", "Type"); if (view.enabled) add("RS|Drag", "Turn"); if (b != null && !b.Standard) add("Y", "Back to standard"); if (tabs != null) add("LB RB", "Armory"); add("B", "Back");
         }
 
         void Detail()
         {
             var b = Mine; var s = b != null ? b.Spec : Here.Spec; if (s == seen) return; seen = s; bool real = VehicleStage.Can(s); view.enabled = real; if (real) VehicleStage.Open(view, s); else VehicleStage.Close(); flat.sprite = real ? null : Picture(s); flat.enabled = flat.sprite != null;
-            name_.text = s.Name; text.text = Here.Text; facts.Set(VehicleShelf.Facts(s)); var l = b != null ? b.Changes() : new List<string>(); buildHead.text = l.Count > 0 ? "YOUR BUILD" : ""; Kit.Clear(parts); edit.SetActive(b != null); plain.SetActive(b != null && !b.Standard);
+            name_.text = s.Name; text.text = Here.Text; facts.Set(VehicleShelf.Facts(s)); var l = b != null ? b.Changes() : new List<string>(); buildHead.text = l.Count > 0 ? "YOUR BUILD" : ""; Kit.Clear(parts); edit.SetActive(b != null); plain.SetActive(b != null && !b.Standard); if (b != null) edit.GetComponentInChildren<Text>(true).text = b.Kit.OnlyPaint ? "CHANGE PAINT" : "EDIT PARTS";
             foreach (var x in l) { var row = Kit.Child("Part", parts); row.AddComponent<LayoutElement>().preferredHeight = Tokens.Metrics.CheckIndicator + Tokens.Space.S; Icons.Place(row.transform, IconId.Check, new Vector2(0, .5f), Vector2.zero, Tokens.Metrics.CheckIndicator, Theme.Success); Kit.Label(row.transform, x, TS.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Metrics.CheckIndicator + Tokens.Space.M, 0), Vector2.zero); }
-            note.text = b == null ? "This one has no parts to change yet." : l.Count == 0 ? "All standard parts." : "";
+            note.text = b == null ? "This one has no parts to change yet." : l.Count == 0 ? b.Kit.OnlyPaint ? "Standard paint." : "All standard parts." : "";
         }
         internal void TourState(string id) { cur = Array.FindIndex(VehicleShelf.All, x => x.Spec.Id == id); dirty = true; seen = null; Names(); Focus(); }      // review pictures (tools/gun_lab)
     }

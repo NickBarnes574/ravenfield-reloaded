@@ -19,7 +19,7 @@ namespace RavenfieldController
     // The places of one vehicle and what goes there, the standard part first.
     internal sealed class VehicleKit
     {
-        public string Id, Kind, Text, File; public readonly List<KeyValuePair<KitSlot, KitPart[]>> Slots = new List<KeyValuePair<KitSlot, KitPart[]>>();
+        public string Id, Kind, Text, File, Word = "car"; public readonly List<KeyValuePair<KitSlot, KitPart[]>> Slots = new List<KeyValuePair<KitSlot, KitPart[]>>();
         public KitPart[] Parts(KitSlot s) { foreach (var k in Slots) if (k.Key == s) return k.Value; return new KitPart[0]; }
         public bool Has(KitSlot s) { return Parts(s).Length > 0; }
         VehicleKit Add(KitSlot s, params KitPart[] p) { Slots.Add(new KeyValuePair<KitSlot, KitPart[]>(s, p)); return this; }
@@ -57,7 +57,7 @@ namespace RavenfieldController
         }
         static VehicleKit Lmtv()
         {
-            return new VehicleKit { Id = "lmtv", Kind = "Truck", File = "lmtv_kit", Text = "Truck for twelve. Slow, and its metal stops little." }
+            return new VehicleKit { Id = "lmtv", Kind = "Truck", Word = "truck", File = "lmtv_kit", Text = "Truck for twelve. Slow, and its metal stops little." }
                 .Add(KitSlot.Bed, P("canvas", "Canvas cover", "Hides ten soldiers, stops no bullets", "Enemies can’t see who sits in the back."), P("open", "Open bed", "Ten soldiers can shoot out", "No roof, and nothing to hide behind."),
                     P("supplies", "Supplies", "Ammunition and medicine, no benches", "While the truck stands, your side takes ammunition and medicine from it, up to 10 m away.", -6f, .9f),
                     P("gun", "Gun truck", "Steel walls and two .50 guns", "Two M2 on posts, one to each side. Four soldiers still sit between them.", -12f, .85f))
@@ -71,7 +71,7 @@ namespace RavenfieldController
         // The motorcycle. Its kit's sidecar hangs on the right, the launcher on the left.
         static VehicleKit DirtBike()
         {
-            return new VehicleKit { Id = "dirtbike", Kind = "Motorcycle", File = "dirtbike_kit", Text = "Fast motorcycle for two. You lean it into the turns with the right stick." }
+            return new VehicleKit { Id = "dirtbike", Kind = "Motorcycle", Word = "motorcycle", File = "dirtbike_kit", Text = "Fast motorcycle for two. You lean it into the turns with the right stick." }
                 .Add(KitSlot.Sidecar, P("none", "No sidecar", "Two wheels, leans into turns", "You lean it yourself, and you can fall."),
                     P("gun", "Sidecar with M240B", "A gunner beside you", "Three wheels: it stays upright, drives like a car and never falls. The gunner turns 50 degrees each way.", -25f, .8f, "m240b"),
                     P("stretcher", "Sidecar with stretcher", "Heals the squad", "Three wheels: it stays upright, drives like a car and never falls. While it stands, your side is healed beside it, up to 6 m away.", -20f, .85f))
@@ -82,13 +82,20 @@ namespace RavenfieldController
                 .Add(KitSlot.Launcher, P("none", "Nothing", "", "No rocket."), P("at4", "AT4 on the left side", "One more rocket", "While it stands, the first soldier beside it who has fired a rocket takes this one.", -1f, .985f))
                 .Add(KitSlot.Paint, Paints());
         }
-        static VehicleKit[] all; public static VehicleKit[] All { get { return all ?? (all = new[] { Humvee(), Lmtv(), DirtBike() }); } }
+        // Nick, 2 Jan 2027, about the Sno-Cat: "let's also have different color skins as well". Only its paint to choose until it gets parts.
+        static VehicleKit Snocat()
+        {
+            return new VehicleKit { Id = "snocat", Kind = "Snow vehicle", Word = "Sno-Cat", Text = "Four tracks for deep snow. Seats seven, with a gun on the roof." }
+                .Add(KitSlot.Paint, P("white", "Winter white", "", ""), P("snow", "Snow camouflage", "", ""), P("drab", "Olive", "", ""), P("woodland", "Woodland", "", ""), P("orange", "Rescue orange", "", ""), P("gray", "Gray", "", ""));
+        }
+        public bool OnlyPaint { get { return Slots.Count == 1 && Slots[0].Key == KitSlot.Paint; } }
+        static VehicleKit[] all; public static VehicleKit[] All { get { return all ?? (all = new[] { Humvee(), Lmtv(), DirtBike(), Snocat() }); } }
         public static VehicleKit Of(string id) { foreach (var k in All) if (k.Id == id) return k; return null; }
 
         // Ready made ones, for SAVED BUILDS.
         static readonly string[][] ready =
         {
-            new[] { "Standard", "humvee" }, new[] { "Standard", "lmtv" }, new[] { "Standard", "dirtbike" },
+            new[] { "Standard", "humvee" }, new[] { "Standard", "lmtv" }, new[] { "Standard", "dirtbike" }, new[] { "Standard", "snocat" },
             new[] { "Patrol", "humvee:front=guard;rack=rear;load=ammo;lights=bar;electronics=jammer" }, new[] { "Scout", "humvee:roof=none;sides=open;rack=roof;load=ammo;snorkel=snorkel" },
             new[] { "Tank hunter", "humvee:roof=tow;cover=open;sides=cage;back=spare" }, new[] { "Support", "humvee:roof=mk19;rack=rear;load=medic;back=spare" },
             new[] { "Open transport", "lmtv:bed=open;front=guard;cabrack=rack" }, new[] { "Supply truck", "lmtv:bed=supplies;ring=mk19" }, new[] { "Gun truck", "lmtv:bed=gun;ring=m2;front=guard" },
@@ -138,7 +145,7 @@ namespace RavenfieldController
         // The parts that aren't standard, for the list beside the vehicle; its paint last.
         public List<string> Changes() { var l = new List<string>(); foreach (var k in Kit.Slots) { if (!fitted.ContainsKey(k.Key)) continue; var p = Part(k.Key); l.Add(k.Key == KitSlot.Load ? "On the rack: " + Low(p.Name) : k.Key == KitSlot.Paint ? p.Name + " paint" : p.Id == "none" ? "No " + Low(VehicleKit.SlotName(k.Key)) : k.Key == KitSlot.Ring ? p.Name + " on the cab" : p.Name); } return l; }
         static string Low(string s) { return s.Length > 1 && char.IsUpper(s[1]) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1); }
-        public string Describe() { int n = Changes().Count; return n == 0 ? "Standard" : "Your build: " + n + (n == 1 ? " part" : " parts"); }
+        public string Describe() { int n = Changes().Count; return n == 0 ? "Standard" : Kit.OnlyPaint ? Changes()[0] : "Your build: " + n + (n == 1 ? " part" : " parts"); }
 
         float Sum(Func<KitPart, float> of) { return Kit.Slots.Sum(k => of(Part(k.Key))); }
         public float Kmh { get { return Sum(p => p.Kmh); } }
@@ -192,7 +199,7 @@ namespace RavenfieldController
             {
                 return all ?? (all = new[]
                 {
-                    new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Humvee, VehicleKit.Of("humvee").Text), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Jeep, "Small, quick car for four. Everyone sits in the open."), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.DirtBike, VehicleKit.Of("dirtbike").Text), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Titan, "Snowmobile for two, on maps with snow."),
+                    new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Humvee, VehicleKit.Of("humvee").Text), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Jeep, "Small, quick car for four. Everyone sits in the open."), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.DirtBike, VehicleKit.Of("dirtbike").Text), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Titan, "Snowmobile for two, on maps with snow."), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Snocat, VehicleKit.Of("snocat").Text + " On maps with snow."),
                     new VehicleShelf("TRUCKS", VehicleSpec.Lmtv, VehicleKit.Of("lmtv").Text),
                     new VehicleShelf("ARMOR", VehicleSpec.M113, "Carries a squad behind metal that stops rifles."), new VehicleShelf("ARMOR", VehicleSpec.Stryker, "Eight wheels, a squad in the back and a gun on the roof."), new VehicleShelf("ARMOR", VehicleSpec.Bradley, "A fast cannon, missiles and room for a squad."), new VehicleShelf("ARMOR", VehicleSpec.Abrams, "The heaviest gun and the thickest armor you have."),
                     new VehicleShelf("HELICOPTERS", VehicleSpec.BlackHawk, "Carries a squad, with a gun at each door."), new VehicleShelf("HELICOPTERS", VehicleSpec.Huey, "Older and lighter, with door guns and rockets."), new VehicleShelf("HELICOPTERS", VehicleSpec.LittleBird, "Small and quick, hard to hit."), new VehicleShelf("HELICOPTERS", VehicleSpec.Apache, "Missiles against tanks, a cannon that follows the gunner’s eyes."), new VehicleShelf("HELICOPTERS", VehicleSpec.Cobra, "Narrow attack helicopter with a cannon and missiles."),
@@ -249,7 +256,7 @@ namespace RavenfieldController
             var boxes = new List<VehicleBox>(s.Boxes); var near = new List<string>(); var far = new List<string>(); var top = new List<string>();
             if (b[KitSlot.Front] == "guard") { if (s.Bike == null) near.Add("guard"); s.CrashShare = .5f; }
             if (b[KitSlot.Electronics] == "jammer") s.Jams = 40f; s.Beam = b[KitSlot.Lights] == "bar";
-            if (s.Bike != null) BikeWith(s, b, boxes, near, far); else if (b.Kit.Id == "humvee") HumveeWith(s, b, boxes, near, far, top); else LmtvWith(s, b, boxes, near, far, top);
+            if (s.Bike != null) BikeWith(s, b, boxes, near, far); else if (b.Kit.Id == "humvee") HumveeWith(s, b, boxes, near, far, top); else if (b.Kit.Id == "lmtv") LmtvWith(s, b, boxes, near, far, top);
             s.Boxes = boxes.ToArray(); s.KitHull = near.ToArray(); s.KitFar = far.ToArray(); s.KitTop = top.ToArray(); return s;
         }
 

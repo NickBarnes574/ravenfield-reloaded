@@ -28,6 +28,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
 | `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
+| `VehicleSnocat.cs`, `OwnTracked.cs` | vehicles on separate tracks and the numbers of the Sno-Cat; the tracks on the vehicle: axles that lean and steer, belts, one coming off |
 | `VehicleBoats.cs` | pure: what boats have and nothing else does (chambers, how deep it sits), and the numbers of the BL-680 |
 | `OwnBoats.cs` | `MakeBoat`: our look, seats and gun on the game's small boat (MARLIN). `OwnBoat`, on each of them: floating, flat chambers, speed, sinking |
 | `assets/weapons/bl680.bin` | `expbl680.py <file>` from `bl680.py`, same folder, then `fixcar.py`, `gunarm.py <file> 1428 250` and `insideout.py`. `binlookbl.py` shows the file. Its gun is the PKB (`pkb.bin`, docs/MOUNTED_GUNS.md) |
@@ -204,6 +205,17 @@ The Christini AWD 450 Military Edition in olive green, your side's. Looks, contr
 - **The man in a sidecar:** set `RoofGunMount`, `RoofGun`, `Ring` (the gun's axis), `RoofGunner` (his seat), `Aside`, and `Bike.GunnerFeet`. He sits, and takes his gun's turn along in seat and back (`Follows`, `Twists`, `Sways`). A gun held by stock and pistol grip gives his wrists in `MountSpec.Hands`. `tests/BikeTests.cs` checks that both hands stay on it as far as it turns.
 - **Parts** (vehicle workbench, `dirtbike_kit.bin`, written by `expdb.py <file> kit`; built and rules tested, UNTESTED IN GAME): sidecar with an M240B and its gunner (50 degrees each way, 90 km/h) or with a stretcher that heals the squad while it stands; a rack with ammunition in the passenger's place; a quiet exhaust (in Spec Ops, enemies who don't know about you notice you from half as far, `SquadStealth`); hand guards and crash bars (half the damage in a fall); tool bags (first wheel back in 8 s); an AT4 that the first soldier with a spent rocket takes; four paints.
 - **Test:** `GUNLAB=vehicle-dirtbike` rides it with both sticks first, then shoots at every part. `GUNLAB='kit-dirtbike:sidecar=gun;rack=ammo;front=guard'` tries the sidecar.
+
+## On four tracks: the Sno-Cat
+
+The Tucker Sno-Cat 1600 the Marines train with in the mountains (your side, winter white), an M2 in a ring on the roof. Look approved by Nick from pictures, 2 Jan 2027. Numbers and rules in `VehicleSnocat.cs`, the tracks in `OwnTracked.cs`, everything else as on the cars. Never run in the game yet; all numbers of damage and speed are our choices.
+
+- **Where:** only on a snow map (`SetSnowmobiles`), where the game's jeep with a gun becomes the Humvee or the Sno-Cat on your side. `OwnVehicles.Named("snocat")` gives one anywhere on our maps.
+- **Seven people:** driver, passenger, four in the back, and the gunner, who stands in the ring. The cab is thin sheet and glass and stops no bullet.
+- **Tracks:** 16 rifle bullets each, 4 of a .50, one rocket; 20 s to put one back on. One off: half the speed, 70 % of the steering, and it pulls to that side; the belt stays where it came off. Two off: stuck.
+- **Engine, behind the cab; fuel, in the right deck box.** Health 1,400, about 45 km/h.
+- **Another vehicle on separate tracks:** set `Tracks` (a place for each, left ones from front to rear, then the right ones, two for each of the `Axles`), `TrackLong`, `TrackW`, `PivotY`, `Pitch`, `SprocketR`, `TrackTurn` (0 = its axles don't steer) and `Rocks`. Each counts as a wheel everywhere (`Wheel0`..., boxes `wheel box0` and `wheel top0`..., springs of the game's jeep). Pieces: `axle<n>`, `pod`, `sprocket`, `track0` to `track5`, `tracklaid`. `OwnVehicles.Carries` is the one place that decides what an axle hangs on.
+- **Colors** in the vehicle workbench: winter white, snow camouflage, olive, woodland, rescue orange, gray. It has no other parts yet, so the workbench opens on its paint (`VehicleKit.OnlyPaint`) and its kit has no file. A paint is a line in `GunKit.VehicleShades`; it colors what the model calls `hullc`, `hull2`, `hull3`, `tarp`.
 
 ## Helicopters: Black Hawk and Huey
 

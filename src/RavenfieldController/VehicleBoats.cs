@@ -9,7 +9,7 @@ namespace RavenfieldController
     {
         public int Chambers; public P3[] ChamberAt, ChamberSize;      // the collar's air chambers, in the order of Wheel0...: left front, left rear, right front, right rear, bow. Their middles and sizes as the drawing on screen has them
         public bool Boat { get { return Chambers > 0; } }
-        public int WheelCount { get { return !Car ? 0 : Bike != null ? Bike.At.Length : Boat ? Chambers : Axles.Length * 2; } }
+        public int WheelCount { get { return !Car ? 0 : Bike != null ? Bike.At.Length : Boat ? Chambers : Tracked ? Tracks.Length : Axles.Length * 2; } }
         public float Waterline;                                       // how high the water stands on it when it floats. Push (VehicleCarriers.cs): how hard its screw pushes, m/s2
         public float FloatX, FloatZ, Sags;                            // the four points that carry it, from its middle; how much lower a corner lies without its chamber
         public const float GameFloats = .49f;                         // how deep the game's boat has those points under water when it lies still: 9.81 of 20, over one meter
