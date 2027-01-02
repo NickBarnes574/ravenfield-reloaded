@@ -15,7 +15,7 @@ namespace RavenfieldController
         public const float GameFloats = .49f;                         // how deep the game's boat has those points under water when it lies still: 9.81 of 20, over one meter
 
         // How much higher the point that carries a corner sits, for the chambers it has lost: the boat sinks until that point is as deep as before. corner: 0 left front, 1 left rear, 2 right front, 3 right rear. The bow's chamber is shared by the front two.
-        public float Sunk(bool[] flat, int corner) { return (flat[corner] ? Sags : 0f) + (corner % 2 == 0 && flat[4] ? Sags / 2f : 0f); }
+        public float Sunk(bool[] flat, int corner) { return Jets ? 0f : (flat[corner] ? Sags : 0f) + (corner % 2 == 0 && flat[4] ? Sags / 2f : 0f); }
 
         static VehicleZone[] Bl680Zones()
         {
@@ -59,9 +59,9 @@ namespace RavenfieldController
     {
         static readonly string[] chamber = { "Left front", "Left rear", "Right front", "Right rear", "Bow" };
         // What is left of its speed and its steering: a flat chamber drags through the water.
-        float BoatPace { get { return 1f - .14f * WheelsOff; } }
-        float BoatSteers { get { return 1f - .1f * WheelsOff; } }
-        // To which side it pulls: the left chambers' drag turns it left (negative).
-        public float Pulls { get { return (Wheel[2] ? 1f : 0f) + (Wheel[3] ? 1f : 0f) - (Wheel[0] ? 1f : 0f) - (Wheel[1] ? 1f : 0f); } }
+        float BoatPace { get { return Spec.Jets ? 1f - .5f * WheelsOff : 1f - .14f * WheelsOff; } }      // of two jets one pushes half as hard
+        float BoatSteers { get { return Spec.Jets ? WheelsOff == 0 ? 1f : WheelsOff == 1 ? .6f : 0f : 1f - .1f * WheelsOff; } }
+        // To which side it pulls: the left chambers' drag turns it left (negative), and so does the right jet when it pushes alone.
+        public float Pulls { get { return Spec.Jets ? WheelsOff == 1 ? Wheel[0] ? -1f : 1f : 0f : (Wheel[2] ? 1f : 0f) + (Wheel[3] ? 1f : 0f) - (Wheel[0] ? 1f : 0f) - (Wheel[1] ? 1f : 0f); } }
     }
 }

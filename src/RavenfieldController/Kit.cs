@@ -772,6 +772,13 @@ namespace RavenfieldController
             if (img != null && img.GetComponent<KitWholePicture>() == null) img.gameObject.AddComponent<KitWholePicture>();
         }
 
+        // For a picture made to be cut (our own maps' covers): fills its frame, keeps its upper edge, where the aircraft are.
+        public static void FillFrame(Image img, bool on)
+        {
+            var w = img != null ? img.GetComponent<KitWholePicture>() : null; if (w == null) return;
+            w.Fills = on; img.rectTransform.pivot = new Vector2(0.5f, on ? 1f : 0.5f);
+        }
+
         // Scrolls a list so the child is visible (also used after re-binding rows).
         public static void ScrollTo(ScrollRect sr, RectTransform child)
         {
@@ -1014,6 +1021,7 @@ namespace RavenfieldController
         const float Dim = 0.35f;   // the filling copy: a backdrop, not a second picture
         Image img, back;
         AspectRatioFitter fit;
+        internal bool Fills;       // our own maps' covers: no strips at the sides, the ground below is cut instead (see Kit.FillFrame)
 
         void LateUpdate()
         {
@@ -1023,7 +1031,7 @@ namespace RavenfieldController
                 if (img == null || fit == null) { enabled = false; return; }
             }
             var box = ((RectTransform)transform.parent).rect;
-            bool whole = img.sprite != null && box.height > 1f && fit.aspectRatio < box.width / box.height * 0.85f;
+            bool whole = !Fills && img.sprite != null && box.height > 1f && fit.aspectRatio < box.width / box.height * 0.85f;
             var mode = whole ? AspectRatioFitter.AspectMode.FitInParent : AspectRatioFitter.AspectMode.EnvelopeParent;
             if (fit.aspectMode != mode) fit.aspectMode = mode;
             if (whole && back == null)

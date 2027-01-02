@@ -56,7 +56,7 @@ namespace RavenfieldController
     {
         public float Dt, Turned, Clip;   // Turned: degrees to the right since the last frame; Clip: metres per second the feet of the playing animation make
         public V3 Speed, Aim;         // both in the soldier's own frame
-        public bool Alert, Fighting, Sprint, Crouch, Reload; public int Shots;
+        public bool Alert, Fighting, Sprint, Crouch, Reload, Dazed; public int Shots;      // Dazed: a stun grenade went off in his face
         public float Weight;          // 0 = leave the game's pose alone
         public GunHold Gun;
     }
@@ -64,7 +64,7 @@ namespace RavenfieldController
     // What a soldier carries over from one frame to the next.
     internal class MotionState
     {
-        public float Near = 1f, Time, Up, Low = 1f, Hold, Kick, KickSpeed, LeanF, LeanS, On; public V3 Speed, Lag, LagSpeed; public bool Began;
+        public float Near = 1f, Time, Up, Low = 1f, Hold, Kick, KickSpeed, LeanF, LeanS, On, Daze; public V3 Speed, Lag, LagSpeed; public bool Began;
         public readonly V3[] Slip = new V3[2], Clip = new V3[2]; public readonly float[] Floor = { 9f, 9f }, Down = new float[2]; public float Drop;       // the feet: how far each is from where the clip has it, where that was, how low it comes, how firmly it stands
         public MotionState(float start) { Time = start; }
     }
@@ -152,12 +152,15 @@ namespace RavenfieldController
             s.Drop = Ease(s.Drop, Math.Min(drop, 0.09f), drop > s.Drop ? 25f : 8f, dt); hips.Y += s.Up * on - s.Drop * on;
             float step = Clamp((footR.Z - footL.Z) * way.Z + (footR.X - footL.X) * way.X, -1f, 1f);                       // which foot is ahead
 
+            s.Daze = Ease(s.Daze, m.Dazed ? 1f : 0f, m.Dazed ? 14f : 4f, dt); float daze = s.Daze < 0.01f ? 0f : s.Daze;
+
             // The back: leans into the way and into speeding up or stopping, turns against the legs, breathes.
             s.LeanF = Ease(s.LeanF, Clamp(s.Speed.Z * (m.Sprint ? 1.2f : 1.7f) + push.Z * 0.9f, -7f, 13f) + (m.Alert && !m.Sprint ? 4f : 1f), 7f, dt); s.LeanS = Ease(s.LeanS, Clamp(s.Speed.X * 1.4f + push.X * 0.9f, -7f, 7f), 7f, dt);
             float breath = (float)Math.Sin(t * (1.5f + going * 1.6f)); float twist = -step * (m.Sprint ? 4f : 9f) * going;
             var right = new V3(1f, 0f, 0f); var up = new V3(0f, 1f, 0f); var front = new V3(0f, 0f, 1f);
             TurnFrom(1, Q4.Blend(Q4.One, Q4.Turn(front, -s.LeanS * 0.6f) * Q4.Turn(right, s.LeanF * 0.55f), on), r);
             TurnFrom(Chest, Q4.Blend(Q4.One, Q4.Turn(up, twist) * Q4.Turn(front, -s.LeanS * 0.4f + step * 1.5f * going) * Q4.Turn(right, s.LeanF * 0.45f - breath * 0.7f), on), r);
+            if (daze > 0f) TurnFrom(1, Q4.Turn(front, (float)Math.Sin(t * 2.6f) * 7f * daze * on) * Q4.Turn(right, 11f * daze * on), r);      // bent over, unsteady on his feet
             Place(hips, r, arm, p);
             Reach(FootR - 2, footR, kneeR + front * 0.02f, r, arm, p); Reach(FootL - 2, footL, kneeL + front * 0.02f, r, arm, p);
 
@@ -204,7 +207,7 @@ namespace RavenfieldController
                 var guard = p[HandR] + gun * new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.05f, Clamp(m.Gun.Muzzle.Z - 0.30f, 0.16f, 0.36f)); var chest = Mix(p[6], p[10], 0.5f); var across = Unit(p[6] - p[10]); var out_ = guard - chest; var ahead = Unit(Cross(across, up));
                 near = Clamp((V3.Dot(out_, ahead) - 0.10f) / 0.08f, 0f, 1f) * Clamp((0.30f - V3.Dot(out_, across)) / 0.08f, 0f, 1f) * Clamp((out_.Y + 0.54f) / 0.10f, 0f, 1f);
             }
-            s.Near = Ease(s.Near, near, 12f, dt); float grip = on * (pistol ? s.Hold : s.Hold + (1f - s.Hold) * s.Near);
+            s.Near = Ease(s.Near, near, 12f, dt); float grip = on * (1f - daze) * (pistol ? s.Hold : s.Hold + (1f - s.Hold) * s.Near);
             if ((rifle || pistol) && !m.Reload && grip > 0.01f)
             {
                 var place = rifle ? new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.038f, Clamp(m.Gun.Muzzle.Z - 0.30f, 0.16f, 0.36f)) : new V3(m.Gun.Muzzle.X - 0.02f, m.Gun.Muzzle.Y - 0.10f, 0.055f);
@@ -214,6 +217,12 @@ namespace RavenfieldController
                 // Too far for his arm: he takes the gun closer to himself.
                 float reach = Length(arm[11]) + Length(arm[12]) - 0.015f; for (int k = 0; k < 6 && Length(wrist - p[10]) > reach; k++) wrist = wrist - gun * front * 0.03f;
                 Reach(10, Mix(p[HandL], wrist, grip), Mix(p[11] - Mix(p[10], p[12], 0.5f), new V3(-0.45f, -1f, 0f), grip), r, arm, p); r[HandL] = Q4.Blend(r[HandL], hold, grip);
+            }
+            if (daze > 0f)
+            {
+                // Head down, the left forearm across his eyes.
+                TurnFrom(Neck, Q4.Turn(right, 16f * daze * on), r); Place(hips, r, arm, p); var eyes = p[Head] + up * 0.07f + front * 0.19f + right * 0.05f;
+                Reach(10, Mix(p[HandL], eyes, daze * on), Mix(p[11] - Mix(p[10], p[12], 0.5f), new V3(-1f, -0.35f, 0.35f), daze * on), r, arm, p); r[HandL] = Q4.Blend(r[HandL], r[11], daze * on);
             }
         }
         // The left hand bone, seen from a frame that looks along the fingers with the palm up: fingers run along the bone's -x, the palm looks along its -y.

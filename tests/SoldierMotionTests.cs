@@ -51,6 +51,11 @@ static class SoldierMotionTests
             var s = new V3((float)Math.Sin(d * Math.PI / 180) * v, 0f, (float)Math.Cos(d * Math.PI / 180) * v); float k = SoldierMotion.ClipSpeed(s, c, false), pace = SoldierMotion.Pace(v, k);
             if (float.IsNaN(k) || k < 0f || pace < .85f || pace > 1.401f) { check(false, "pace at " + v + " toward " + d); break; }
         }
+        {
+            // A stun grenade: arm over the eyes, head down, and himself again a second or two later.
+            var m = new MotionInput { Dt = 1f / 60f, Aim = new V3(0f, 0f, 1f), Alert = true, Weight = 1f, Dazed = true }; var s = new MotionState(3f); Q4[] r; var p = Go(m, 60, out r, s); var eyes = p[SoldierMotion.Head] + new V3(.05f, .07f, .19f);
+            check(Gap(p[SoldierMotion.HandL], eyes) < .03f, "dazed: the left hand in front of his eyes, " + Gap(p[SoldierMotion.HandL], eyes)); m.Dazed = false; var recovered = Go(m, 180, out r, s); var never = Go(m, 180, out r, new MotionState(3f)); check(Gap(recovered[SoldierMotion.HandL], never[SoldierMotion.HandL]) < .03f, "over it");
+        }
         check(Math.Abs(SoldierMotion.Looks(50f, 60f) - 50f) < .1f && SoldierMotion.Looks(200f, 10f) < 40f, "a scope brings soldiers near");
 
         var gun = new GunHold { Kind = HoldKind.Rifle, InHand = Q4.Look(new V3(-1f, 0f, 0f), new V3(0f, 1f, 0f)), Muzzle = new V3(-.04f, .14f, .7f), Rear = -.2f };

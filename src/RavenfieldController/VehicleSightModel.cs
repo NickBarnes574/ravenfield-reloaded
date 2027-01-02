@@ -119,6 +119,26 @@ namespace RavenfieldController
             p.Dot(0f, 0f, 0.0085f, Dark, 0.6f); p.Dot(0f, 0f, 0.0058f, White); return p;
         }
 
+        // The M163's, whose mark moves: what stands still are four short lines where the barrels point, and the mark is a dot in a ring of six diamonds, as in an old fighter's sight. The ring fits a helicopter at the distance the radar measures;
+        // without one it is as wide as `Plain`. While the next belt goes in the diamonds light up one after the other. Put it on the aircraft and keep it there.
+        public const float Plain = 0.10f, DiamondsLeast = 0.07f, DiamondsMost = 0.30f;
+        public static float Diamonds(float metres, float mil) { return metres <= 0f ? Plain : Math.Max(DiamondsLeast, Math.Min(DiamondsMost, LeadSight.Ring(metres) * mil)); }
+        public static ScopePicture Bore(float soft) { var p = new ScopePicture { Soft = soft }; float w = Math.Max(0.0022f, soft * 0.55f); foreach (int s in new[] { -1, 1 }) { Both(p, s * 0.022f, 0f, s * 0.05f, 0f, w); Both(p, 0f, s * 0.022f, 0f, s * 0.05f, w); } return p; }
+        public static ScopePicture Gyro(float soft, float r, float loaded)
+        {
+            var p = new ScopePicture { Soft = soft }; float k = 0.011f; int lit = loaded >= 1f ? 6 : (int)(loaded * 6f);
+            foreach (bool dark in new[] { true, false })
+            {
+                for (int i = 0; i < 6; i++) { double a = Math.PI / 2.0 - i * Math.PI / 3.0; Diamond(p, r * (float)Math.Cos(a), r * (float)Math.Sin(a), dark ? k + 0.0042f : k, dark ? Dark : PilotLooks.Amber, (dark ? 0.55f : 1f) * (i < lit ? 1f : 0.3f)); }
+                p.Dot(0f, 0f, dark ? 0.0092f : 0.0060f, dark ? Dark : PilotLooks.Amber, dark ? 0.6f : 1f);
+            }
+            return p;
+        }
+        static void Diamond(ScopePicture p, float x, float y, float k, float[] c, float a)
+        {
+            int n = p.Points.Count; foreach (var q in new[] { new[] { 0f, k * 1.25f }, new[] { k, 0f }, new[] { 0f, -k * 1.25f }, new[] { -k, 0f } }) p.Points.Add(new ScopePoint { X = x + q[0], Y = y + q[1], R = c[0], G = c[1], B = c[2], A = a }); foreach (int i in new[] { 0, 1, 2, 0, 2, 3 }) p.Triangles.Add(n + i);
+        }
+
         // The ring around the middle: whole when loaded; dim with the loaded part bright, clockwise from the top.
         public static void Ring(ScopePicture p, float x, float y, float r, float half, float loaded)
         {
@@ -216,10 +236,24 @@ namespace RavenfieldController
         public static string Range(float metres) { return metres <= 0f || metres >= 2000f ? "--- m" : metres.ToString("0") + " m"; }
     }
 
+    // The M163's sight works out by itself how far ahead of an aircraft to aim: the radar tells it how far that is and how it moves. So you keep its mark on the aircraft, not the barrels.
+    internal static class LeadSight
+    {
+        public const float Within = 8f, Most = 130f, Settles = .15f, Span = 14f;      // how near to its middle the radar looks for one, degrees; the longest lead, thousandths; how long the mark takes to get there, s; the size of aircraft its ring fits, metres
+        // Where the mark stands beside the line of the barrels, thousandths to the right and up. right, up: how fast the aircraft crosses, thousandths a second. So with the mark on it the barrels point ahead of it.
+        public static void Mark(float right, float up, float metres, float shell, float gravity, out float x, out float y)
+        {
+            float t = shell <= 0f || metres <= 0f ? 0f : metres / shell; x = -right * t; y = -up * t; float l = (float)Math.Sqrt(x * x + y * y); if (l > Most) { x *= Most / l; y *= Most / l; }
+            y -= VehicleSightModel.Drop(metres, shell, gravity);
+        }
+        // Half of what an aircraft of that size takes up at that distance, thousandths.
+        public static float Ring(float metres) { return metres <= 0f ? 0f : Span / 2f / metres * 1000f; }
+    }
+
     // Every vehicle looks through a sight of its own (Nick 2 Jan 2027: not all in the Abrams' style). The first step is the view while you don't aim.
     internal sealed class SightStyle
     {
-        public string Id; public SightGlass Glass = SightGlass.Round; public bool Tube, Heat, Lead; public float Dirt = 0.9f, Corner = -1f;      // Lead: rings to lead aircraft by, in place of the gunner's marks. Corner: of the glass, where it isn't the usual one
+        public string Id; public SightGlass Glass = SightGlass.Round; public bool Tube, Heat, Lead, Open; public float Dirt = 0.9f, Corner = -1f;      // Lead: rings to lead aircraft by, in place of the gunner's marks. Corner: of the glass, where it isn't the usual one. Open: no eyepiece around it, he looks through a glass of its own in the open, whose mark leads by itself (LeadSight)
         public float[] Steps;                       // what aiming offers; with Heat the last one again as a heat picture
         public int Choices { get { return Steps.Length + (Heat ? 1 : 0); } }
         public bool IsHeat(int i) { return Heat && i == Steps.Length; }
@@ -236,6 +270,7 @@ namespace RavenfieldController
             new SightStyle { Id = "btr80", Steps = new[] { 4f } },
             new SightStyle { Id = "mtlb", Steps = new[] { 3f } },
             new SightStyle { Id = "shilka", Lead = true, Steps = new[] { 2f, 5f } },
+            new SightStyle { Id = "m163", Open = true, Steps = new[] { 2f } },
             new SightStyle { Id = "stryker", Glass = SightGlass.Window, Heat = true, Dirt = 0.25f, Corner = 0.075f, Steps = new[] { 3f, 10f } },
             // Helicopter gunners.
             new SightStyle { Id = "apache", Glass = SightGlass.Window, Heat = true, Dirt = 0.25f, Corner = 0.075f, Steps = new[] { 4f, 12f } },
