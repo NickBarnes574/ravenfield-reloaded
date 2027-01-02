@@ -1,4 +1,5 @@
 // One of the two on a snowmobile, every frame after the animation (RiderModel.cs says what changes). Only the picture: aim, rounds and the AI stay the game's.
+using HarmonyLib;
 using UnityEngine;
 
 namespace RavenfieldController
@@ -32,5 +33,15 @@ namespace RavenfieldController
         }
         static readonly int[] few = { SoldierMotion.Chest, SoldierMotion.HandR - 1, SoldierMotion.HandL - 1 };
         bool Ours() { if (!bone[0].localPosition.Equals(hipsAt)) return false; foreach (int i in few) if (!bone[i].localRotation.Equals(set[i])) return false; return true; }
+    }
+
+    // The game's squad leaders give hand signals (an arm up, a wave) whenever they get an order, also behind a driver. Nobody does that on a snowmobile: he holds his gun.
+    [HarmonyPatch(typeof(Actor), "CanEmote")]
+    internal static class RiderSignals
+    {
+        static void Postfix(Actor __instance, ref bool __result)
+        {
+            if (!__result || __instance.seat == null) return; var o = OwnVehicles.Of(__instance.seat.vehicle); if (o is OwnSled) __result = false;
+        }
     }
 }
