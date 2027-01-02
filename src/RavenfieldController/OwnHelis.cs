@@ -141,7 +141,7 @@ namespace RavenfieldController
         internal override bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
             if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
-            bool first = !(ReferenceEquals(last, p) && Time.time - lastAt < .2f), pane = b.Name.StartsWith("glass"); var info = InfoOf(p, hit, way); if (pane) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane) Count(p, hit, way, kind, info, true); return true; }
+            bool first = !(ReferenceEquals(last, p) && Time.time - lastAt < .2f), glass = b.Name.StartsWith("glass"), pane = glass || VehicleSpec.IsOpen(b.Name); var info = InfoOf(p, hit, way); if (glass) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane) Count(p, hit, way, kind, info, true); return true; }
             Count(p, hit, way, kind, info, pane);
             if (v.IsDamagedByRating(p.armorDamage)) { frame = Time.frameCount; v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Projectile, p.killCredit, p.sourceWeapon) { healthDamage = p.Damage() * v.GetDamageMultiplier(p.armorDamage), point = hit.point, direction = way }); }
             return true;
@@ -149,7 +149,7 @@ namespace RavenfieldController
         internal override void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
             if (dead || v.dead) return; frame = Time.frameCount; times = 1f; if (kind <= VehicleShot.Heavy && ReferenceEquals(last, p) && Time.time - lastAt < .2f) { times = 0f; return; }      // counted where it came in
-            var b = BoxOf(hit.collider); bool pane = b != null && b.Name.StartsWith("glass"); var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info, pane); if (pane) Crack(b.Name[5] - '0', hit.collider, info);
+            var b = BoxOf(hit.collider); bool glass = b != null && b.Name.StartsWith("glass"); var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info, glass || b != null && VehicleSpec.IsOpen(b.Name)); if (glass) Crack(b.Name[5] - '0', hit.collider, info);
         }
         // again: a bullet that was counted at the skin comes to a window: only the pilots behind it are new.
         void Count(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind, DamageInfo info, bool glass)
