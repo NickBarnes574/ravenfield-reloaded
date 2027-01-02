@@ -170,6 +170,14 @@ namespace RavenfieldController
             if (angle < 0.5f || angle > 170f) return "a wrong angle"; if (near < 0.001f || far <= near) return "wrong planes"; if (Math.Abs(m00) < 0.0001f || Math.Abs(m11) < 0.0001f || Math.Abs(m23) < 0.0001f || Math.Abs(m32) < 0.0001f) return "an empty picture"; return null;
         }
 
+        // Where the views have numbers and words, each as left, bottom, right, top in units. What else is drawn over the world keeps its own text off them.
+        public static readonly float[][] PilotWords = { new[] { -0.82f, -0.24f, -0.46f, 0.06f }, new[] { 0.56f, -0.24f, 0.88f, 0.06f } };
+        public static float[][] GunnerWords(int steps, float wordY, float rangeY) { float half = (steps - 1) * 0.13f + 0.115f; return new[] { new[] { -half, wordY - 0.055f, half, wordY + 0.055f }, new[] { -0.13f, rangeY - 0.055f, 0.13f, rangeY + 0.055f } }; }
+        public static bool Covers(float[][] words, float left, float bottom, float right, float top)
+        {
+            if (words != null) foreach (var w in words) if (left < w[2] && right > w[0] && bottom < w[3] && top > w[1]) return true; return false;
+        }
+
         public static string AmmoWord(VehicleWeaponKind k) { return k == VehicleWeaponKind.Rocket ? "ROCKETS" : k == VehicleWeaponKind.Missile ? "MISSILES" : k == VehicleWeaponKind.Bomb ? "BOMBS" : "GUN"; }
         // The line under the gun's name. big: one shell at a time. ammo below 0 = without end.
         public static string State(bool loading, bool big, int ammo) { return loading ? "LOADING" : big ? "LOADED" : ammo < 0 ? "READY" : ammo + (ammo == 1 ? " ROUND" : " ROUNDS"); }

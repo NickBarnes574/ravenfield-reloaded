@@ -1198,6 +1198,8 @@ Death (Hud > DeathCard on):
 - [ ] Helicopter as the pilot: none of the game's own displays, horizon level in turns, the winged circle shows where you go, drift line when slow. Lock warnings are still heard. Free look: the marks stay on the world.
 - [ ] Helicopter's gunner: the Abrams' sight without the hull. Door guns, roof guns, tripods: crosshair until you aim. TOW and Kornet: only their own sight.
 - [ ] Get out, die, change seats, switch to third person and back, pause: nothing of the sight is left on the screen, the camera's angle is back to normal.
+- [ ] Helicopter as the pilot, turn so that the objective marker passes over the speed and the height: its distance goes away there and the mark is faint; beside them both are back. The same at a gunner's zoom words and distance.
+- [ ] Helicopter as the pilot, any mode: the squad panel fades away after a few seconds without news and comes back with LB; not with "Hide quiet panels" off.
 - [ ] "Reloaded views inside vehicles" off: the game's own displays are back.
 - [ ] Log: one "[Sights]" line per seat, no "switched off" and no "no tube look".
 

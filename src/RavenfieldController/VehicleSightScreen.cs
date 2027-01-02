@@ -22,9 +22,13 @@ namespace RavenfieldController
     internal static class VehicleSightScreen
     {
         static GameObject root; static RectTransform all, glass; static ScopeGraphic worn, marks, lines, band, shade, smoke, dust, drift; static RawImage around; static Text[] steps; static Text gun, state, range, speed, kmh, height, metres, flares, ammo;
-        static string laid, builtMarks;
+        static string laid, builtMarks; static float wordsAt; static int wordsOf;
 
-        public static void Hide() { if (root != null && root.activeSelf) root.SetActive(false); }
+        public static void Hide() { words = null; if (root != null && root.activeSelf) root.SetActive(false); }
+
+        // Would something at this place lie on a number or a word of the view? Pixels from the middle of the screen, up is positive.
+        static float[][] words;
+        public static bool OnWords(float left, float bottom, float right, float top) { float u = ScopeGraphic.Radius; return words != null && u > 0f && M.Covers(words, left / u, bottom / u, right / u, top / u); }
 
         static Color Tone(float[] c, float a = 1f) { Color k; k.r = c[0]; k.g = c[1]; k.b = c[2]; k.a = a; return k; }
         static Color Bright { get { return Tone(M.White); } } static Color Calm { get { return Theme.TextSecondary; } } static Color Small { get { return Color.Lerp(Theme.TextSecondary, Bright, 0.5f); } }      // over the open world: lighter than in a panel
@@ -83,6 +87,7 @@ namespace RavenfieldController
             Show(lines, tube); Show(band, tube); if (tube) band.Set(M.Band(w * k, h * k, r, Time.unscaledTime * 0.11f, Mathf.Min(1.5f, f.Screen)));
             // Marks are drawn anew only when something on them moved.
             bool plates = f.Plates; float side = round ? 0.64f : 0.935f * w, low = round ? 0.44f : 0.72f * h, wordY = f.Hud ? 0.66f : round ? 0.76f : 0.84f, rangeY = f.Hud ? -0.66f : round ? -0.79f : -0.84f; var names = f.Style.Names; float half = (names.Length - 1) * 0.13f + 0.115f; string said = M.Range(f.Range);
+            if (words == null || words == M.PilotWords || wordsAt != wordY || wordsOf != names.Length) { words = M.GunnerWords(names.Length, wordY, rangeY); wordsAt = wordY; wordsOf = names.Length; }
             string key = lay + "|" + f.Fov.ToString("0.0") + "|" + (f.Loaded * 90f).ToString("0") + "|" + f.Straight + plates + f.Hud + f.Hull + "|" + (f.Land != null ? (f.Land[0] * u).ToString("0") + "," + (f.Land[1] * u).ToString("0") : "") + "|" + f.Speed.ToString("0") + "|" + (plates ? f.Turret.ToString("0") + (f.State.Length > 8) : "") + f.Off.ToString("0.000");
             if (key != builtMarks)
             {
@@ -100,7 +105,7 @@ namespace RavenfieldController
 
         public static void Pilot(PilotFacts f)
         {
-            Kind(false); all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius;
+            Kind(false); words = M.PilotWords; all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius;
             var p = M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); marks.Set(p);
             bool slow = f.Slow && f.NoseShown; Show(drift, slow); if (slow) { var d = new ScopePicture { Soft = 1f / u }; M.Drift(d, f.Right, f.Ahead); drift.Set(d); drift.rectTransform.anchoredPosition = f.Nose * u; }
             Say(speed, f.Speed.ToString("0"), -0.64f, 0f, 0.095f, 0, Bright); Say(kmh, "km/h", -0.64f, -0.075f, 0.042f, 0, Small); Say(height, f.Height.ToString("0"), 0.70f, 0f, 0.095f, 0, Bright); Say(metres, "m", 0.70f, -0.075f, 0.042f, 0, Small);
