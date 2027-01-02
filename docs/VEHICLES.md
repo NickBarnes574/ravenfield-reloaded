@@ -1,6 +1,6 @@
 # Our own vehicles
 
-Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day). This page is also the recipe for the next ones.
+Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day), then the Willys jeep for yours. This page is also the recipe for the next ones.
 
 **Status: Implemented, Built, Automated-test verified (rules, model file). UNTESTED IN GAME.**
 
@@ -14,13 +14,16 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/abrams.bin` | the model. `expabrams.py` from `abramsgame.py` and `abrams.py` (project files, docs/vehicles/source), then `fixfaces.py` |
 | `assets/weapons/t72.bin` | the T-72. `expt72.py` from `t72.py`, same folder, then `fixfaces.py` |
 | `assets/weapons/humvee.bin`, `uaz.bin` | `expcar.py humvee` or `uaz` on `car.py`, same folder, then `fixcar.py` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-humvee`, `-uaz` (`vehicle-<Id>` for the next ones) |
+| `assets/weapons/jeep.bin`, `jeepgun.bin` | the Willys jeep without and with a gun. `expjeep.py` from `jeep.py` on `car.py`, same folder, then `fixcar.py` |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
 Only on our own maps, in single player, with our guns on. For your side, whatever asks for the game's RHINO gets the Abrams: map spawners, the vehicle spawner, vehicle drops. For the enemy's side a map spawner for tanks gets the T-72. A map can ask for one by name: `OwnVehicles.Named("abrams")` or `("t72")`, like `Mounts.Named`. Mountain Base does not place a tank yet, and no Spec Ops event (convoy, flares, encounters) calls one, so the T-72 does not turn up there by itself. Everywhere else, and in co-op, the game's tank stays.
 
-The Humvee and the UAZ take the place of the game's jeep with a machine gun (RAZORBACK, `JeepMachineGun`) in the same way, and also in the enemy's convoys and vehicle support and when your squad drives in. The game's jeep without a gun stays until we have our own.
+The Humvee and the UAZ take the place of the game's jeep with a machine gun (RAZORBACK, `JeepMachineGun`) in the same way, and also in the enemy's convoys and vehicle support and when your squad drives in.
+
+The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on your side; the enemy keeps the game's. The Willys with the M2 on a post has no place of its own, because your side's jeep with a gun is the Humvee: a map asks for it with `OwnVehicles.Named("jeepgun")`.
 
 ## What a hit does
 
@@ -60,6 +63,8 @@ The Humvee (five people, M2 in a ring with plates) and the UAZ (three people, DS
 - **People** are the ones really sitting there, nobody is replaced. A rocket or a shell kills who it finds behind the place it hits. Blasts outside don't hurt those inside the Humvee.
 - Repairs as in the tanks.
 
+**The Willys jeep** (G-503, plain olive drab as Nick chose, no stars): a rifle goes through all of it, everyone sits in the open, one tank under the driver's seat, 800 health. Two models: windshield up with four people, or folded on the hood with the M2 on a post, the back seat folded and three people (the gunner turns 110 degrees each way). They differ in the gun, the glass and the back seat only (`Willys(gun)` in `VehicleCars.cs`).
+
 ## On screen
 
 The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
@@ -80,12 +85,12 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 4. Its side and kind in `OwnVehicles.For`, and the game's vehicle it replaces in `KindOf`.
 5. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>` (the list of cars is in `GunLab.cs`).
 
-More than two axles, more seats than the jeep's four and turned seats are written but no car uses them yet.
+A car without a gun is used by the Willys. More than two axles, more seats than the jeep's four and turned seats are written but no car uses them yet.
 
 ## Not there yet
 
 - A tank's wheels do not move on their springs; the hull does.
-- Our own jeep without a gun.
+- A jeep without a gun for the enemy.
 - Co-op: needs the breaking sent to the others, so it keeps the game's tank.
 
 ## To check in the game
@@ -97,3 +102,4 @@ More than two axles, more seats than the jeep's four and turned seats are writte
 - The lid of the driver's hatch and his head, the lying track on a slope, the wreck.
 - Frame time with three of them in sight.
 - Cars: they stand on their wheels (the lab says 0.73 m), steer, don't tip over; hands on the steering wheel; nobody sticks through roof, doors or the steering wheel; the gunner's feet on the deck, his view over the gun and through the thick glass; clear glass from inside; a missing wheel sinks that corner; the soldiers drive on with three wheels.
+- The Willys: its wheels stand 1.25 m apart and the game's 1.9 m, so watch whether it leans or tips over in turns (the lab says how far); four people in the plain one, the two in the back with their knees clear of the front seats; the M2 clears the folded windshield.

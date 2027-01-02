@@ -107,6 +107,50 @@ namespace RavenfieldController
             Ring = new P3(0f, 1.75f, -.64f), RoofGun = new P3(0f, 2.075f, -.64f), RoofGunner = new P3(0f, .83f, -1.4f), RoofGunMount = "dshk", Aside = 110f, GunUp = 45f, GunDown = 15f, EyeUp = .2f,
             TurretY = 1.9f, Zones = UazZones(), Boxes = UazBoxes(), Wide = 1.79f, Long = 4.03f, Smoke = new P3(0f, 1.2f, 1.2f), AmmoFire = new P3(0f, .9f, 0f),
         };
+
+        // ---------- yours, without a gun: the Willys jeep ----------
+        // Nick, 2 Jan 2027: "a classic G-503 Willy's jeep"; look and plain olive drab approved the same day. Everyone sits in the open, thin metal everywhere, one tank under the driver's seat as in the real one. jeep.py.
+        // Two models: windshield up and four people, or folded on the hood with our M2 on a post and three. They differ in glass, back seat and far version only.
+        static VehicleZone[] JeepZones(bool gun)
+        {
+            var l = new List<VehicleZone>
+            {
+                Zone(VehiclePart.Engine, -230, 230, 520, 1030, 560, 1200), Zone(VehiclePart.Fuel, -560, -130, 470, 655, -440, 20), Zone(VehiclePart.Driver, -550, -140, 760, 1660, -460, 60), Zone(VehiclePart.Passenger1, 140, 550, 760, 1660, -460, 60),
+                Zone(VehiclePart.Wheel0, -702, -543, 0, 720, 656, 1376), Zone(VehiclePart.Wheel1, -702, -543, 0, 720, -1376, -656), Zone(VehiclePart.Wheel2, 543, 702, 0, 720, 656, 1376), Zone(VehiclePart.Wheel3, 543, 702, 0, 720, -1376, -656),
+            };
+            if (gun) l.Add(Zone(VehiclePart.Gunner, -240, 240, 470, 2230, -1480, -1120, true)); else { l.Add(Zone(VehiclePart.Passenger2, -440, -20, 790, 1690, -1420, -900)); l.Add(Zone(VehiclePart.Passenger3, 20, 440, 790, 1690, -1420, -900)); }
+            return l.ToArray();
+        }
+        static VehicleBox[] JeepBoxes(bool gun)
+        {
+            VehicleOn h = VehicleOn.Hull; var l = new List<VehicleBox>
+            {
+                new VehicleBox("floor", h, -.7f, .7f, .42f, .47f, -.52f, .45f, thin: 2), new VehicleBox("floor rear", h, -.45f, .45f, .42f, .47f, -1.58f, -.52f, thin: 2), new VehicleBox("firewall", h, -.69f, .69f, .47f, 1f, .41f, .45f, thin: 2), new VehicleBox("cowl", h, -.7f, .7f, 1f, 1.086f, .2f, .45f, thin: 2),
+                new VehicleBox("sill L", h, -.722f, -.68f, .44f, .704f, -.52f, .19f, thin: 2), new VehicleBox("sill R", h, .68f, .722f, .44f, .704f, -.52f, .19f, thin: 2), new VehicleBox("front side L", h, -.722f, -.68f, .44f, 1f, .19f, .45f, thin: 2), new VehicleBox("front side R", h, .68f, .722f, .44f, 1f, .19f, .45f, thin: 2),
+                new VehicleBox("rear side L", h, -.722f, -.68f, .86f, 1f, -1.59f, -.52f, thin: 2), new VehicleBox("rear side R", h, .68f, .722f, .86f, 1f, -1.59f, -.52f, thin: 2), new VehicleBox("middle side L", h, -.722f, -.68f, .44f, .86f, -.64f, -.52f, thin: 2), new VehicleBox("middle side R", h, .68f, .722f, .44f, .86f, -.64f, -.52f, thin: 2),
+                new VehicleBox("rear corner L", h, -.722f, -.45f, .62f, .86f, -1.59f, -1.39f, thin: 2), new VehicleBox("rear corner R", h, .45f, .722f, .62f, .86f, -1.59f, -1.39f, thin: 2), new VehicleBox("wheel arch L", h, -.702f, -.455f, .8f, .862f, -1.54f, -.6f, thin: 2), new VehicleBox("wheel arch R", h, .455f, .702f, .8f, .862f, -1.54f, -.6f, thin: 2),
+                new VehicleBox("back", h, -.7f, .7f, .56f, 1f, -1.6f, -1.56f, thin: 2), new VehicleBox("hood", h, -.55f, .55f, .88f, 1.06f, .45f, 1.31f, thin: 2), new VehicleBox("grille", h, -.44f, .44f, .55f, 1.03f, 1.305f, 1.33f, thin: 2), new VehicleBox("bumper", h, -.665f, .665f, .464f, .576f, 1.545f, 1.603f, thin: 1),
+                new VehicleBox("fender L", h, -.786f, -.47f, .82f, .88f, .45f, 1.32f, thin: 2), new VehicleBox("fender R", h, .47f, .786f, .82f, .88f, .45f, 1.32f, thin: 2), new VehicleBox("frame L", h, -.372f, -.3f, .484f, .574f, 1.33f, 1.545f, thin: 1), new VehicleBox("frame R", h, .3f, .372f, .484f, .574f, 1.33f, 1.545f, thin: 1),
+                new VehicleBox("spare box", h, .01f, .65f, .55f, 1.19f, -1.79f, -1.63f, thin: 1), new VehicleBox("engine box", h, -.17f, .17f, .54f, .98f, .62f, 1.15f, true),
+                new VehicleBox("wheel box0", h, -.702f, -.543f, .05f, .67f, .706f, 1.326f, true), new VehicleBox("wheel box1", h, -.702f, -.543f, .05f, .67f, -1.326f, -.706f, true), new VehicleBox("wheel box2", h, .543f, .702f, .05f, .67f, .706f, 1.326f, true), new VehicleBox("wheel box3", h, .543f, .702f, .05f, .67f, -1.326f, -.706f, true),
+            };
+            if (gun) { l.Add(new VehicleBox("glass0", h, -.616f, -.028f, 1.09f, 1.12f, .614f, .976f, true, 0f, 2)); l.Add(new VehicleBox("glass1", h, .028f, .616f, 1.09f, 1.12f, .614f, .976f, true, 0f, 2)); }
+            else { l.Add(new VehicleBox("glass0", h, -.616f, -.028f, 1.304f, 1.667f, .145f, .175f, true, -11f, 2)); l.Add(new VehicleBox("glass1", h, .028f, .616f, 1.304f, 1.667f, .145f, .175f, true, -11f, 2)); }
+            return l.ToArray();
+        }
+        static VehicleSpec Willys(bool gun)
+        {
+            var s = new VehicleSpec
+            {
+                Id = gun ? "jeepgun" : "jeep", Name = gun ? "WILLYS JEEP M2" : "WILLYS JEEP", Model = gun ? "jeepgun" : "jeep", Car = true, Under = .734f, Health = 800f, FireHurts = 40f, Crew = gun ? 3 : 4,
+                WheelX = .6225f, WheelY = .36f, Axles = new[] { 1.016f, -1.016f }, WheelR = .36f, HubR = .111f, Panes = 2, Windows = new VehicleWindow[0], Steering = new P3(-.345f, 1.15f, -.06f),
+                Ring = new P3(0f, 1.4f, -.56f), TurretY = 1.5f, Zones = JeepZones(gun), Boxes = JeepBoxes(gun), Wide = 1.575f, Long = 3.4f, Smoke = new P3(0f, 1.1f, .9f), AmmoFire = new P3(-.345f, .8f, -.2f),
+                Seats = gun ? new[] { new P3(-.345f, .77f, -.225f), new P3(.345f, .77f, -.225f) } : new[] { new P3(-.345f, .77f, -.225f), new P3(.345f, .77f, -.225f), new P3(-.235f, .8f, -1.19f), new P3(.235f, .8f, -1.19f) },
+            };
+            if (gun) { s.RoofGun = new P3(0f, 1.72f, -.56f); s.RoofGunner = new P3(0f, .47f, -1.32f); s.RoofGunMount = "m2"; s.Aside = 110f; s.GunUp = 45f; s.GunDown = 15f; s.EyeUp = .2f; }
+            return s;
+        }
+        public static readonly VehicleSpec Jeep = Willys(false), JeepGun = Willys(true);
     }
 
     internal sealed partial class VehicleState

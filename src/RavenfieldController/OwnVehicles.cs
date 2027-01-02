@@ -1,5 +1,5 @@
 // Our own vehicles on our own maps, in place of the game's (Nick, 1 and 2 Jan 2027), with damage by part. The M1 Abrams is the first, the T-72 is the enemy's; docs/VEHICLES.md is the recipe.
-// Cars (Humvee, UAZ): OwnCars.cs, on the game's jeep.
+// Cars (Humvee, UAZ, Willys jeep): OwnCars.cs, on the game's jeep. The Willys with a gun ("jeepgun") is there for maps that ask for it: your side's jeep with a gun is the Humvee.
 // The game's tank stays underneath: driving, its two seats, sound, heat, what soldiers know about it. We copy its prefab once, take its look and its
 // colliders off and put ours on. Rules and numbers: VehicleParts.cs. Single player, as all our own things.
 using System;
@@ -25,12 +25,12 @@ namespace RavenfieldController
         static bool Theirs(GameObject prefab) { var v = prefab != null ? prefab.GetComponent<ArcadeCar>() : null; return v != null && v.tankTurning && v.name == "RHINO"; }
 
         // Which of the game's this is, among those we have our own for.
-        static bool KindOf(GameObject prefab, out VehicleSpawner.VehicleSpawnType type) { type = VehicleSpawner.VehicleSpawnType.Tank; if (Theirs(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.JeepMachineGun; return TheirJeep(prefab, true); }
+        static bool KindOf(GameObject prefab, out VehicleSpawner.VehicleSpawnType type) { type = VehicleSpawner.VehicleSpawnType.Tank; if (Theirs(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.JeepMachineGun; if (TheirJeep(prefab, true)) return true; type = VehicleSpawner.VehicleSpawnType.Jeep; return TheirJeep(prefab, false); }
         // What a side gets for it; null = the game's. Later vehicles: by side and kind here.
         static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type)
         {
             bool yours = team == GameManager.PlayerTeam(); if (!Here) return null;
-            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; default: return null; }
+            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : null; default: return null; }
         }
         // For a prefab picked from a list, by whatever makes a vehicle past the game's spawners: the vehicle spawner and the drops (your side), convoys and support (the enemy's).
         internal static GameObject Ours(GameObject prefab) { return Ours(prefab, GameManager.PlayerTeam()); }
