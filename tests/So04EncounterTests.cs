@@ -136,6 +136,14 @@ static class So04EncounterTests
         True(So04EncounterModel.InBand(300f, 300f, 600f) && !So04EncounterModel.InBand(299f, 300f, 600f) && !So04EncounterModel.InBand(601f, 300f, 600f), "band");
         True(So04EncounterModel.CounterChance[0] < So04EncounterModel.CounterChance[1] && So04EncounterModel.CounterChance[2] == 1f, "chances by density");
 
+        // Hunters on motorcycles.
+        True(So04EncounterModel.RideProblem(0f, 0, 5f, 5f, true) != null, "no motorcycles on Light");
+        Eq("", So04EncounterModel.RideProblem(.5f, 1, 20f, 30f, true) ?? "", "they ride");
+        True(So04EncounterModel.RideProblem(.7f, 1, 20f, 30f, true) != null, "not every time");
+        True(So04EncounterModel.RideProblem(0f, 2, -1f, 5f, true) != null && So04EncounterModel.RideProblem(0f, 2, 5f, 200f, true) != null && So04EncounterModel.RideProblem(0f, 2, 5f, 5f, false) != null, "only where a road goes");
+        Eq(So04EncounterModel.SquadBots.ToString(), (So04EncounterModel.RiderBikes * So04EncounterModel.RiderCrew).ToString(), "as many as on foot");
+        True(So04EncounterModel.GetsOff(25f, 5f) && So04EncounterModel.GetsOff(200f, 95f) && !So04EncounterModel.GetsOff(200f, 5f), "get off at the place or when it takes too long");
+
         // Mortar spotter: rounds walk in, then the salvo ends.
         Eq("30,20,12,12,12,12,-1", string.Join(",", Enumerable.Range(0, 7).Select(i => So04EncounterModel.Spread(i).ToString("0")).ToArray()), "bracketing");
         var r2 = new Random(6);

@@ -73,6 +73,18 @@ namespace RavenfieldController
         // ---------- responses ----------
         public const float ContactGap = 20f;            // native: a defender drops alert 20 s after his last target
         public const float HunterFlagMin = 300f, HunterFlagMax = 600f, HunterRefresh = 15f, HunterLose = 120f, HunterGap = 300f;
+        // Hunters on motorcycles with sidecars (Nick, 2 Jan 2027: "enemy patrols can chase you"): two with two men each instead of four on foot. All numbers are our choice.
+        // They ride to where you were last seen, hunt you from the saddle as long as somebody sees you, and get off to search on foot when they lose you.
+        public static readonly float[] RideChance = { 0f, .6f, .6f };
+        public const int RiderBikes = 2, RiderCrew = 2;
+        public const float RideStartGap = 60f, RideEndGap = 60f, RideOff = 30f, RideMost = 90f, RideApart = 7f;      // how far the road may be from their flag and from you; they get off this close to the place, or after this many seconds
+        // null = they ride. startGap, endGap: from the flag and from your last known place to ground a car can use; below 0 = none. joined: one piece of it.
+        public static string RideProblem(float roll, int density, float startGap, float endGap, bool joined)
+        {
+            if (roll >= Of(RideChance, density)) return "on foot this time"; if (startGap < 0f || startGap > RideStartGap) return "no road at their flag"; if (endGap < 0f || endGap > RideEndGap) return "no road near you"; return joined ? null : "no road from there to you";
+        }
+        public static bool GetsOff(float left, float since) { return left <= RideOff || since >= RideMost; }
+
         public const float CounterDelayMin = 45f, CounterDelayMax = 90f, CounterFlagMin = 250f, CounterFlagMax = 700f;
         public const float ExfilFlagMax = 450f;
         public const float FirstMinute = 60f, InsertionClear = 150f;
