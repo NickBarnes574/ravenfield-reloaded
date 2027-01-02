@@ -9,6 +9,7 @@ static class V{ static string id; static P3 O=new P3();
    Q(m,"hatch",s.Hatch);
    if(s.Wheels!=null&&s.Axles==null)foreach(var sd in new[]{-1,1}){float x=sd*s.TrackX;for(int i=0;i<s.Skirts;i++)Q(m,"skirt"+(sd<0?"L":"R")+i,O);Q(m,"track0",new P3(x,0,0));foreach(var z in s.Wheels)Q(m,"wheel",new P3(x,s.WheelY,z));Q(m,"idler",new P3(x,s.IdlerY,s.IdlerZ));Q(m,"sprocket",new P3(x,s.SprocketY,s.SprocketZ));}
    if(s.Axles!=null){bool sled=s.Id=="titan"||s.Id=="a1";for(int i=0;i<s.Axles.Length*2;i++){string d=i<s.Axles.Length?"L":"R";if(sled){if(i%s.Axles.Length==0)Q(m,"ski"+d,s.WheelAt(i));}else{Q(m,"wheel"+d,s.WheelAt(i));Q(m,"hub"+d,s.WheelAt(i));}}if(sled){Q(m,"track0",O);Q(m,"bars",s.Bars);}else Q(m,"steer",s.Steering);}
+   if(s.Boat){for(int i=0;i<s.Chambers;i++)Q(m,"tube"+i,O);Q(m,"steer",s.Steering);}
    if(s.RoofGunMount!=null){var g=MountSpec.All.First(x=>x.Id==s.RoofGunMount);foreach(var n in new[]{"gun","cradle","barrel","handle","can","belt0","head"})Q(g.Model,n,s.RoofGun);Q(g.Model,"cover",s.RoofGun+new P3(0,g.HingeY,g.HingeZ));}
   }else{var h=s.Heli;Q(m,"rotorhead",h.Hub,"spin");Q(m,"blades",h.Hub,"spin");string ax="tail:"+h.TailAxis.X.ToString(I)+","+h.TailAxis.Y.ToString(I)+","+h.TailAxis.Z.ToString(I);Q(m,"tailhead",h.TailHub,ax);Q(m,"tailblades",h.TailHub,ax);
    foreach(var g in h.DoorGuns)Q(m,g.Piece,g.At,"yaw:"+g.Turn.ToString(I)); if(h.NoseGun!=null){Q(m,"gunT",h.NoseGun.Turns);Q(m,"gunN",h.NoseGun.At);Q(m,"sightN",h.NoseGun.Sight);} if(h.Missiles!=null)foreach(var p in h.Missiles.At)Q(m,"missile",p);}

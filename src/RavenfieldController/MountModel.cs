@@ -32,6 +32,7 @@ namespace RavenfieldController
         public GunRocket Rocket;                                   // a launcher: what its round does where it lands; null = a plain bullet. Its model is the piece "round"
         public string RocketFrom;                                  // the game's launcher it has the round and the sound of a shot from, by prefab name
         public string Fires = "";                                  // added to the gun's name in the game, where the explosions and flight paths read what it fires ("grenade")
+        public bool Carried;                                       // no stand of its own: only on vehicles
         public float Arms;                                         // a grenade that lands nearer to the barrel than this doesn't go off, metres; 0 = it always does
         public bool Armed(float flown) { return flown >= Arms; }
         public float HeatShot, HeatLost;                           // what a shot adds and a second takes away; 1 = too hot to fire
@@ -116,7 +117,16 @@ namespace RavenfieldController
             Shots = new GunShots { Damage = 25f, Balance = 80f, Push = 80f, Speed = 1030f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 1200f, Auto = true, Reach = 600f, Rounds = 300, Spare = -2, Reload = 9f, Hard = true },
             Flak = new MountFlak { Axis = 1.15f, AxisZ = .42f, Barrels = 1, Spin = 1200f, SeatY = 1.12f, SeatZ = -.62f, SightZ = -.33f, EyeY = .102f, GunW = .5f, BodyW = 1.3f, BodyTop = 1f, BodyBack = -.9f, BodyFront = .6f, Blast = 16f, BlastRange = 5f, Soldiers = .5f, Fuse = 6f, Ends = 650f, SoundFrom = FlakSound.Helicopter, SoundRpm = 1200f },
         };
-        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Tow, Kornet, Zu23, M167 };
+        // The machine gun in the bow of the enemy's patrol boat (VehicleBoats.cs): the PKM with two upright grips, as the real PKB. Its rounds are the PKM's, so it harms people and thin metal, no armor.
+        // It comes without a stand, so it stands only on vehicles, and after the DShK, which stays the enemy's first. The box hangs under it, the belt goes up into it from the right.
+        public static readonly MountSpec Pkb = new MountSpec
+        {
+            Id = "pkb", Name = "PKB", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "pkb", Carried = true,
+            Muzzle = .48f, GripX = .058f, GripY = -.036f, GripZ = -.468f, SightY = .060f, EyeZ = -.60f, HingeY = .018f, HingeZ = -.036f, LatchZ = -.335f, BoxZ = -.24f, KnobX = .09f, KnobY = -.02f, KnobZ = -.24f, Kickback = 0f,
+            CaseX = -.04f, CaseY = 0f, CaseZ = -.1f, HeatShot = .0042f, HeatLost = .25f,
+            Shots = new GunShots { Damage = 52f, Balance = 75f, Push = 110f, Speed = 825f, Full = 300f, Far = 1000f, Least = .65f, Rpm = 650f, Auto = true, Reach = 600f, Rounds = 200, Spare = -2, Reload = 6f },
+        };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Pkb, Tow, Kornet, Zu23, M167 };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.
