@@ -15,6 +15,9 @@ namespace RavenfieldController
         public string[] Extras = new string[0];                    // more pieces of the model that hang on the hull
         public bool Cabin;                                         // blasts outside don't hurt those inside
         public float Aside, GunUp = 38f, GunDown = 12f, EyeUp;     // how far the gun turns (0 = all around) and tips, and how far over the sight the gunner looks while he doesn't aim
+        public bool Cover;                                         // it has a canvas over its bed (pieces cover and far_cover, boxes "cover ..."), and every second one drives without
+        public float Pull = 1f, Turning = 1f;                      // how hard it pulls and turns, as a share of the game's jeep
+        public float[] Carry;                                      // what part of the weight each axle has, as a share of an even one, where they don't stand evenly around the middle; none = all the same
         public float FireHurts = 80f;                              // health a second
 
         public static bool IsWheel(VehiclePart p) { return p >= VehiclePart.Wheel0 && p <= VehiclePart.Wheel7; }
@@ -151,6 +154,73 @@ namespace RavenfieldController
             return s;
         }
         public static readonly VehicleSpec Jeep = Willys(false), JeepGun = Willys(true);
+
+        // ---------- trucks: the LMTV (yours) and the Ural-4320 (the enemy's) ----------
+        // Nick, 2 Jan 2027: "an LMTV transport truck and whatever the russian variant is". Driver, a passenger and ten on two benches, no gun. Thin metal everywhere, canvas that hides and stops nothing; the bed's floor, frame, spare wheel
+        // and batteries stop a rifle. People: Passenger1 beside the driver, 2 to 6 on the left bench from front to rear, 7 to 11 on the right one. lmtv.py and ural.py on truck.py; boxes whose name starts with "cover" are the canvas.
+        static VehicleZone[] LmtvZones()
+        {
+            return new[]
+            {
+                Zone(VehiclePart.Engine, -400, 400, 850, 1740, 1400, 2700), Zone(VehiclePart.Driver, -920, -460, 1685, 2585, 1600, 2060), Zone(VehiclePart.Fuel, 700, 1200, 640, 1120, 170, 1210), Zone(VehiclePart.Passenger1, 460, 920, 1685, 2585, 1600, 2060),
+                Zone(VehiclePart.Passenger2, -1130, -670, 1775, 2675, -145, 315), Zone(VehiclePart.Passenger3, -1130, -670, 1775, 2675, -795, -335), Zone(VehiclePart.Passenger4, -1130, -670, 1775, 2675, -1445, -985), Zone(VehiclePart.Passenger5, -1130, -670, 1775, 2675, -2095, -1635), Zone(VehiclePart.Passenger6, -1130, -670, 1775, 2675, -2745, -2285),
+                Zone(VehiclePart.Passenger7, 670, 1130, 1775, 2675, -145, 315), Zone(VehiclePart.Passenger8, 670, 1130, 1775, 2675, -795, -335), Zone(VehiclePart.Passenger9, 670, 1130, 1775, 2675, -1445, -985), Zone(VehiclePart.Passenger10, 670, 1130, 1775, 2675, -2095, -1635), Zone(VehiclePart.Passenger11, 670, 1130, 1775, 2675, -2745, -2285),
+                Zone(VehiclePart.Wheel0, -1158, -762, 0, 1180, 1360, 2540), Zone(VehiclePart.Wheel1, -1158, -762, 0, 1180, -2540, -1360), Zone(VehiclePart.Wheel2, 762, 1158, 0, 1180, 1360, 2540), Zone(VehiclePart.Wheel3, 762, 1158, 0, 1180, -2540, -1360),
+            };
+        }
+        static VehicleBox[] LmtvBoxes()
+        {
+            VehicleOn h = VehicleOn.Hull; return new[]
+            {
+                new VehicleBox("cab floor L", h, -1.11f, -.43f, 1.2f, 1.262f, 1.38f, 3.16f, thin: 2), new VehicleBox("cab floor R", h, .43f, 1.11f, 1.2f, 1.262f, 1.38f, 3.16f, thin: 2), new VehicleBox("engine cover", h, -.43f, .43f, 1.262f, 1.74f, 1.385f, 2.56f, thin: 2), new VehicleBox("door L", h, -1.15f, -1.11f, 1.46f, 1.96f, 1.356f, 2.33f, thin: 2), new VehicleBox("door R", h, 1.11f, 1.15f, 1.46f, 1.96f, 1.356f, 2.33f, thin: 2), new VehicleBox("door front L", h, -1.15f, -1.11f, 1.222f, 1.96f, 2.33f, 3.11f, thin: 2), new VehicleBox("door front R", h, 1.11f, 1.15f, 1.222f, 1.96f, 2.33f, 3.11f, thin: 2),
+                new VehicleBox("rear post L", h, -1.12f, -1f, 1.96f, 2.7f, 1.346f, 1.53f, thin: 2), new VehicleBox("rear post R", h, 1f, 1.12f, 1.96f, 2.7f, 1.346f, 1.53f, thin: 2), new VehicleBox("middle post L", h, -1.12f, -1f, 1.96f, 2.7f, 1.976f, 2.146f, thin: 2), new VehicleBox("middle post R", h, 1f, 1.12f, 1.96f, 2.7f, 1.976f, 2.146f, thin: 2), new VehicleBox("front post L", h, -1.06f, -.94f, 1.96f, 2.68f, 3.02f, 3.09f, tilt: -19.7f, thin: 2), new VehicleBox("front post R", h, .94f, 1.06f, 1.96f, 2.68f, 3.02f, 3.09f, tilt: -19.7f, thin: 2), new VehicleBox("roof", h, -1.02f, 1.02f, 2.72f, 2.8f, 1.35f, 2.9f, thin: 2), new VehicleBox("cab back", h, -1.13f, 1.13f, 1.47f, 2.72f, 1.346f, 1.38f, thin: 2),
+                new VehicleBox("front", h, -1.05f, 1.05f, 1.178f, 1.93f, 3.15f, 3.22f, thin: 2), new VehicleBox("bumper", h, -1.2f, 1.2f, .79f, 1.178f, 3.07f, 3.386f), new VehicleBox("step L", h, -1.184f, -.93f, .78f, 1.225f, 2.59f, 3.07f, thin: 2), new VehicleBox("step R", h, .93f, 1.184f, .78f, 1.225f, 2.59f, 3.07f, thin: 2), new VehicleBox("fuel tank", h, .7f, 1.2f, .64f, 1.12f, .17f, 1.21f, thin: 2), new VehicleBox("tool box", h, .72f, 1.2f, 1.18f, 1.4f, .76f, 1.29f, thin: 2), new VehicleBox("battery box", h, -1.19f, -.72f, .64f, 1.262f, -.12f, .69f, thin: 1),
+                new VehicleBox("frame L", h, -.47f, -.39f, .93f, 1.18f, -3.06f, 3.07f, thin: 1), new VehicleBox("frame R", h, .39f, .47f, .93f, 1.18f, -3.06f, 3.07f, thin: 1), new VehicleBox("rear bumper", h, -.5f, .5f, .93f, 1.18f, -3.11f, -3f, thin: 1), new VehicleBox("air filter", h, -1.15f, -.79f, 1.53f, 1.91f, .77f, 1.15f, thin: 2), new VehicleBox("air intake", h, -1.1f, -.86f, 1.91f, 2.8f, .85f, 1.09f, thin: 2), new VehicleBox("spare box", h, .06f, 1.24f, 1.42f, 2.6f, .832f, 1.228f, thin: 1),
+                new VehicleBox("bed floor", h, -1.196f, 1.196f, 1.29f, 1.42f, -3.154f, .725f, thin: 1), new VehicleBox("bed side L", h, -1.21f, -1.166f, 1.42f, 1.955f, -3.154f, .725f, thin: 2), new VehicleBox("bed side R", h, 1.166f, 1.21f, 1.42f, 1.955f, -3.154f, .725f, thin: 2), new VehicleBox("bed rail L", h, -1.21f, -1.17f, 2.17f, 2.47f, -3.154f, .725f, thin: 2), new VehicleBox("bed rail R", h, 1.17f, 1.21f, 2.17f, 2.47f, -3.154f, .725f, thin: 2), new VehicleBox("tailgate", h, -1.17f, 1.17f, 1.42f, 1.955f, -3.17f, -3.12f, thin: 2), new VehicleBox("headboard", h, -1.17f, 1.17f, 1.42f, 1.955f, .69f, .725f, thin: 2),
+                new VehicleBox("cover side L", h, -1.222f, -1.19f, 1.955f, 3.12f, -3.148f, .719f, thin: 2), new VehicleBox("cover side R", h, 1.19f, 1.222f, 1.955f, 3.12f, -3.148f, .719f, thin: 2), new VehicleBox("cover top", h, -1.216f, 1.216f, 3.16f, 3.28f, -3.148f, .719f, thin: 2), new VehicleBox("cover front", h, -1.19f, 1.19f, 1.955f, 3.16f, .7f, .719f, thin: 2),
+                new VehicleBox("engine box", h, -.26f, .26f, .86f, 1.45f, 1.48f, 2.5f, true), new VehicleBox("glass0", h, -.95f, .95f, 1.961f, 2.653f, 3.04f, 3.075f, true, tilt: -19.7f, thin: 2), new VehicleBox("glass1", h, -1.1f, -1.04f, 2.036f, 2.61f, 1.53f, 3.02f, true, thin: 2), new VehicleBox("glass2", h, 1.04f, 1.1f, 2.036f, 2.61f, 1.53f, 3.02f, true, thin: 2), new VehicleBox("wheel box0", h, -1.157f, -.762f, .08f, 1.1f, 1.439f, 2.461f, true), new VehicleBox("wheel box1", h, -1.157f, -.762f, .08f, 1.1f, -2.461f, -1.439f, true), new VehicleBox("wheel box2", h, .762f, 1.157f, .08f, 1.1f, 1.439f, 2.461f, true), new VehicleBox("wheel box3", h, .762f, 1.157f, .08f, 1.1f, -2.461f, -1.439f, true),
+            };
+        }
+        static VehicleZone[] UralZones()
+        {
+            return new[]
+            {
+                Zone(VehiclePart.Engine, -420, 420, 900, 1780, 1720, 3080), Zone(VehiclePart.Driver, -790, -330, 1620, 2520, 700, 1160), Zone(VehiclePart.Fuel, -1205, -715, 700, 1170, -470, 560), Zone(VehiclePart.Fuel, 760, 1180, 760, 1160, 20, 520), Zone(VehiclePart.Passenger1, 330, 790, 1620, 2520, 700, 1160),
+                Zone(VehiclePart.Passenger2, -1140, -680, 1785, 2685, -935, -475), Zone(VehiclePart.Passenger3, -1140, -680, 1785, 2685, -1585, -1125), Zone(VehiclePart.Passenger4, -1140, -680, 1785, 2685, -2235, -1775), Zone(VehiclePart.Passenger5, -1140, -680, 1785, 2685, -2885, -2425), Zone(VehiclePart.Passenger6, -1140, -680, 1785, 2685, -3535, -3075),
+                Zone(VehiclePart.Passenger7, 680, 1140, 1785, 2685, -935, -475), Zone(VehiclePart.Passenger8, 680, 1140, 1785, 2685, -1585, -1125), Zone(VehiclePart.Passenger9, 680, 1140, 1785, 2685, -2235, -1775), Zone(VehiclePart.Passenger10, 680, 1140, 1785, 2685, -2885, -2425), Zone(VehiclePart.Passenger11, 680, 1140, 1785, 2685, -3535, -3075),
+                Zone(VehiclePart.Wheel0, -1188, -812, 0, 1260, 1482, 2742), Zone(VehiclePart.Wheel1, -1188, -812, 0, 1260, -2043, -783), Zone(VehiclePart.Wheel2, -1188, -812, 0, 1260, -3443, -2183), Zone(VehiclePart.Wheel3, 812, 1188, 0, 1260, 1482, 2742), Zone(VehiclePart.Wheel4, 812, 1188, 0, 1260, -2043, -783), Zone(VehiclePart.Wheel5, 812, 1188, 0, 1260, -3443, -2183),
+            };
+        }
+        static VehicleBox[] UralBoxes()
+        {
+            VehicleOn h = VehicleOn.Hull; return new[]
+            {
+                new VehicleBox("cab floor", h, -1.046f, 1.046f, 1.13f, 1.185f, .6f, 1.44f, thin: 2), new VehicleBox("door L", h, -1.08f, -1.046f, 1.13f, 1.985f, .582f, 1.44f, thin: 2), new VehicleBox("door R", h, 1.046f, 1.08f, 1.13f, 1.985f, .582f, 1.44f, thin: 2), new VehicleBox("rear post L", h, -1.07f, -.97f, 1.985f, 2.49f, .582f, .79f, thin: 2), new VehicleBox("rear post R", h, .97f, 1.07f, 1.985f, 2.49f, .582f, .79f, thin: 2), new VehicleBox("front post L", h, -1.06f, -.95f, 1.985f, 2.46f, 1.31f, 1.35f, tilt: -22f, thin: 2), new VehicleBox("front post R", h, .95f, 1.06f, 1.985f, 2.46f, 1.31f, 1.35f, tilt: -22f, thin: 2), new VehicleBox("roof", h, -.98f, .98f, 2.49f, 2.67f, .574f, 1.56f, thin: 2), new VehicleBox("cab back", h, -1.07f, 1.07f, 1.15f, 2.5f, .574f, .604f, thin: 2), new VehicleBox("firewall", h, -1.046f, 1.046f, 1.185f, 1.96f, 1.425f, 1.56f, thin: 2), new VehicleBox("cowl", h, -1f, 1f, 1.76f, 2f, 1.56f, 1.716f, thin: 2),
+                new VehicleBox("hood", h, -.72f, .72f, 1.5f, 1.98f, 1.716f, 2.3f, thin: 2), new VehicleBox("hood front", h, -.58f, .58f, 1.48f, 1.86f, 2.3f, 3.15f, thin: 2), new VehicleBox("grille", h, -.486f, .486f, 1.186f, 1.706f, 3.15f, 3.196f, thin: 2), new VehicleBox("bumper", h, -1.25f, 1.25f, .916f, 1.118f, 3.13f, 3.364f, thin: 1), new VehicleBox("fender L", h, -1.222f, -.5f, 1.49f, 1.524f, 1.86f, 3.15f, thin: 2), new VehicleBox("fender R", h, .5f, 1.222f, 1.49f, 1.524f, 1.86f, 3.15f, thin: 2), new VehicleBox("mudguard L", h, -1.222f, -.78f, 1.2f, 1.5f, 1.58f, 1.86f, thin: 2), new VehicleBox("mudguard R", h, .78f, 1.222f, 1.2f, 1.5f, 1.58f, 1.86f, thin: 2), new VehicleBox("headlamp L", h, -1.08f, -.5f, 1.13f, 1.49f, 3.06f, 3.1f, thin: 2), new VehicleBox("headlamp R", h, .5f, 1.08f, 1.13f, 1.49f, 3.06f, 3.1f, thin: 2),
+                new VehicleBox("step L", h, -1.195f, -.8f, .72f, 1.13f, .67f, 1.23f, thin: 2), new VehicleBox("step R", h, .8f, 1.195f, .72f, 1.13f, .67f, 1.23f, thin: 2), new VehicleBox("fuel tank L", h, -1.205f, -.715f, .7f, 1.17f, -.47f, .56f, thin: 2), new VehicleBox("fuel tank R", h, .76f, 1.18f, .76f, 1.16f, .02f, .52f, thin: 2), new VehicleBox("tool box", h, .76f, 1.19f, .82f, 1.28f, -.56f, -.06f, thin: 2), new VehicleBox("air cleaner", h, .85f, 1.19f, 1.56f, 1.92f, 2.01f, 2.31f, thin: 2), new VehicleBox("air bottles", h, -.97f, -.31f, 1.2f, 1.68f, .21f, .45f, thin: 2), new VehicleBox("spare box", h, -.15f, 1.11f, 1.035f, 2.295f, .098f, .472f, thin: 1),
+                new VehicleBox("frame L", h, -.44f, -.36f, .96f, 1.19f, -3.95f, 3.13f, thin: 1), new VehicleBox("frame R", h, .36f, .44f, .96f, 1.19f, -3.95f, 3.13f, thin: 1), new VehicleBox("rear bumper", h, -.46f, .46f, .96f, 1.19f, -3.96f, -3.9f, thin: 1), new VehicleBox("bed floor", h, -1.215f, 1.215f, 1.34f, 1.43f, -3.985f, -.025f, thin: 1), new VehicleBox("bed side L", h, -1.227f, -1.19f, 1.43f, 1.85f, -3.985f, -.025f, thin: 2), new VehicleBox("bed side R", h, 1.19f, 1.227f, 1.43f, 1.85f, -3.985f, -.025f, thin: 2), new VehicleBox("bed rail L", h, -1.225f, -1.195f, 1.905f, 2.3f, -3.985f, -.025f, thin: 2), new VehicleBox("bed rail R", h, 1.195f, 1.225f, 1.905f, 2.3f, -3.985f, -.025f, thin: 2), new VehicleBox("tailgate", h, -1.19f, 1.19f, 1.43f, 1.85f, -3.99f, -3.955f, thin: 2), new VehicleBox("headboard", h, -1.19f, 1.19f, 1.43f, 2.3f, -.06f, -.025f, thin: 2),
+                new VehicleBox("cover side L", h, -1.246f, -1.215f, 1.85f, 2.72f, -3.979f, -.031f, thin: 2), new VehicleBox("cover side R", h, 1.215f, 1.246f, 1.85f, 2.72f, -3.979f, -.031f, thin: 2), new VehicleBox("cover top", h, -1.13f, 1.13f, 2.89f, 3.03f, -3.979f, -.031f, thin: 2), new VehicleBox("cover front", h, -1.2f, 1.2f, 2.3f, 2.89f, -.05f, -.031f, thin: 2),
+                new VehicleBox("engine box", h, -.28f, .28f, .9f, 1.48f, 1.75f, 2.95f, true), new VehicleBox("glass0", h, -.87f, .87f, 1.985f, 2.462f, 1.61f, 1.64f, true, tilt: -21.3f, thin: 2), new VehicleBox("glass1", h, -1.045f, -.975f, 2.04f, 2.425f, .79f, 1.385f, true, thin: 2), new VehicleBox("glass2", h, .975f, 1.045f, 2.04f, 2.425f, .79f, 1.385f, true, thin: 2), new VehicleBox("wheel box0", h, -1.188f, -.812f, .08f, 1.18f, 1.566f, 2.658f, true), new VehicleBox("wheel box1", h, -1.188f, -.812f, .08f, 1.18f, -1.959f, -.867f, true), new VehicleBox("wheel box2", h, -1.188f, -.812f, .08f, 1.18f, -3.359f, -2.267f, true), new VehicleBox("wheel box3", h, .812f, 1.188f, .08f, 1.18f, 1.566f, 2.658f, true), new VehicleBox("wheel box4", h, .812f, 1.188f, .08f, 1.18f, -1.959f, -.867f, true), new VehicleBox("wheel box5", h, .812f, 1.188f, .08f, 1.18f, -3.359f, -2.267f, true),
+            };
+        }
+        // Driver and passenger look ahead, the benches inward.
+        static P3[] Benches(float cabX, float cabY, float cabZ, float x, float y, float first)
+        {
+            var l = new List<P3> { new P3(-cabX, cabY, cabZ), new P3(cabX, cabY, cabZ) }; foreach (int side in new[] { -1, 1 }) for (int i = 0; i < 5; i++) l.Add(new P3(side * x, y, first - .65f * i)); return l.ToArray();
+        }
+        static readonly float[] BenchTurn = { 0f, 0f, 90f, 90f, 90f, 90f, 90f, -90f, -90f, -90f, -90f, -90f };
+        public static readonly VehicleSpec Lmtv = new VehicleSpec
+        {
+            Id = "lmtv", Name = "LMTV", Model = "lmtv", Car = true, Under = .734f, Health = 1500f, FireHurts = 60f, Crew = 12, Cover = true, Pull = .75f, Turning = .8f,
+            WheelX = .96f, WheelY = .59f, Axles = new[] { 1.95f, -1.95f }, WheelR = .59f, HubR = .215f, Panes = 3, Windows = new VehicleWindow[0], Steering = new P3(-.69f, 2.08f, 2.29f),
+            Seats = Benches(.69f, 1.725f, 1.83f, .9f, 1.815f, .085f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = LmtvZones(), Boxes = LmtvBoxes(), Wide = 2.44f, Long = 6.6f, Smoke = new P3(0f, 1.45f, 3.25f), AmmoFire = new P3(.95f, 1.1f, .7f),
+        };
+        public static readonly VehicleSpec Ural = new VehicleSpec
+        {
+            Id = "ural", Name = "URAL-4320", Model = "ural", Car = true, Under = .734f, Health = 1500f, FireHurts = 60f, Crew = 12, Cover = true, Pull = .7f, Turning = .8f,
+            WheelX = 1f, WheelY = .63f, Axles = new[] { 2.112f, -1.413f, -2.813f }, Carry = new[] { 1.5f, .75f, .75f }, WheelR = .63f, HubR = .225f, Panes = 3, Windows = new VehicleWindow[0], Steering = new P3(-.56f, 2f, 1.29f),
+            Seats = Benches(.56f, 1.66f, .93f, .91f, 1.825f, -.705f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = UralZones(), Boxes = UralBoxes(), Wide = 2.5f, Long = 7.37f, Smoke = new P3(0f, 1.95f, 2.5f), AmmoFire = new P3(-.96f, 1.1f, .05f),
+        };
     }
 
     internal sealed partial class VehicleState

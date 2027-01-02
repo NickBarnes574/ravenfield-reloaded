@@ -1,5 +1,6 @@
 // Our own vehicles on our own maps, in place of the game's (Nick, 1 and 2 Jan 2027), with damage by part. The M1 Abrams is the first, the T-72 is the enemy's; docs/VEHICLES.md is the recipe.
 // Cars (Humvee, UAZ, Willys jeep): OwnCars.cs, on the game's jeep. The Willys with a gun ("jeepgun") is there for maps that ask for it: your side's jeep with a gun is the Humvee.
+// Trucks (LMTV, Ural-4320): cars with three axles at most and twelve seats. The Ural has the place of the enemy's jeep without a gun; the LMTV comes with a squad too big for a car (ImInsertionDrive) and where a map asks for "lmtv".
 // The game's tank stays underneath: driving, its two seats, sound, heat, what soldiers know about it. We copy its prefab once, take its look and its
 // colliders off and put ours on. Rules and numbers: VehicleParts.cs. Single player, as all our own things.
 using System;
@@ -30,7 +31,7 @@ namespace RavenfieldController
         static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type)
         {
             bool yours = team == GameManager.PlayerTeam(); if (!Here) return null;
-            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : null; default: return null; }
+            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; default: return null; }
         }
         // For a prefab picked from a list, by whatever makes a vehicle past the game's spawners: the vehicle spawner and the drops (your side), convoys and support (the enemy's).
         internal static GameObject Ours(GameObject prefab) { return Ours(prefab, GameManager.PlayerTeam()); }
