@@ -12,6 +12,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `OwnCars.cs` | the same for cars as `OwnVehicles.cs` for tanks, on the game's jeep. `OwnCar`, on each of them: wheels, glass, fire, wreck. What tanks and cars share (repairs, fire, messages) is `OwnParts` in `OwnVehicles.cs` |
 | `VehicleCarriers.cs` | pure: what the troop carriers and every small turret have (`VehicleGun`, `VehicleMissile`), and the numbers of the Bradley and the BMP-2 |
 | `VehicleTroops.cs` | pure: the numbers of the M113 and the MT-LB, and helpers for walls and benches |
+| `VehicleAntiAir.cs` | pure: the Shilka's numbers, and the rules of a radar on a turret (`AntiAirRadar`): what it finds, what breaks it, how the dish leans |
 | `SmallTurrets.cs` | `OwnVehicles.SmallTurret`: a small turret with a fast gun and maybe a missile, for any of our vehicles. The carriers' seats and tracks |
 | `VehicleOutline.cs` | the small drawing beside the vehicle panel, and the line that says what holds you up |
 | `assets/weapons/abrams.bin` | the model. `expabrams.py` from `abramsgame.py` and `abrams.py` (project files, docs/vehicles/source), then `fixfaces.py` |
@@ -20,6 +21,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/jeep.bin`, `jeepgun.bin` | the Willys jeep without and with a gun. `expjeep.py` from `jeep.py` on `car.py`, same folder, then `fixcar.py` |
 | `assets/weapons/bradley.bin`, `bmp2.bin` | `expifv.py bradley` or `bmp2` from `bradley.py`, `bmp2.py` on `run.py`, same folder, then `fixfaces.py` |
 | `assets/weapons/m113.bin`, `mtlb.bin` | `expap.py m113` or `mtlb` from `m113.py`, `mtlb.py` on `carrier.py`, same folder, then `fixap.py` |
+| `assets/weapons/shilka.bin` | `expsh.py` from `shilka.py` on `carrier.py`, folder `shilka` in the same place, then `fixap.py`, then `roofsh.py` (the turret roof's underside 4 mm lower, or the list picture shows it black) |
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
 | `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
@@ -36,7 +38,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/apache.bin`, `cobra.bin` | `expatk.py apache` or `supercobra`, folder `apache-supercobra` in the same place, then `fixcar.py`. `binlookatk.py` shows the file, `boxes.py` the boxes over it |
 | `assets/weapons/apache_in.bin`, `cobra_in.bin` | `inside.py apache` or `supercobra`, same folder (no `fixcar.py`): the detailed cockpits (`rich.py`: lettering, dials, screens; `more.py`: what each one has of its own) |
 | `assets/weapons/mi24_in.bin` | `inside.py hind_in` in source/mi24-ah6 (no `fixcar.py`): the Mi-24's detailed cockpits for pilot and gunner (`hind_in.py`), after stills of the Mi-24P in Digital Combat Simulator. `binseat.py` shows what a seat sees from both files. The plain cockpit others see is the piece `cabin` in `mi24.bin` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird` (`vehicle-<Id>` for the next ones) |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-shilka`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
@@ -49,6 +51,8 @@ The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on you
 The LMTV has no place of its own either: no army's list has a truck. It brings your squad when it is driven in and is too big for one car (one truck instead of two cars), you can call one from the vehicle spawner (LMTV, among the light vehicles), and a map can ask for `OwnVehicles.Named("lmtv")`.
 
 The Bradley or the M113 (your side) and the BMP-2 or the MT-LB (the enemy's), picked at random each time, take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
+
+The enemy's ZSU-23-4 Shilka stands only where a map asks for it with `OwnVehicles.Named("shilka")`. Mountain Base keeps a place for it south of the helicopter pads, empty until the game has this id.
 
 On your side the Black Hawk takes the place of the game's transport helicopter and the armed Huey, the Apache, the SuperCobra or the AH-6 Little Bird (any of them) that of its attack helicopter, also when your squad is flown in and when you call one. The enemy's attack helicopter is the Mi-24; its transport helicopter stays the game's.
 
@@ -94,6 +98,16 @@ Made from the game's armored carrier, so they swim, throw smoke and carry a driv
 
 - **M113:** 1,700 health. No gun of its own: the M2 on the roof is the second seat, and its ring turns with it, plates included (`Cupola`). The plates end just under the gunner's line of sight, so he sees over them; they stop a .50 from the front; from behind the man is open. Its fuel is in two armored boxes outside beside the ramp, so it burns away from the men.
 - **MT-LB:** 1,500 health. The driver has the small turret with a PKT (250 rounds, 700 a minute), which does nothing to armor. Two big windows: the left one leads to the driver, the right one to the gunner. They stay when the driver looks out (`GlassStays`). Its fuel lies under and beside the men at the back, so a .50 there lights it where they sit.
+
+## The Shilka (enemy, anti-air)
+
+**Status: Implemented, Built, Automated-test verified (rules, model file, sight). Untested in game. Nick has seen its pictures and has not answered yet, so it should not be placed in an installed map before that.** All numbers are our choices.
+
+- **Guns:** four 23 mm guns fire one after the other, 1,000 rounds a minute, 200 rounds, 8 s to load. The shells are the game's anti-air round, as on our ZU-23-2: they burst within 6 m of an aircraft. They go up to 85 degrees. One seat: the driver is also the gunner, as in all of ours with a gun.
+- **Radar:** the game's soldiers see only what is in front of them, a vehicle within 300 m, and a calm guard hesitates. So by themselves they would rarely fire at a helicopter. `OwnTank.Watch` looks twice a second for an aircraft of the other side with somebody in it, all around, within 600 m, at least 6 m over the ground and not behind a hill. It alerts the squad and gives the man at the guns that target. Flying low or behind a hill keeps you hidden.
+- **Breaking the radar:** 12 rifle bullets, three rounds of a .50 or one small shell or rocket on the dish. It then hangs down, nobody is found all around any more, and the shells have to hit. The crew repairs it last, after track, engine and guns. A hit on the dish does little or nothing to the vehicle itself.
+- **Weak spots:** thin all around, the turret too (`ThinTurret`): a .50 goes through the sides and the back of hull and turret and through the roof. Engine and fuel lie side by side behind, the belts in both cheeks of the turret. Its front stops a .50.
+- **Sight:** a round one of its own with three rings to lead by (`SightStyle.Lead`, an aircraft crossing at 25, 50 and 75 m/s), 2X and 5X. The eye sits on the roof and looks where the guns point.
 
 ## Cars
 
@@ -200,6 +214,7 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 - On tracks: a tank's list above, `Carrier = true`, `Seats` and `SeatTurn` (driver first), `Push` and `TurnPush`, `Rear` with the pieces `rear0`, `rear1`. `MainGun = null` with a `RoofGunMount` makes one with only a gun on the roof (the gunner is then the second seat).
 - `MainGun`: with a `Blast` it fires small shells, without one plain bullets (`Shots`, `Hard` for a heavy machine gun). `Missile = null` for none. Pieces of a turret: `turret`, `mantlet`, `barrel`, `far_turret`, `far_barrel`, and `launcher`, `far_launcher` (zero on `Missile.At`).
 - On a car: `OwnVehicles.SmallTurret(spec, vehicle, seat, at, near, far)` copies the turret over from the game's carrier. Uses `Ring`, `Trunnion`, `MuzzleZ`, `Sight`, `Up`, `Down`, `TurnSpeed`, `Aside`. The turret is a copy of only a part of the carrier, so anything on it that points at the rest (its camera's seat, its display) has to be pointed at ours or taken off (`Bring`). The log line `[Sights] camera draws: ... -> good` says that a gunner's camera works; a bad one is switched off before it can crash the game. The BTR-80 has such a turret: `DressCar` does it for every car with a `MainGun`, and its gunner is a seat of his own that turns with it.
+- Anti-air: `MainGun.Fuse` (metres from an aircraft at which the shells burst), `Muzzles` (from the trunnion, fired in turn), `Ends` (how far they fly), and `Radar = true` with `RadarAt`, a zone `VehiclePart.Radar` and the pieces `radar`, `far_radar` (zero on the axis the dish tips about) and `arms` (on the turret).
 
 - `DriverEye`: with `MainGun = null`, where the driver looks out. He can look around from there and has an outside view too.
 - `Cupola = true`: the roof gun's ring is a piece `turret` (and `far_turret`), zero at `Ring`; boxes on `Turret` turn with it. `HatchOpens` says how the driver's hatch swings. `GlassStays`: the windows are not in that hatch. `DriverWindows`: the first so many windows are the driver's, the others the gunner's.
@@ -247,6 +262,7 @@ With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunn
 - The lid of the driver's hatch and his head, the lying track on a slope, the wreck.
 - The troop carriers: they stand level on six springs, turn on the spot, swim; the fast gun's sound keeps its pace; the launcher swings up beside the turret and the missile leaves it cleanly; six soldiers sit on their benches and get out behind it; soldiers use the missile on tanks; the thrown turret of the BMP-2; you can change to the missile and back with the controller.
 - The M113: the man at the M2 stands in the turning ring and his plates turn with him, driving without a gun, the ramp reaches the ground. The MT-LB: what the driver sees over the PKT, its sound (a loop of the tank's machine gun), the turret right of the middle. Both: eight men on the benches inside the walls, and the lab's .50 through the side hits the man, the fuel and the engine.
+- The Shilka: the lab's four hunts (helicopter in front, behind, too far, radar broken); the dish leans with the guns and hangs when broken; four muzzle flashes in the right places; the eye on the roof doesn't look through the dish or the turret when the guns are raised; frame time while it fires; whether it is too deadly for a helicopter at 300 m.
 - Frame time with three of them in sight.
 - Cars: they stand on their wheels (the lab says 0.73 m), steer, don't tip over; hands on the steering wheel; nobody sticks through roof, doors or the steering wheel; the gunner's feet on the deck, his view over the gun and through the thick glass; clear glass from inside; a missing wheel sinks that corner; the soldiers drive on with three wheels.
 - The Willys: its wheels stand 1.25 m apart and the game's 1.9 m, so watch whether it leans or tips over in turns (the lab says how far); four people in the plain one, the two in the back with their knees clear of the front seats; the M2 clears the folded windshield.

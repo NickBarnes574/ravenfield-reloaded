@@ -30,6 +30,7 @@ static class VehicleLooksTests
         check("snowmobiles only in the snow", VehicleLooks.For("Quad", true, false).Length == 0 && VehicleLooks.For("Quad", true, true)[0] == VehicleSpec.Titan && VehicleLooks.For("Quad", false, true)[0] == VehicleSpec.A1);
         check("no transport helicopter of the enemy's yet, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Length == 0 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
         check("finer icons", VehicleLooks.Icon(VehicleSpec.Bradley) == "vehicle-ifv" && VehicleLooks.Icon(VehicleSpec.M113) == "vehicle-apc" && VehicleLooks.Icon(VehicleSpec.Ural) == "vehicle-transport-truck" && VehicleLooks.Icon(VehicleSpec.Jeep) == "vehicle-jeep" && VehicleLooks.Icon(VehicleSpec.JeepGun) == "vehicle-armed-jeep");
+        check("the Shilka only stands where a map asks for it", VehicleLooks.Kind(VehicleSpec.Shilka) == "Apc" && !kinds.Any(k => VehicleLooks.For(k, true, true).Concat(VehicleLooks.For(k, false, true)).Contains(VehicleSpec.Shilka)));
         Console.WriteLine("vehicle looks: " + (n - failed) + "/" + n); return failed;
     }
 }

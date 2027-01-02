@@ -350,7 +350,7 @@ namespace RavenfieldController
             glass = Enumerable.Range(0, s.Windows.Length).Select(i => body.Find("Reloaded glass" + i).gameObject).ToArray(); skirts = new[] { "L0", "L1", "R0", "R1" }.Select(x => body.Find("Reloaded skirt" + x)).Select(x => x != null ? x.gameObject : null).ToArray();
             var f = Mounts.Find(transform, "Reloaded ammunition fire"); ammoFire = f != null ? f.GetComponent<ParticleSystem>() : null;
             if (main != null && s.RoofGunMount != null && v.seats[1].weapons.Length > 0) { var w = v.seats[1].weapons[0] as MountedStabilizedTurret; if (w != null) roofGun = w.bearingTransform.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Reloaded") && (r.transform.IsChildOf(w.pitchTransform) || r.name == "Reloaded head")).ToArray(); }
-            had = main != null ? main.configuration.ammo : 0;
+            had = main != null ? main.configuration.ammo : 0; if (s.Radar) FindRadar();
         }
         void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
 
@@ -365,13 +365,13 @@ namespace RavenfieldController
             if (kind >= VehicleShot.Rocket) Plugin.Log.LogInfo("[Vehicles] " + v.name + " hit by a " + kind.ToString().ToLowerInvariant() + " from the " + h.Side.ToString().ToLowerInvariant() + ", " + box.Replace("Reloaded ", "") + ", damage x" + h.Times + (h.Parts.Count > 0 ? ", " + string.Join(" and ", h.Parts.Select(x => x.ToString()).ToArray()) : ""));
             foreach (var part in h.Parts)
             {
-                if (v.dead) return; if (part >= VehiclePart.Passenger1) Man(part, info);
-                else if ((kind == VehicleShot.Cannon || kind == VehicleShot.Heavy) && Wears(part)) Did(part, State.Wear(part, kind, Time.time), info, -1);      // small rounds wear it down
+                if (v.dead) return; if (part >= VehiclePart.Passenger1 && part <= VehiclePart.Passenger11) Man(part, info);
+                else if (kind == VehicleShot.Cannon || kind == VehicleShot.Heavy ? Wears(part) : kind == VehicleShot.Bullet && part == VehiclePart.Radar) Did(part, State.Wear(part, kind, Time.time), info, -1);      // small rounds wear it down
                 else Break(part, info, h.Window, kind != VehicleShot.Bullet);
             }
         }
 
-        static bool Wears(VehiclePart p) { return p == VehiclePart.TrackL || p == VehiclePart.TrackR || p == VehiclePart.Engine || p == VehiclePart.Gun || p == VehiclePart.Ammo || p == VehiclePart.Fuel; }
+        static bool Wears(VehiclePart p) { return p == VehiclePart.TrackL || p == VehiclePart.TrackR || p == VehiclePart.Engine || p == VehiclePart.Gun || p == VehiclePart.Ammo || p == VehiclePart.Fuel || p == VehiclePart.Radar; }
         // Somebody in the back: only who really sits there.
         void Man(VehiclePart part, DamageInfo info) { int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied()) return; Tell("Passenger hit", info, Yours_); Kill(v.seats[i], info); }
 
@@ -441,7 +441,7 @@ namespace RavenfieldController
             var man = s.RoofGunMount != null ? v.seats[1].occupant : null; if (roofMan != null && man == null && roofMan.dead) { string say = State.Break(VehiclePart.Commander, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " at the gun on the roof"); } roofMan = man;
 
             bool someone = d != null; for (int i = 1; i < v.seats.Count && !someone; i++) someone = v.seats[i].IsOccupied(); Tend(someone, mechanic, stands, now);      // anybody in it mends it, also with the driver's place empty: otherwise whoever is alone at the roof gun reads "repair 20 s" for ever
-            bool go = State.Drives(now); Drive(go ? 1f : 0f, go ? 1f : 0f); if (main != null) main.maxTurnSpeed = State.Aims(now) ? s.TurnSpeed : 0f; if (missile != null) Missiles(d); if (rear.Length > 0) Doors(now);
+            bool go = State.Drives(now); Drive(go ? 1f : 0f, go ? 1f : 0f); if (main != null) main.maxTurnSpeed = State.Aims(now) ? s.TurnSpeed : 0f; if (missile != null) Missiles(d); if (s.Radar) Watch(d, now); if (rear.Length > 0) Doors(now);
             Smoke();
             if (ammoOut > 0f && now > ammoOut) { ammoOut = 0f; ammoFire.Stop(); }
         }
@@ -456,6 +456,33 @@ namespace RavenfieldController
             bool loading = missile.reloading || missile.ammo == 0; missile.configuration.effArmored = loading ? Weapon.Effectiveness.No : Weapon.Effectiveness.Preferred; if (chosen && loading && d != null && d.aiControlled && !flies) d.SwitchWeapon(0);
         }
         bool flies; float fliesUntil; int hadMissiles;
+
+        // ---------- the radar of an anti-air vehicle ----------
+        Transform dish, farDish, gaze; bool blind; float nextLook, lean; Vehicle seen; static readonly MethodInfo setTarget = AccessTools.Method(typeof(AiActorController), "SetTarget");
+        void FindRadar() { dish = top.Find("Reloaded " + OwnVehicles.RadarPiece); farDish = top.Find("Reloaded " + OwnVehicles.FarRadar); gaze = Mounts.Find(transform, "Reloaded " + OwnVehicles.Gaze); }
+        // The game's soldiers only see what is before them, a vehicle within 300 m, and a calm guard takes his time. Its dish sees an aircraft all around and farther, unless it stays low or behind a hill, and wakes its crew.
+        void Watch(Actor d, float now)
+        {
+            if (blind != State.Radar) { blind = State.Radar; seen = null; main.configuration.projectilePrefab = OwnVehicles.AirRound(s.MainGun, blind); }
+            if (now < nextLook) return; nextLook = now + AntiAirRadar.Every; if (blind || ai == null || d == null || d.dead || !State.Aims(now)) { seen = null; return; }
+            var t = ai.HasTarget() ? ai.target : null; if (t != null && !t.dead && t.IsSeated() && t.seat.vehicle != null && t.seat.vehicle.IsAircraft() && ai.HasSpottedTarget()) return;
+            Vehicle best = null; float near = float.MaxValue; var from = dish != null ? dish.position : transform.position + Vector3.up * 3f;
+            foreach (var x in ActorManager.instance.vehicles)
+            {
+                if (x == null || x.dead || !x.IsAircraft() || x.ownerTeam == d.team || !x.AnySeatsTaken()) continue; var at = x.transform.position; float far = Vector3.Distance(from, at); if (far >= near) continue;
+                RaycastHit h; float high = Physics.Raycast(at, Vector3.down, out h, 300f, 1) ? h.distance : 300f; if (!AntiAirRadar.Finds(far, high) || Physics.Linecast(from, at, out h, Walls)) continue; near = far; best = x;
+            }
+            if (best == null) { seen = null; return; } var who = best.HasDriver() ? best.Driver() : best.seats.Where(q => q.IsOccupied()).Select(q => q.occupant).FirstOrDefault(); if (who == null || who.dead || who.isIgnored) return;
+            if (ai.squad != null && (ai.slowTargetDetection || !ai.IsAlert())) ai.squad.SetAlert(); setTarget.Invoke(ai, new object[] { who });
+            if (seen != best) { seen = best; Plugin.Log.LogInfo("[Vehicles] " + v.name + "'s radar finds " + best.name + " at " + near.ToString("0") + " m, target " + ai.HasSpottedTarget()); }
+        }
+        const int Walls = 8388609;      // what the game's soldiers can't see through
+        // After the game has turned the guns: the gunner's eye looks where they point, from its place on the roof, and the dish follows them up.
+        void LateUpdate()
+        {
+            if (dead || !s.Radar || v.dead || main == null) return; var tip = main.pitchTransform; if (gaze != null) gaze.rotation = tip.rotation; float up = -Mathf.DeltaAngle(0f, (Quaternion.Inverse(top.rotation) * tip.rotation).eulerAngles.x);
+            lean = Mathf.MoveTowards(lean, AntiAirRadar.Lean(up, State.Radar), Time.deltaTime * 90f); var q = Quaternion.Euler(-lean, 0f, 0f); if (dish != null) dish.localRotation = q; if (farDish != null) farDish.localRotation = q;
+        }
 
         protected override void Mended(VehiclePart p) { if (p != VehiclePart.TrackL && p != VehiclePart.TrackR) return; int i = p == VehiclePart.TrackL ? 0 : 1; tracks[i].gameObject.SetActive(true); if (lying[i] != null) Destroy(lying[i]); }
 

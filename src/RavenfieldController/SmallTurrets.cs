@@ -25,9 +25,40 @@ namespace RavenfieldController
 
             var top = Empty("turret", turn, new Vector3(0f, -s.Ring.Y, 0f)); var gun = Empty("gun", tip, Vector3.zero);      // turret pieces have their y from the ground
             near.Add(Hang(s, "turret", top, Vector3.zero)); near.Add(Hang(s, "mantlet", gun, Vector3.zero)); near.Add(Hang(s, "barrel", gun, Vector3.zero)); far.Add(Hang(s, "far_turret", top, Vector3.zero)); far.Add(Hang(s, "far_barrel", gun, Vector3.zero));
+            if (s.MainGun.Muzzles != null) Muzzles(s.MainGun, main, v.transform);
+            if (s.Radar) AntiAir(s, main, turn, top, eye, near, far);
             if (s.Missile == null) return main;
             var launcher = Empty("launcher", top, V(s.Missile.At)); near.Add(Hang(s, "launcher", launcher, Vector3.zero, "launcher look")); far.Add(Hang(s, "far_launcher", launcher, Vector3.zero)); seat.weapons = new MountedWeapon[] { main, Missile(s.Missile, main, v, launcher, at(s.Ring)) };
             return main;
+        }
+
+        // One muzzle for each barrel, each with the game's flash; they fire in turns.
+        static void Muzzles(VehicleGun g, MountedStabilizedTurret w, Transform root)
+        {
+            var c = w.configuration; var first = c.muzzles[0]; var tip = w.pitchTransform; var all = new Transform[g.Muzzles.Length];
+            for (int i = 0; i < all.Length; i++) { var m = i == 0 ? first : UnityEngine.Object.Instantiate(first.gameObject, first.parent).transform; if (i > 0) m.name = first.name + " " + (i + 1); all[i] = m; }
+            for (int i = 0; i < all.Length; i++) { all[i].position = tip.position + root.rotation * V(g.Muzzles[i]); all[i].rotation = root.rotation; } c.muzzles = all; c.fireFromAllMuzzles = false;
+        }
+
+        // The Shilka's dish on its arms, and its sight: up to 85 degrees it would dive into the turret if it tipped with the guns, so the eye stays on the roof and only looks where they point (OwnTank.LateUpdate).
+        internal const string RadarPiece = "radar", FarRadar = "far_radar", Gaze = "gaze";
+        static void AntiAir(VehicleSpec s, MountedStabilizedTurret w, Transform turn, Transform top, Transform eye, List<Renderer> near, List<Renderer> far)
+        {
+            near.Add(Hang(s, "arms", top, Vector3.zero)); near.Add(Hang(s, "radar", top, V(s.RadarAt), RadarPiece)); far.Add(Hang(s, "far_radar", top, V(s.RadarAt), FarRadar));
+            if (eye == null) return; var gaze = Empty(Gaze, turn, Vector3.zero); gaze.position = eye.position; gaze.rotation = eye.rotation; eye.SetParent(gaze, true);
+        }
+        // Its round, whole and with the radar broken: then it has no distance to burst at and has to hit. The same numbers as on our mounted anti-air guns (MountFlak.cs).
+        static readonly Dictionary<string, GameObject[]> flak = new Dictionary<string, GameObject[]>();
+        internal static GameObject AirRound(VehicleGun g, bool blind)
+        {
+            GameObject[] both; if (flak.TryGetValue(g.Name, out both) && both[0] != null && both[1] != null) return both[blind ? 1 : 0];
+            var from = ActorManager.instance.defaultTurretPrefabs[(int)MountSlot.AntiAir]; var gun = from != null ? from.GetComponentInChildren<MountedStabilizedTurret>(true) : null; if (gun == null || gun.configuration.projectilePrefab.GetComponent<ProximityFuzeProjectile>() == null) throw new Exception("another kind of anti-air emplacement"); both = new GameObject[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var round = both[i] = GunKit.CopyRound(gun.configuration.projectilePrefab, g.Name + (i == 1 ? " blind" : "")); var p = round.GetComponent<ProximityFuzeProjectile>(); var x = g.Shots; var q = p.configuration; q.damage = x.Damage; q.balanceDamage = x.Balance; q.impactForce = x.Push; q.speed = x.Speed;
+                p.detonationDistance = i == 1 ? AntiAirRadar.BlindFuse : g.Fuse; p.distanceWobbleGain = .5f; p.autoExplodeDistance = g.Ends; p.autoAssignArmorDamage = false; p.armorDamage = Vehicle.ArmorRating.HeavyArms; var e = p.explosionConfiguration; e.damage = g.Blast; e.damageRange = e.balanceRange = g.BlastRange; e.infantryDamageMultiplier = g.Soldiers;
+            }
+            flak[g.Name] = both; return both[blind ? 1 : 0];
         }
 
         // The game's turret for a vehicle that is not made from its carrier.
@@ -48,7 +79,12 @@ namespace RavenfieldController
         static void Fast(VehicleGun g, MountedStabilizedTurret w)
         {
             var x = g.Shots; var c = w.configuration; var sound = w.GetComponent<AudioSource>(); if (sound != null) sound.pitch *= x.Rpm * c.cooldown / 60f;      // the loop has the game's own rate in it
-            if (g.Shells)
+            if (g.Fuse > 0f)
+            {
+                c.projectilePrefab = AirRound(g, false); MountFlaks.Chatter(w, x.Rpm); c.applyHeat = false; c.diffAir = c.diffAirFastMover = Weapon.Difficulty.Easy;
+                c.effAir = c.effAirFastMover = Weapon.Effectiveness.Preferred; c.effUnarmored = c.effInfantry = c.effInfantryGroup = Weapon.Effectiveness.Yes; c.effArmored = Weapon.Effectiveness.No;      // aircraft first, then whoever comes near; its shells do nothing to a tank
+            }
+            else if (g.Shells)
             {
                 var round = GunKit.CopyRound(c.projectilePrefab, g.Name); var p = round.GetComponent<ExplodingProjectile>(); if (p == null) throw new Exception("another kind of round: " + round.name);
                 var q = p.configuration; q.damage = x.Damage; q.balanceDamage = x.Balance; q.impactForce = x.Push; q.speed = x.Speed; q.dropoffEnd = x.Far; q.damageDropOff = GunKit.Falling(x); p.explosionConfiguration.damage = g.Blast; p.explosionConfiguration.damageRange = g.BlastRange; c.projectilePrefab = round;

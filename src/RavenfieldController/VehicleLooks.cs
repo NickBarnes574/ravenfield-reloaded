@@ -28,7 +28,7 @@ namespace RavenfieldController
             switch (s.Id)
             {
                 case "abrams": case "t72": return "Tank";
-                case "bradley": case "bmp2": case "m113": case "mtlb": case "stryker": case "btr80": return "Apc";
+                case "bradley": case "bmp2": case "m113": case "mtlb": case "stryker": case "btr80": case "shilka": return "Apc";
                 case "humvee": case "uaz": case "jeepgun": return "JeepMachineGun";
                 case "titan": case "a1": return "Quad";
                 case "blackhawk": return "TransportHelicopter";
@@ -43,6 +43,7 @@ namespace RavenfieldController
             switch (s.Id)
             {
                 case "bradley": case "bmp2": return "vehicle-ifv";
+                case "shilka": return "vehicle-light-tank";      // tracks, a turret and guns, nobody in the back
                 case "lmtv": case "ural": return "vehicle-transport-truck";
             }
             switch (Kind(s))

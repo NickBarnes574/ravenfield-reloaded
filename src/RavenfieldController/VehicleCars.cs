@@ -288,7 +288,7 @@ namespace RavenfieldController
         // A hit on one of a car's parts; what broke in a few words, null = it holds.
         public string Wear(VehiclePart p, VehicleShot k, float now)
         {
-            bool wheel = VehicleSpec.IsWheel(p), track = p == VehiclePart.TrackL || p == VehiclePart.TrackR, gun = p == VehiclePart.Gun, ammo = p == VehiclePart.Ammo; int i = wheel ? p - VehiclePart.Wheel0 : p == VehiclePart.TrackR ? 1 : Spec.Sled ? SledTrack : 0;
+            if (p == VehiclePart.Radar) return WearRadar(k, now); bool wheel = VehicleSpec.IsWheel(p), track = p == VehiclePart.TrackL || p == VehiclePart.TrackR, gun = p == VehiclePart.Gun, ammo = p == VehiclePart.Ammo; int i = wheel ? p - VehiclePart.Wheel0 : p == VehiclePart.TrackR ? 1 : Spec.Sled ? SledTrack : 0;
             if (wheel && (i >= Wheel.Length || Wheel[i]) || track && (Spec.Car && !(Spec.Sled && p == VehiclePart.TrackL) || (p == VehiclePart.TrackL ? TrackL : TrackR)) || gun && Gun || ammo && Ammo || !wheel && !track && !gun && !ammo && p != VehiclePart.Engine && p != VehiclePart.Fuel) return null;
             float holds = wheel ? Spec.Tires : track ? Spec.Belt : gun || ammo ? GunHolds : p == VehiclePart.Engine ? Spec.Motor : Spec.Tank, add = k == VehicleShot.Bullet ? 1f : k == VehicleShot.Heavy ? 4f : k == VehicleShot.Cannon ? 6f : holds; Hurt = now;
             float had = wheel || track ? worn[i] += add : gun ? gunWorn += add : ammo ? ammoWorn += add : p == VehiclePart.Engine ? engineWorn += add : fuelWorn += add; if (had < holds) return null;

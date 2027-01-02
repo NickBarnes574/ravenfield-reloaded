@@ -184,10 +184,14 @@ public class GunLab : BaseUnityPlugin
             var rocket = tank.seats[0].activeWeapon; int m0 = rocket.ammo; fire = true; yield return new WaitForSeconds(.15f); fire = false; yield return Shot(id + "-j4-missile-fired"); W("missile " + rocket.displayName + ": " + m0 + " to " + rocket.ammo + ", muzzle " + (rocket.CurrentMuzzle().position - tank.transform.position).ToString("F2")); yield return new WaitForSeconds(1f); me.SwitchWeapon(0); yield return new WaitForSeconds(2f);
             for (int i = 1; i < tank.seats.Count; i++) { var q = tank.seats[i]; W("seat " + i + " at " + tank.transform.InverseTransformPoint(q.transform.position).ToString("F2") + ", weapons " + q.weapons.Length + ", camera " + (q.camera != null)); }
         }
+        if (tank.seats.Count > 1)      // the Shilka has one place only
+        {
         me.LeaveSeat(false); yield return new WaitForSeconds(.5f); W("player on the roof, or in the back of a carrier: " + me.EnterSeat(tank.seats[1], false)); yield return new WaitForSeconds(1.5f); yield return Shot(id + "-k-roof"); { var c = ctrl.GetActiveCamera(); var g = tank.seats[1].activeWeapon; if (g != null) W("the eye at the roof gun looks " + Vector3.Angle(c.transform.forward, g.CurrentMuzzle().forward).ToString("0.0") + " degrees off the barrel (0 is right), near " + c.nearClipPlane); } aim = true; yield return new WaitForSeconds(.8f); yield return Shot(id + "-l-roof-aim"); aim = false; fire = true; yield return new WaitForSeconds(.4f); yield return Shot(id + "-m-roof-fire"); fire = false; if (tank.seats[1].thirdPersonCamera != null) tank.seats[1].SwitchToThirdPersonCamera(); else W("no outside view at the roof gun, so you are not drawn in the next picture"); yield return side(new Vector3(-2.5f, 2.6f, 2.5f), new Vector3(0f, 1.6f, 0f), "-n-roof-outside"); tank.seats[1].SwitchToDefaultCamera(); driving = false;      // the game draws only your shadow while you look through your own eyes
         me.LeaveSeat(false); yield return new WaitForSeconds(.5f);
         yield return Crew(tank, null, me.team); var mate = crew.FirstOrDefault(); if (mate == null || !mate.EnterSeat(tank.seats[1], true)) W("NO SOLDIER at the roof gun: " + (mate == null ? "none there" : "the seat refused him")); else { yield return new WaitForSeconds(1.5f); yield return side(new Vector3(-2.5f, 2.6f, 2.5f), new Vector3(0f, 1.6f, 0f), "-o-soldier"); W("hands off the grips: " + Hands(mate, tank.seats[1])); mate.LeaveSeat(false); }
-        Remove(tank); yield return null;
+        }
+        if (id == "shilka") { me.LeaveSeat(false); driving = false; yield return new WaitForSeconds(.5f); yield return Hunt(id, tank, o, side, at, look); } else Remove(tank);
+        yield return null;
         // one shot after the other at a fresh one, you in the driver's place: name, where it starts and where to (the ground is 0), rounds, a rifle or a tank's shell
         var spawn = AccessTools.Method(typeof(Weapon), "SpawnProjectile"); var rifle = me.activeWeapon;
         var tests = new[] { Try("track", -12f, .4f, 1f, -1.5f, .4f, 1f, 1, false), Try("front", 2f, 1.5f, 30f, .9f, .9f, 3f, 1, false), Try("driver", 0f, 1.55f, 14f, 0f, 1.472f, 2.364f, 2, true), Try("gunner", .58f, 1.9f, 25f, .58f, 1.8f, .7f, 1, false), Try("engine", 0f, 1.1f, -20f, 0f, 1f, -3f, 2, false), Try("ammunition", -.5f, 1.9f, -20f, -.5f, 1.9f, -2f, 1, false), Try("wreck", 0f, 1.1f, -20f, 0f, 1f, -3f, 6, false) };
@@ -197,7 +201,7 @@ public class GunLab : BaseUnityPlugin
         if (id == "bmp2") tests = new[] { Try("track", -12f, .35f, .6f, -1.5f, .35f, .6f, 4, false), Try("front", 2f, 1.5f, 30f, .5f, .9f, 3f, 3, false), Try("driver", -.5f, 1.95f, 14f, -.5f, 1.838f, 1.268f, 2, true), Try("gunner", -12f, 2f, -.45f, -.5f, 2f, -.45f, 1, false), Try("engine", 12f, 1f, 1.2f, 1f, 1f, 1.2f, 3, false), Try("fuel in the door", -.5f, 1.2f, -20f, -.5f, 1.2f, -3.3f, 2, false), Try("ammunition", 12f, .7f, -.5f, 1f, .7f, -.5f, 4, false) };      // the last one: the turret flies off
         // the two with thin sides and no cannon of their own: a .50 and a tank's shell come from two others that stand aside, with soldiers in the back
         Weapon fifty = null, shell = null; var lenders = new List<Vehicle>();
-        if (id == "m113" || id == "mtlb")
+        if (id == "m113" || id == "mtlb" || id == "shilka")
         {
             bool us = id == "m113"; foreach (var name in new[] { "jeepgun", "abrams" })
             {
@@ -206,6 +210,7 @@ public class GunLab : BaseUnityPlugin
             }
             tests = us ? new[] { Try("track", -12f, .4f, .6f, -1.27f, .4f, .6f, 1, false), Heavy("front", 0f, 1.4f, 20f, 0f, 1.4f, 2f, 4), Heavy("a man in the back", 12f, 1.3f, -.95f, 1.2f, 1.3f, -.95f, 1), Heavy("fuel", 1.05f, 1.2f, -20f, 1.05f, 1.2f, -2.8f, 4), Heavy("engine", 12f, 1.2f, 1f, 1.2f, 1.2f, 1f, 4), Try("driver", -.56f, 1.941f, 14f, -.56f, 1.891f, 1.262f, 2, true), Try("wreck", 0f, 1.1f, -20f, 0f, 1.1f, -2.3f, 4, false) }
                        : new[] { Try("track", -12f, .4f, .6f, -1.42f, .4f, .6f, 1, false), Heavy("front", .5f, 1.2f, 20f, .5f, 1.2f, 2.3f, 4), Heavy("a man in the back", -12f, 1.2f, -1.01f, -1.2f, 1.2f, -1.01f, 1), Heavy("fuel", 12f, 1.2f, -2.11f, 1.2f, 1.2f, -2.11f, 4), Heavy("engine", -12f, 1.2f, .3f, -1.2f, 1.2f, .3f, 4), Try("driver", -.536f, 1.9f, 14f, -.536f, 1.448f, 1.825f, 2, true), Try("gunner", .536f, 1.9f, 14f, .536f, 1.448f, 1.825f, 2, true), Try("wreck", 0f, 1.1f, -20f, 0f, 1.1f, -3.1f, 4, false) };
+            if (id == "shilka") tests = new[] { Try("track", -12f, .4f, .6f, -1.52f, .4f, .6f, 1, false), Heavy("front", .5f, 1.2f, 20f, .5f, 1.2f, 2.8f, 4), Heavy("a man in the turret", -12f, 2f, 0f, -1.38f, 2f, 0f, 1), Try("radar with a rifle", 0f, 3.1f, 20f, 0f, 3.1f, -1f, 12, true), Heavy("fuel", -12f, 1.2f, -1.6f, -1.46f, 1.2f, -1.6f, 4), Heavy("engine", 12f, 1.2f, -1.6f, 1.46f, 1.2f, -1.6f, 4), Try("driver", .07f, 1.47f, 14f, .07f, 1.47f, 2.741f, 2, true), Try("ammunition", 12f, 2f, .9f, 1.36f, 2f, .9f, 1, false), Try("wreck", 0f, 1.1f, -20f, 0f, 1.1f, -2.86f, 4, false) };
             tests = tests.Where(t => t.Rifle || (t.Heavy ? fifty : shell) != null).ToArray();
         }
         foreach (var t in tests)
@@ -219,6 +224,30 @@ public class GunLab : BaseUnityPlugin
         }
         foreach (var l in lenders) if (l != null) Remove(l); Free();
         Destroy(o.gameObject);
+    }
+    // The Shilka and a helicopter of yours with one of your soldiers in it, 90 m up. First you at the raised guns, then an enemy alone and calm at them: it is in front, behind, out of reach, and in front with the radar broken. Nobody tells him to fire.
+    IEnumerator Hunt(string id, Vehicle tank, Camera o, Func<Vector3, Vector3, string, IEnumerator> side, Vector3 at, Quaternion look)
+    {
+        var me = LocalPlayer.actor; var kinds = AccessTools.TypeByName("RavenfieldController.OwnVehicles"); var parts = AccessTools.TypeByName("RavenfieldController.OwnTank"); var prefab = Ask(kinds, "blackhawk"); var own = Ask(kinds, id);
+        W("player at the guns: " + me.EnterSeat(tank.seats[0], false)); yield return new WaitForSeconds(1f); var w = tank.seats[0].activeWeapon as MountedStabilizedTurret; if (w == null) W("NO GUNS THAT TURN");
+        else { Turn(w, 30f, -60f); yield return null; yield return null; yield return side(new Vector3(-5f, 2.5f, 6f), new Vector3(0f, 1f, 0f), "-k-raised"); aim = true; for (float q = 0f; q < .8f; q += Time.deltaTime) { Turn(w, 30f, -60f); yield return null; } yield return Shot(id + "-l-raised-sight"); aim = false; }
+        me.LeaveSeat(false); Remove(tank); yield return new WaitForSeconds(.5f); if (prefab == null || own == null) { W("NO HELICOPTER TO HUNT"); yield break; }
+        foreach (var t in new[] { new { Name = "250 m in front", Way = 0f, Meters = 250f, Blind = false, For = 20f }, new { Name = "250 m behind", Way = 180f, Meters = 250f, Blind = false, For = 20f }, new { Name = "800 m, too far", Way = 0f, Meters = 800f, Blind = false, For = 10f }, new { Name = "250 m in front, radar broken", Way = 0f, Meters = 250f, Blind = true, For = 20f } })
+        {
+            foreach (var x in ActorManager.instance.actors.ToList()) if (x != null && x != me && x.aiControlled && !x.dead) x.KillSilently();      // nobody else to aim at
+            var v = Instantiate(own, at + Vector3.up * 1.3f, look).GetComponent<Vehicle>(); v.gameObject.SetActive(true); var heli = Instantiate(prefab, at + look * Quaternion.Euler(0f, t.Way, 0f) * new Vector3(0f, 90f, t.Meters), look * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>(); heli.gameObject.SetActive(true); heli.GetComponent<Rigidbody>().isKinematic = true; yield return new WaitForSeconds(1f);
+            var pilot = ActorManager.instance.CreateAIActor(me.team); pilot.SpawnAt(at + look * new Vector3(-9f, .3f, -9f), look); var him = ActorManager.instance.CreateAIActor(1 - me.team); him.SpawnAt(at + look * new Vector3(-6f, .3f, -5f), look); var ai = (AiActorController)him.controller;
+            if (ai.squad == null) new Squad(new List<Actor> { him }, null, null, null, 0f) { allowRequestNewOrders = false, autoAssignNewOrders = false };      // the game's search for targets fails on a soldier without a squad
+            bool up = pilot.EnterSeat(heli.seats[0], true), sits = him.EnterSeat(v.seats[0], true); ai.CancelPath(true); ai.OverrideDefaultMovement(); ai.squad.SetNotAlert(false); var state = AccessTools.Field(parts, "State").GetValue(v.GetComponent(parts)); if (t.Blind) AccessTools.Field(state.GetType(), "Radar").SetValue(state, true);
+            heli.health = heli.maxHealth; var gun = v.seats[0].weapons[0]; int had = gun.ammo; float s = 0f, shot = -1f, hurt = -1f; W(t.Name + ": he is at the guns " + sits + ", your pilot in the helicopter " + up + ", free line " + !Physics.Linecast(v.transform.position + Vector3.up * 3f, heli.transform.position - Vector3.up * 4f, 8388609)); quiet = false;
+            while (s < t.For && v != null && !v.dead && heli != null && !heli.dead)
+            {
+                if (shot < 0f && gun.ammo < had) { shot = s; W("  " + s.ToString("0.0") + " s: FIRES"); yield return Side(o, v.transform.TransformPoint(new Vector3(-5f, 2.5f, 6f)), v.transform.TransformPoint(new Vector3(0f, 1f, 0f)), id + "-m-" + t.Name.Replace(",", "").Replace(" ", "-")); }
+                if (hurt < 0f && heli != null && heli.health < heli.maxHealth) { hurt = s; W("  " + s.ToString("0.0") + " s: first hit"); } yield return null; s += Time.deltaTime;
+            }
+            quiet = true; W(t.Name + ": " + (t.Meters > 600f ? shot < 0f ? "ok, never fired" : "FAILED, fired from too far" : t.Blind ? shot < 0f ? "did not fire (fine without the radar)" : "fired, by the game's own rules" : shot >= 0f ? "ok" : "FAILED, never fired") + ", " + s.ToString("0.0") + " s, rounds " + (gun != null ? had - gun.ammo : 0) + ", helicopter " + (heli == null ? "gone" : heli.health.ToString("0") + " of " + heli.maxHealth.ToString("0") + (heli.dead ? ", shot down" : "")));
+            ai.ReleaseDefaultMovementOverride(); if (!him.dead) him.KillSilently(); if (!pilot.dead) pilot.KillSilently(); if (heli != null) Remove(heli); if (v != null) Remove(v); yield return new WaitForSeconds(1f);
+        }
     }
     // Soldiers for its seats, all of one side: the car belongs to whoever gets in first. There are few about and the shots use them up, so the fallen ones come back beside it.
     List<Actor> crew; void Free() { if (crew != null) foreach (var x in crew) if (x != null && x.controller is AiActorController) ((AiActorController)x.controller).ReleaseDefaultMovementOverride(); crew = null; }
