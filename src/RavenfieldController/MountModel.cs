@@ -32,6 +32,8 @@ namespace RavenfieldController
         public GunRocket Rocket;                                   // a launcher: what its round does where it lands; null = a plain bullet. Its model is the piece "round"
         public string RocketFrom;                                  // the game's launcher it has the round and the sound of a shot from, by prefab name
         public string Fires = "";                                  // added to the gun's name in the game, where the explosions and flight paths read what it fires ("grenade")
+        public float Arms;                                         // a grenade that lands nearer to the barrel than this doesn't go off, metres; 0 = it always does
+        public bool Armed(float flown) { return flown >= Arms; }
         public float HeatShot, HeatLost;                           // what a shot adds and a second takes away; 1 = too hot to fire
         public MountReload Reload = new MountReload();
         public MountTube Tube;                                     // a missile launcher (MountTubes.cs): what only those have; null = a gun
@@ -94,6 +96,7 @@ namespace RavenfieldController
             Muzzle = .47f, GripX = .092f, GripY = -.062f, GripZ = -.385f, SightX = -.096f, SightY = .1f, EyeZ = -.482f, HingeY = .05f, HingeZ = .152f, LatchX = .05f, LatchY = .035f, LatchZ = -.28f, BoxZ = -.065f,
             KnobX = -.05f, KnobY = .028f, KnobZ = -.53f, Kickback = .008f, CaseX = 0f, CaseY = -.1f, CaseZ = .03f, HeatShot = .02f, HeatLost = .2f, Up = 35f, Down = 20f, AimFov = 24f,
             RocketFrom = "Thumper", Fires = "grenade", Reload = new MountReload { Draw = .12f },      // the gunner stands close behind it
+            Arms = 12f,                                            // the real one's fuze arms after 10 to 60 m: nobody in front of the nest makes its crew blow itself up
             Rocket = new GunRocket { Direct = 130f, Blast = 90f, BlastRange = 4.5f, Zero = 200f, Kill = 2.4f, End = 6f },
             Shots = new GunShots { Damage = 130f, Balance = 250f, Push = 280f, Speed = 185f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 360f, Auto = true, Reach = 500f, Rounds = 29, Spare = -2, Reload = 7f, Hard = true },
         };
