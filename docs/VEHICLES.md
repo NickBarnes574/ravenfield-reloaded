@@ -28,6 +28,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
 | `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
+| `VehicleSnocat.cs`, `OwnTracked.cs` | vehicles on separate tracks and the numbers of the Sno-Cat; the tracks on the vehicle: axles that lean and steer, belts, one coming off |
 | `VehicleBoats.cs` | pure: what boats have and nothing else does (chambers, how deep it sits), and the numbers of the BL-680 |
 | `OwnBoats.cs` | `MakeBoat`: our look, seats and gun on the game's small boat (MARLIN). `OwnBoat`, on each of them: floating, flat chambers, speed, sinking |
 | `assets/weapons/bl680.bin` | `expbl680.py <file>` from `bl680.py`, same folder, then `fixcar.py`, `gunarm.py <file> 1428 250` and `insideout.py`. `binlookbl.py` shows the file. Its gun is the PKB (`pkb.bin`, docs/MOUNTED_GUNS.md) |
@@ -201,9 +202,22 @@ The Christini AWD 450 Military Edition in olive green, your side's. Looks, contr
 - **Underneath** it is the game's quad, whose body stays upright on four springs close together; only what one sees and what shots meet leans (`Reloaded body`). So soldiers drive it as they drive a car, and lean as the turn asks. They fall only when a wheel is shot off.
 - **Damage:** health 450. Five rifle bullets take a wheel, and without one it doesn't drive until it is repaired (20 s). Engine 8 bullets, tank 7. The bodies stop no rifle.
 - **Another motorcycle:** a `VehicleSpec` with `Bike` filled in, pieces `hull`, `grilles`, `grilles_burnt`, `bars` (fork and handlebar, already tilted, zero at `Bars`), `wheelF`, `wheelR`, `hubF`, `hubR`, `far_hull`. **With a sidecar:** `Side` -1 (left) or +1 (right), `SideX`, a third place in `At`, pieces `wheelS`, `hubS` and `FarSide`. It then neither leans nor falls, for you or for soldiers, and drives with the normal car controls. Its zones and boxes need `Wheel2` and `wheel box2`.
-- **The enemy's: a Ural Gear-Up with a sidecar** (`VehicleUralMoto.cs`, look approved by Nick, 2 Jan 2027: "Yes, in camouflage"). Sidecar on the right with the PKM (`MountSpec.Pku`), a driver, the gunner and room for a third man behind the driver. Health 700, six rifle bullets a wheel, engine 10, tank 8, 95 km/h; the numbers are our choices.
+- **The enemy's: a Ural Gear-Up with a sidecar** (`VehicleUralMoto.cs`, look approved by Nick, 2 Jan 2027: "Yes, in camouflage"). Sidecar on the right with the PKM (`MountSpec.Pku`, 35 degrees each way, because its stock is at his shoulder), a driver, the gunner and room for a third man behind the driver. Health 700, six rifle bullets a wheel, engine 10, tank 8, 95 km/h; the numbers are our choices.
   Without the front or rear wheel it stays where it is, without the sidecar's it drags itself on. On our maps the enemy's armed jeep is the UAZ or this one, so patrols, convoys and support calls bring it, and the hunters of Spec Ops ride two of them (`So04Encounters.Riders`). Model: `expuralmoto.py` and `exppku.py` (project files, docs/vehicles/source/uralmoto), then `fixsno.py` and `fixfaces.py`. `OwnVehicles.Named("uralmoto")`, `GUNLAB=vehicle-uralmoto`. Status: Built, Automated-test verified (rules and numbers), UNTESTED IN GAME.
-- **Test:** `GUNLAB=vehicle-dirtbike` rides it with both sticks first, then shoots at every part.
+- **The man in a sidecar:** set `RoofGunMount`, `RoofGun`, `Ring` (the gun's axis), `RoofGunner` (his seat), `Aside`, and `Bike.GunnerFeet`. He sits, and takes his gun's turn along in seat and back (`Follows`, `Twists`, `Sways`). A gun held by stock and pistol grip gives his wrists in `MountSpec.Hands`. `tests/BikeTests.cs` checks that both hands stay on it as far as it turns.
+- **Parts** (vehicle workbench, `dirtbike_kit.bin`, written by `expdb.py <file> kit`; built and rules tested, UNTESTED IN GAME): sidecar with an M240B and its gunner (50 degrees each way, 90 km/h) or with a stretcher that heals the squad while it stands; a rack with ammunition in the passenger's place; a quiet exhaust (in Spec Ops, enemies who don't know about you notice you from half as far, `SquadStealth`); hand guards and crash bars (half the damage in a fall); tool bags (first wheel back in 8 s); an AT4 that the first soldier with a spent rocket takes; four paints.
+- **Test:** `GUNLAB=vehicle-dirtbike` rides it with both sticks first, then shoots at every part. `GUNLAB='kit-dirtbike:sidecar=gun;rack=ammo;front=guard'` tries the sidecar.
+
+## On four tracks: the Sno-Cat
+
+The Tucker Sno-Cat 1600 the Marines train with in the mountains (your side, winter white), an M2 in a ring on the roof. Look approved by Nick from pictures, 2 Jan 2027. Numbers and rules in `VehicleSnocat.cs`, the tracks in `OwnTracked.cs`, everything else as on the cars. Never run in the game yet; all numbers of damage and speed are our choices.
+
+- **Where:** only on a snow map (`SetSnowmobiles`), where the game's jeep with a gun becomes the Humvee or the Sno-Cat on your side. `OwnVehicles.Named("snocat")` gives one anywhere on our maps.
+- **Seven people:** driver, passenger, four in the back, and the gunner, who stands in the ring. The cab is thin sheet and glass and stops no bullet.
+- **Tracks:** 16 rifle bullets each, 4 of a .50, one rocket; 20 s to put one back on. One off: half the speed, 70 % of the steering, and it pulls to that side; the belt stays where it came off. Two off: stuck.
+- **Engine, behind the cab; fuel, in the right deck box.** Health 1,400, about 45 km/h.
+- **Another vehicle on separate tracks:** set `Tracks` (a place for each, left ones from front to rear, then the right ones, two for each of the `Axles`), `TrackLong`, `TrackW`, `PivotY`, `Pitch`, `SprocketR`, `TrackTurn` (0 = its axles don't steer) and `Rocks`. Each counts as a wheel everywhere (`Wheel0`..., boxes `wheel box0` and `wheel top0`..., springs of the game's jeep). Pieces: `axle<n>`, `pod`, `sprocket`, `track0` to `track5`, `tracklaid`. `OwnVehicles.Carries` is the one place that decides what an axle hangs on.
+- **Colors** in the vehicle workbench: winter white, snow camouflage, olive, woodland, rescue orange, gray. It has no other parts yet, so the workbench opens on its paint (`VehicleKit.OnlyPaint`) and its kit has no file. A paint is a line in `GunKit.VehicleShades`; it colors what the model calls `hullc`, `hull2`, `hull3`, `tarp`.
 
 ## Helicopters: Black Hawk and Huey
 
@@ -266,6 +280,18 @@ The fast aluminum boat of the US Navy's river crews (your side, 10 m, woodland c
 - The pause menu makes the spawner's prefabs one at a time while it is open (`OwnVehicles.Warm`), because the first opening took 461 ms with 0.85.20.601.
 - The menus have no map yet, so the team editor and the list for the drops show what comes on our maps (`VehicleCatalog.Ours`, by side; more than one = "M2 BRADLEY + 2 more", the details name them all) and say what the game's maps have. Only the look: the army and its file still hold the game's vehicle.
 - Seen in the game with 0.85.20.601: the spawner's list and pictures. To check since then: the team editor's vehicles for both sides and after switching sides, the drops' list, the time of the line "vehicle spawner" in the log after a second in the pause menu, and that the pause menu itself moves smoothly.
+
+## Parts you choose: the vehicle workbench
+
+Nick, 2 Jan 2027: a vehicle edit screen like the weapon edit screen, the Humvee and the LMTV first, then the dirt bike. Status: built, rules tested, not seen in the game yet.
+
+- **Ways in:** pause menu > YOUR VEHICLES, the squad page (View or V), and `VehicleListScreen.Show(tabs, tabTo)` for the armory in the main menu. The screens need no match.
+- **Files:** `VehicleKitModel.cs` (places, parts, numbers, what goes with what, the list; no Unity), `OwnVehicleKits.cs` (the parts on the real vehicle and what they do, and the figure for the screens), `VehicleListScreen.cs`, `VehicleBenchScreen.cs` (with `VehicleStage`), `tests/VehicleKitTests.cs`.
+- **A build** is text: `humvee:roof=tow;cover=open` names only what differs from standard. `VehicleBuild.Spec` turns it into a `VehicleSpec` of its own; prefabs are kept by `Key`. Yours are in the config, section Vehicles, saved ones in `RavenfieldReloaded.vehicle-builds.txt`.
+- **It counts** for every vehicle of that kind on your side, from the next one that appears, in single player. If a build can't be put together, the standard one comes and the log says why.
+- **Pieces** are in `assets/weapons/humvee_kit.bin` and `lmtv_kit.bin` (`expkitv.py`, then `fixcar.py`); a piece of the kit is named with a `+` in the spec.
+- **Another vehicle:** its kit file, its `VehicleKit` with places and parts, its branch in `VehicleSpec.Built`, its views in `VehicleStage.Aim`. The list picks it up by itself.
+- **Lab:** `GUNLAB=screens-vehicles` takes the screens from the main menu at three window shapes, `GUNLAB='kit-humvee:roof=tow;cover=open'` tries one build: every place, its guns, a drive, a full crew.
 
 ## A new tank
 

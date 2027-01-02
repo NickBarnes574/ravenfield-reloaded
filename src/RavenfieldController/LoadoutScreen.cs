@@ -403,7 +403,7 @@ namespace RavenfieldController
             view.enabled = model; flat.sprite = model ? null : WeaponPicker.SpriteOf(e); flat.enabled = flat.sprite != null; stageNote.text = e != null || it == null ? "" : who == null ? "This slot stays empty" : "Takes what the army gives";
         }
 
-        static string Shift(string was, string now, int better)
+        internal static string Shift(string was, string now, int better)
         {
             return was == null ? now : Theme.Rich(Tokens.Colors.TextSecondary) + was + "  ›  </color>" + Theme.Rich(better > 0 ? Tokens.Colors.Success : better < 0 ? Tokens.Colors.Warning : Tokens.Colors.TextPrimary) + now + "</color>";
         }

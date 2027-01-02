@@ -60,6 +60,15 @@ static class BikeTests
             if (drives) check((p[R] - new V3(q.X, q.Y, q.Z)).Length < .02f && (p[L] - new V3(-q.X, q.Y, q.Z)).Length < .02f, "both hands on the grips, " + at); float shoulders = RiderModel.Shoulders(p).X; check(sway == 0f ? Math.Abs(shoulders) < .01f : Math.Sign(shoulders) == -Math.Sign(sway), "he sways to his side, " + at + ": " + shoulders);
             for (int i = 1; i < 19; i++) if (float.IsNaN(p[i].X) || Math.Abs((p[i] - p[SoldierMotion.Parent[i]]).Length - arm[i].Length) > .002f) check(false, "bone " + i + " keeps its length, " + at);
         }
+        // The man in the sidecar: sits, feet ahead, both hands on his gun as far as it turns; he takes most of its turn along.
+        foreach (var v in VehicleSpec.All.Concat(new[] { VehicleBuild.Parse("dirtbike:sidecar=gun").Spec }).Where(x => x.Bike != null && x.Manned)) foreach (float yaw in new[] { -v.Aside, -v.Aside / 2f, 0f, v.Aside / 2f, v.Aside })
+        {
+            var m = MountSpec.All.Single(x => x.Id == v.RoofGunMount); double g = yaw * Math.PI / 180, t = -yaw * v.Bike.Follows * Math.PI / 180; Func<P3, double, P3> turned = (q, a_) => new P3((float)(q.X * Math.Cos(a_) + q.Z * Math.Sin(a_)), q.Y, (float)(-q.X * Math.Sin(a_) + q.Z * Math.Cos(a_)));
+            Func<int, V3> hand = i => { var q = m.Hands != null ? m.Hands[i] : new P3((i == 0 ? -1f : 1f) * (m.GripX + MountSpec.WristOut), m.GripY, m.GripZ - MountSpec.WristBack); var on = turned(new P3(v.Ring.X, v.RoofGun.Y, v.Ring.Z) + turned(new P3(q.X + v.RoofGun.X - v.Ring.X, q.Y, q.Z + v.RoofGun.Z - v.Ring.Z), g) - v.RoofGunner, t); return new V3(on.X, on.Y, on.Z); };
+            var r = SoldierMotionTests.Stand(); var hips = new V3(0f, .08f, .1f); SoldierMotion.TurnFrom(1, Q4.Turn(new V3(1f, 0f, 0f), 25f), r); var p = new V3[19]; SoldierMotion.Place(hips, r, arm, p); var feet = v.Bike.GunnerFeet - v.RoofGunner; feet.X = Math.Abs(feet.X); string at = v.Id + "'s gunner at " + yaw + " degrees";
+            RiderModel.Pose(new V3(0f, 0f, 0f), true, false, hand(1), hand(0), ref hips, r, arm, p, new V3(feet.X, feet.Y, feet.Z), yaw * v.Bike.Sways, yaw * v.Bike.Twists); float offR = (p[R] - hand(1)).Length, offL = (p[L] - hand(0)).Length; check(offR < .03f && offL < .03f, "both hands on the gun, " + at + ": off by " + offL + " and " + offR);
+            check(p[SoldierMotion.FootR - 1].Y > -.1f && (p[SoldierMotion.FootR] - new V3(feet.X, feet.Y + .09f, feet.Z)).Length < .03f, "his feet are ahead of him and his knees up, " + at + ": knee " + p[SoldierMotion.FootR - 1].Y); check(p[SoldierMotion.Head].Z < (v.RoofGun.Z - v.RoofGunner.Z) + m.EyeZ + .25f, "his head is behind the gun, " + at + ": " + p[SoldierMotion.Head].Z);
+        }
         Console.WriteLine("BikeTests: " + run + " checks, " + failed + " failed"); return failed;
     }
 }

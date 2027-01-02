@@ -15,6 +15,7 @@ namespace RavenfieldController
         public float Bore = .09f;                                  // the bore over the axis
         public float Muzzle;                                       // z of the end of the barrel
         public float GripX, GripY, GripZ;                          // middle of the right grip, the left one mirrors it
+        public P3[] Hands;                                         // where his wrists go instead, left and right: a gun held by its stock and pistol grip. null = the grips
         public bool Flat;                                          // the grips lie sideways instead of standing: thumbs towards the trigger between them
         public bool Mirror;                                        // fed from the right: the can goes off that way and the hands change their work. LatchX and KnobX are then given for the other side
         public float SightX;                                       // a sight beside the gun
@@ -131,12 +132,21 @@ namespace RavenfieldController
         // The PKM on the post of the enemy's sidecar motorcycle (VehicleUralMoto.cs): the soldier's own gun with stock and pistol grip, a hundred rounds in the small box, so it stops sooner than the boat's.
         public static readonly MountSpec Pku = new MountSpec
         {
-            Id = "pku", Name = "PKM", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "pku", Carried = true, Stock = true, Bore = .052f,
+            Id = "pku", Name = "PKM", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "pku", Carried = true, Stock = true, Bore = .052f, Hands = new[] { new P3(-.05f, -.035f, -.56f), new P3(.025f, -.1f, -.45f) },
             Muzzle = .458f, GripX = .03f, GripY = -.095f, GripZ = -.368f, SightY = .060f, EyeZ = -.62f, HingeY = .018f, HingeZ = -.058f, LatchZ = -.335f, BoxZ = -.24f, KnobX = .09f, KnobY = -.02f, KnobZ = -.26f, Kickback = 0f,
-            CaseX = -.04f, CaseY = 0f, CaseZ = -.12f, HeatShot = .0042f, HeatLost = .25f, Up = 35f, Down = 12f, Aside = 45f,
+            CaseX = -.04f, CaseY = 0f, CaseZ = -.12f, HeatShot = .0042f, HeatLost = .25f, Up = 35f, Down = 12f, Aside = 35f,
             Shots = new GunShots { Damage = 52f, Balance = 75f, Push = 110f, Speed = 825f, Full = 300f, Far = 1000f, Least = .65f, Rpm = 650f, Auto = true, Reach = 600f, Rounds = 100, Spare = -2, Reload = 6f },
         };
-        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Pkb, Pku, Tow, Kornet, Zu23, M167 };
+        // Yours, for the roof of a Humvee when you choose it in the vehicle workbench (VehicleKitModel.cs): the M240B with two upright grips and a box of 200 on its left side. A rifle's round: it harms people and thin metal, no armor.
+        // No stand either. The belt comes in from the left, as on the M2.
+        public static readonly MountSpec M240b = new MountSpec
+        {
+            Id = "m240b", Name = "M240B", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "m240b", Carried = true,
+            Muzzle = .653f, GripX = .058f, GripY = -.036f, GripZ = -.42f, SightY = .064f, EyeZ = -.55f, HingeY = .028f, HingeZ = .003f, LatchX = -.03f, LatchZ = -.245f, BoxZ = -.18f, KnobX = .09f, KnobY = -.02f, KnobZ = -.19f, Kickback = 0f,
+            CaseX = 0f, CaseY = -.06f, CaseZ = -.08f, HeatShot = .0042f, HeatLost = .25f,
+            Shots = new GunShots { Damage = 52f, Balance = 75f, Push = 110f, Speed = 853f, Full = 300f, Far = 1000f, Least = .65f, Rpm = 650f, Auto = true, Reach = 600f, Rounds = 200, Spare = -2, Reload = 6f },
+        };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Pkb, Pku, M240b, Tow, Kornet, Zu23, M167 };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.

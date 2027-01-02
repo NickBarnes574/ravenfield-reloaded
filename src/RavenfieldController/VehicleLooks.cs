@@ -13,7 +13,7 @@ namespace RavenfieldController
             {
                 case "Tank": return yours ? new[] { VehicleSpec.Abrams } : new[] { VehicleSpec.T72 };
                 case "Apc": return yours ? new[] { VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker } : new[] { VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80 };
-                case "JeepMachineGun": return yours ? new[] { VehicleSpec.Humvee } : new[] { VehicleSpec.Uaz, VehicleSpec.UralMoto };
+                case "JeepMachineGun": return yours ? snow ? new[] { VehicleSpec.Humvee, VehicleSpec.Snocat } : new[] { VehicleSpec.Humvee } : new[] { VehicleSpec.Uaz, VehicleSpec.UralMoto };
                 case "Jeep": return yours ? new[] { VehicleSpec.Jeep } : new[] { VehicleSpec.Ural };
                 case "TransportHelicopter": return yours ? new[] { VehicleSpec.BlackHawk } : new[] { VehicleSpec.Mi17 };
                 case "AttackHelicopter": return yours ? new[] { VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird } : new[] { VehicleSpec.Mi24 };
@@ -30,7 +30,7 @@ namespace RavenfieldController
             {
                 case "abrams": case "t72": return "Tank";
                 case "bradley": case "bmp2": case "m113": case "mtlb": case "stryker": case "btr80": case "shilka": case "m163": return "Apc";
-                case "humvee": case "uaz": case "jeepgun": case "uralmoto": return "JeepMachineGun";
+                case "humvee": case "uaz": case "jeepgun": case "uralmoto": case "snocat": return "JeepMachineGun";
                 case "titan": case "a1": case "dirtbike": return "Quad";
                 case "blackhawk": case "mi17": return "TransportHelicopter";
                 case "huey": case "apache": case "cobra": case "littlebird": case "mi24": return "AttackHelicopter";

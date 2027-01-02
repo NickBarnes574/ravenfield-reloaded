@@ -27,11 +27,11 @@ namespace RavenfieldController
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer || r is SkinnedMeshRenderer) { var f = r.GetComponent<MeshFilter>(); if (f != null) f.sharedMesh = null; r.enabled = false; }
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) if (c.GetComponent<Seat>() == null) UnityEngine.Object.DestroyImmediate(c);
             float middle = b.Leans ? 0f : b.Side * b.SideX / 2f; v.teamColorMaterials = new MaterialTarget[0]; v.name = s.Name; v.maxHealth = s.Health; v.avoidanceSize = new Vector2(s.Wide / 2f + .25f, s.Long / 2f + .25f); v.ramSize = new Vector3(s.Wide / 2f, .5f, s.Long / 2f); v.ramOffset = new Vector3(middle, .7f - s.Under, 0f);
-            v.acceleration *= s.Pull; v.reverseAcceleration *= s.Pull * .5f; v.baseTurnTorque *= s.Turning; v.speedTurnTorque *= s.Turning; v.canFireAtOwnVehicle = false;
+            v.acceleration *= s.Pull; v.reverseAcceleration *= s.Pull * .5f; v.baseTurnTorque *= s.Turning; v.speedTurnTorque *= s.Turning; v.canFireAtOwnVehicle = false; if (!b.Leans) v.avoidanceSize.x = b.SideX + .2f;
 
             // ---- our look: all of it on the body, which leans
             var body = Empty("body", root, new Vector3(0f, -s.Under, 0f)); var near = new List<Renderer>(); var far = new List<Renderer>();
-            foreach (var n in new[] { "hull", "grilles", "grilles_burnt" }.Concat(b.Pieces)) near.Add(Hang(s, n, body, Vector3.zero)); body.Find("Reloaded grilles_burnt").gameObject.SetActive(false); far.Add(Hang(s, "far_hull", body, Vector3.zero)); if (b.FarSide != null) far.Add(Hang(s, b.FarSide, body, Vector3.zero));
+            foreach (var n in new[] { "hull", "grilles", "grilles_burnt" }.Concat(b.Pieces)) near.Add(Hang(s, n, body, Vector3.zero)); body.Find("Reloaded grilles_burnt").gameObject.SetActive(false); far.Add(Hang(s, "far_hull", body, Vector3.zero)); Kitted(s, v, body, near, far); if (b.FarSide != null) far.Add(Hang(s, b.FarSide, body, Vector3.zero));
 
             // The springs: short posts under the wheels' axles. At rest they are as far in as four of them are under 9.81.
             foreach (var w in ends)
@@ -43,34 +43,45 @@ namespace RavenfieldController
             // Handlebar and fork: one piece, turning about the steering head, and the front wheel in it. His hands go with it.
             var post = bars.transform.parent; if (post.parent != body) post.SetParent(body, true); var hands = new[] { v.seats[0].handTargetL, v.seats[0].handTargetR }; var held = hands.Select(h => h != null ? h.rotation : Quaternion.identity).ToArray(); post.position = at(s.Bars); post.rotation = Quaternion.Euler(-90f - s.BarsTilt, 0f, 0f); bars.transform.localPosition = Vector3.zero; bars.transform.localRotation = Quaternion.identity; bars.maxRotation = s.SkiTurn;
             for (int i = 0; i < 2; i++) if (hands[i] != null) { hands[i].SetParent(bars.transform, true); hands[i].position = at(new P3(s.Bars.X + (i == 0 ? -s.Grip.X : s.Grip.X), s.Bars.Y + s.Grip.Y, s.Bars.Z + s.Grip.Z)); hands[i].rotation = held[i]; }
-            var fork = Empty("fork", bars.transform, Vector3.zero); fork.rotation = Quaternion.identity; near.Add(Hang(s, "bars", fork, Vector3.zero)); foreach (var n in s.Extras) near.Add(Hang(s, n, fork, Vector3.zero));
+            var fork = Empty("fork", bars.transform, Vector3.zero); fork.rotation = Quaternion.identity; near.Add(Hang(s, "bars", fork, Vector3.zero)); foreach (var n in s.Extras.Concat(s.KitFork.Select(x => "+" + x))) near.Add(Hang(s, n, fork, Vector3.zero));
             for (int i = 0; i < b.At.Length; i++)
             {
-                string side = i == 0 ? "F" : i == 1 ? "R" : "S"; var on = i == 0 ? fork : body; var p = i == 0 ? V(b.At[i] - s.Bars) : V(b.At[i]); near.Add(Hang(s, "wheel" + side, on, p, "wheel" + i)); var hub = Hang(s, "hub" + side, on, p, "hub" + i); near.Add(hub); hub.gameObject.SetActive(false);
+                var on = i == 0 ? fork : body; var p = i == 0 ? V(b.At[i] - s.Bars) : V(b.At[i]); near.Add(Hang(s, b.Wheel(i), on, p, "wheel" + i)); var hub = Hang(s, b.Wheel(i, true), on, p, "hub" + i); near.Add(hub); hub.gameObject.SetActive(false);
             }
 
             // ---- seats
-            for (int i = 0; i < 2; i++)
+            if (s.Seats.Length < 2) { UnityEngine.Object.DestroyImmediate(v.seats[1].gameObject); v.seats.RemoveAt(1); }
+            for (int i = 0; i < v.seats.Count; i++)
             {
                 var x = v.seats[i]; var p = s.Seats[i]; x.transform.SetParent(body, true); x.transform.position = at(p); x.transform.rotation = Quaternion.identity; x.animation = Seat.SitAnimation.Quad; x.exitOffset = new Vector3((i == 0 ? -1f : 1f) * (b.Side == (i == 0 ? -1 : 1) ? -1f : 1f) * .95f, Mathf.Min(0f, .9f - p.Y), 0f);      // never out into the sidecar
                 var door = x.GetComponent<BoxCollider>(); if (door != null) { door.center = new Vector3(0f, -.1f, i == 0 ? .45f : -.25f); door.size = new Vector3(.8f, 1.4f, i == 0 ? 1.3f : .8f); }      // you point at the front half to drive, at the rear one to ride along
             }
-            v.seats[1].type = Seat.Type.FreelookArmed;
+            if (v.seats.Count > 1) v.seats[1].type = Seat.Type.FreelookArmed; if (s.Manned) Gunner(s, v, root, body, at, near, far);
 
             var lod = go.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.055f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) }); lod.localReferencePoint = new Vector3(middle, -.15f, 0f); lod.size = 4f;
             foreach (var x in s.Boxes) { var c = Box(x.Name, body, x.X0, x.X1, x.Y0, x.Y1, x.Z0, x.Z1, slip, x.Pass); if (x.Tilt != 0f) c.transform.localRotation = Quaternion.Euler(x.Tilt, 0f, 0f); }
-            Burns(s, v, root, at); go.AddComponent<OwnBike>().Id = s.Id;
+            Burns(s, v, root, at); go.AddComponent<OwnBike>().Id = s.Key;
             Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far");
+        }
+    }
+
+    internal static partial class OwnVehicles
+    {
+        // The man in the sidecar and his gun: the jeep's gun as on a boat, but he sits, his feet under the nose, and takes along only a part of his gun's turn (OwnBike).
+        static void Gunner(VehicleSpec s, Vehicle v, Transform root, Transform body, Func<P3, Vector3> at, List<Renderer> near, List<Renderer> far)
+        {
+            var w = JeepGun(v); OpenGun(s, v, w, root, at, near, far, null); w.transform.SetParent(body, true); var seat = v.seats[1]; seat.transform.SetParent(body, true); seat.transform.position = at(s.RoofGunner); seat.transform.rotation = Quaternion.identity; seat.animation = Seat.SitAnimation.Quad;
+            seat.exitOffset = new Vector3(s.Bike.Side * (s.Bike.SideX - Mathf.Abs(s.RoofGunner.X) + .7f), .2f, 0f); var use = seat.GetComponent<BoxCollider>(); if (use != null) { use.center = new Vector3(0f, .4f, .1f); use.size = new Vector3(.75f, 1.3f, 1.5f); }
         }
     }
 
     // Lives on each motorcycle.
     internal class OwnBike : OwnCar
     {
-        readonly Rider[] riders = { new Rider(), new Rider() }; readonly RidingModel ride = new RidingModel();
+        readonly Rider[] riders = { new Rider(), new Rider(), new Rider() }; readonly RidingModel ride = new RidingModel();
         static readonly Vector3 room = new Vector3(.2f, 0f, -.12f);      // as on a snowmobile: while you drive and look out yourself, whoever sits behind makes room
         const float Aside = .24f, Over = .08f, UpIn = .9f, DownIn = .4f;      // while you ride behind, you sit this much to the right and higher; seconds to stand it up, and to lie down
-        BikeSpec b; SteeringWheel bars; CarWheel[] posts; GameObject[] hubs; Transform[] turning; float[] rest; Vector3[] outs; Vector3 behind, flat; float[] spun = new float[3]; float slides, lying, side = 1f, lost, shown, sag, sagBack;
+        Seat rides; BikeSpec b; SteeringWheel bars; CarWheel[] posts; GameObject[] hubs; Transform[] turning; float[] rest; Vector3[] outs; Vector3 behind, flat; float[] spun = new float[3]; float slides, lying, side = 1f, lost, shown, sag, sagBack;
 
         internal bool Down { get; private set; }      // it lies on its side
         internal BikeSpec Frame { get { return b; } } internal RidingModel Ride { get { return ride; } } internal VehicleSpec Spec_ { get { return s; } }
@@ -80,7 +91,7 @@ namespace RavenfieldController
         {
             base.Awake(); b = s.Bike; bars = GetComponentInChildren<SteeringWheel>(true); hubs = new GameObject[b.At.Length]; turning = new Transform[b.At.Length]; rest = new float[b.At.Length];
             for (int i = 0; i < b.At.Length; i++) { turning[i] = Mounts.Find(body, "Reloaded wheel" + i); wheels[i] = turning[i].gameObject; hubs[i] = Mounts.Find(body, "Reloaded hub" + i).gameObject; rest[i] = turning[i].localPosition.y; }
-            posts = GetComponentsInChildren<CarWheel>(true); slides = car.slideDrag; outs = v.seats.Select(x => Quaternion.Inverse(transform.rotation) * x.transform.rotation * x.exitOffset).ToArray(); behind = v.seats[v.seats.Count - 1].transform.localPosition; shown = b.Leans ? BikeSpec.Stands : 0f;
+            posts = GetComponentsInChildren<CarWheel>(true); slides = car.slideDrag; outs = v.seats.Select(x => Quaternion.Inverse(transform.rotation) * x.transform.rotation * x.exitOffset).ToArray(); int last = s.SeatOf(VehiclePart.Passenger1); if (s.Seats.Length > 1 && last < v.seats.Count) { rides = v.seats[last]; behind = rides.transform.localPosition; } shown = b.Leans ? BikeSpec.Stands : 0f;
         }
         // Its weight midway between the springs and low; as hard to turn and tip as something of its length with a rider on it.
         protected override void Start()
@@ -128,7 +139,7 @@ namespace RavenfieldController
             if (Down || !b.Leans) return; float with = Mathf.Abs(roll) > 15f ? roll : Mathf.Abs(shown) > 3f ? shown : UnityEngine.Random.value - .5f; side = with < 0f ? -1f : 1f; Down = true; ride.Reset(); lost = 0f; var go = v.Velocity(); bool yours = Mine; Plugin.Log.LogInfo("[Vehicles] " + v.name + " down at " + (go.magnitude * 3.6f).ToString("0") + " km/h: " + why);
             foreach (var x in v.seats.ToArray())
             {
-                if (!x.IsOccupied()) continue; var a = x.occupant; float hurt = RidingModel.Hurts(go.magnitude, a.health); a.KnockOver(go.normalized * 60f + Vector3.up * 50f); if (hurt > 0f && !a.dead) a.Damage(new DamageInfo(DamageInfo.DamageSourceType.FallDamage, null, null) { healthDamage = hurt, point = a.CenterPosition(), direction = Vector3.down });
+                if (!x.IsOccupied()) continue; var a = x.occupant; float hurt = RidingModel.Hurts(go.magnitude, a.health) * b.FallHurts; a.KnockOver(go.normalized * 60f + Vector3.up * 50f); if (hurt > 0f && !a.dead) a.Damage(new DamageInfo(DamageInfo.DamageSourceType.FallDamage, null, null) { healthDamage = hurt, point = a.CenterPosition(), direction = Vector3.down });
             }
             if (yours) { Toast.Show(why + ". Get on again to pick it up", 3.5f); Plugin.Rumble(.9f, .7f, 250); }
         }
@@ -142,7 +153,8 @@ namespace RavenfieldController
                 float dt = Time.deltaTime; bool someone = v.HasDriver(); if (Down && someone) { Down = false; ride.Reset(); } lying = Mathf.MoveTowards(lying, Down ? 1f : 0f, dt / (Down ? DownIn : UpIn));
                 if (lying > .25f) Drive(0f, 0f); else if (b.Leans && someone && You) { car.baseTurnTorque = car.speedTurnTorque = 0f; car.acceleration *= ride.Push; }
                 float speed = v.LocalVelocity().z; if (bars != null) bars.maxRotation = s.SkiTurn / (1f + Mathf.Abs(speed) / (b.Leans ? 6f : 14f)); Poses(speed, dt); Seats();
-                if (b.Leans && v.seats.Count == 2) { bool you = v.seats[1].IsOccupied() && !v.seats[1].occupant.aiControlled; var to = behind + (you ? new Vector3(Aside, Over, 0f) : Out ? room : Vector3.zero); if (v.seats[1].transform.localPosition != to) v.seats[1].transform.localPosition = to; }
+                if (s.Manned) v.seats[1].transform.localRotation = Quaternion.Euler(0f, TurretYaw * b.Follows, 0f);
+                if (rides != null) { bool you = rides.IsOccupied() && !rides.occupant.aiControlled; var to = behind + (you ? new Vector3(Aside, Over, 0f) : Out ? room : Vector3.zero); if (rides.transform.localPosition != to) rides.transform.localPosition = to; }
             }
             catch (Exception e) { Off(e); }
         }
@@ -169,7 +181,8 @@ namespace RavenfieldController
             if (Dead) return;
             try
             {
-                int last = v.seats.Count - 1; var feet = b.Peg - s.Seats[0]; var back = b.PegRear - s.Seats[1]; riders[0].Tick(v.seats[0], true, Out, feet, b.Leans ? -shown * .3f : 0f); riders[1].Tick(v.seats[last], false, false, back, 0f); if (Yours) Riding.Looks(this, Out);
+                var feet = b.Peg - s.Seats[0]; riders[0].Tick(v.seats[0], true, Out, feet, b.Leans ? -shown * .3f : 0f); if (rides != null) riders[1].Tick(rides, false, false, b.PegRear - s.Seats[1]);
+                if (s.Manned) { var g = v.seats[1]; if (!(ClearGlass.LooksOut(v) && LocalPlayer.actor.seat == g)) riders[2].Tick(g, true, false, new P3(Mathf.Abs(b.GunnerFeet.X - s.RoofGunner.X), b.GunnerFeet.Y - s.RoofGunner.Y, b.GunnerFeet.Z - s.RoofGunner.Z), TurretYaw * b.Sways, TurretYaw * b.Twists); } if (Yours) Riding.Looks(this, Out);
             }
             catch (Exception e) { Off(e); }
         }

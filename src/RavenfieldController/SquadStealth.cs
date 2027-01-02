@@ -54,7 +54,8 @@ namespace RavenfieldController
             [HarmonyPrefix]
             static void Pair(Actor source, Actor target)
             {
-                now = 1f; if (factors.Count == 0 || source == null || target == null || !source.aiControlled) return;
+                now = 1f; if (VehicleKits.AnyQuiet && source != null && target != null && source.aiControlled && source.team != target.team && target.IsSeated()) { float q = VehicleKits.Seen(target.seat.vehicle); var who = source.controller as AiActorController; if (q < 1f && who != null && who.slowTargetDetection) now = q; return; }      // on a motorcycle with a quiet exhaust
+                if (factors.Count == 0 || source == null || target == null || !source.aiControlled) return;
                 float f; if (!factors.TryGetValue(target, out f) || source.team == target.team) return;
                 var ai = source.controller as AiActorController; if (ai != null && ai.slowTargetDetection) now = f;
             }

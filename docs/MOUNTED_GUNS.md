@@ -10,6 +10,7 @@ Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc."
 | `GunnerModel.cs`, `Gunners.cs` | the soldier at a `MountedGun`: leans from the hips (up to 24 degrees and 18 cm into the knees on the AGS-17, 10 degrees on the others: `Stoop`; feet stay) when the box or drum is out of his arm's reach, elbows turned in line with his hands. A hand on its grip lies there as the game turns it up to 60 degrees in the wrist, one at work up to 30; elbows stay low, and a hand that can't reach the box stops short of it (pure, `tests/GunnerTests.cs`; and the part that moves his bones, after the animation, up to 80 m from the camera) |
 | `MountTubes.cs`, `MountFlak.cs` | the missile launchers and the anti-air guns, which the game builds differently |
 | `assets/weapons/zu23.bin`, `m167.bin` | the anti-air guns, written by `expzu23.py` and `expm167.py` from `zu23.py`, `m167.py` and `aakit.py`, then `fixfaces.py` |
+| `assets/weapons/m240b.bin` | the M240B on the roof or the cab of your own vehicles (`MountSpec.M240b`), chosen in the vehicle workbench; never an emplacement. `expm240b.py` from `m240b.py` |
 | `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk`, `GUNLAB=mount-tow`, `GUNLAB=mount-kornet`, `GUNLAB=mount-mk19`, `GUNLAB=mount-ags17`, `GUNLAB=mount-zu23`, `GUNLAB=mount-m167` (`mount-<Id>` for the next ones) |
 
 ## How it works

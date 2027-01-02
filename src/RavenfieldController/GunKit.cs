@@ -265,6 +265,29 @@ namespace RavenfieldController
             var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { name = "Reloaded " + file, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point }; tex.SetPixels(px); tex.Apply(false, true);
             return paints[key] = new Material(PlainPaint) { name = "Reloaded " + file, mainTexture = tex };
         }
+        // ---- the paint of a vehicle from the workbench (VehicleKitModel.cs): its metal and canvas in another color, everything else as the model comes. The woodland one lies over the whole vehicle, so its pieces need places in the picture (VehiclePiece).
+        const float ClothZ = -4f, ClothY = -.5f, ClothW = 8f, ClothH = 5f, Patch = .42f;      // metres of the vehicle that picture covers, and how big a patch is
+        static readonly string[] Sheet = { "hullc", "hull2", "hull3", "tarp", "tarp2", "od", "od2", "od3" }; static readonly float[] Shade = { 1f, .8f, 1.12f, 1.05f, .9f, 1f, .8f, .9f };
+        static uint[] VehicleShades(string id) { switch (id) { case "tan": return new uint[] { 0x8C7A5C }; case "woodland": return PaintOf("woodland"); case "winter": return new uint[] { 0xC4C9CC }; case "snow": return PaintOf("snow"); case "drab": return new uint[] { 0x39402A }; case "orange": return new uint[] { 0xCC3C0B }; case "gray": return new uint[] { 0x5B6268 }; default: return null; } }
+        internal static bool VehicleCamo(string id) { var c = VehicleShades(id); return c != null && c.Length > 1; }      // such a paint needs pieces of its own
+        public static Color[] VehicleColors(string id) { return (VehicleShades(id) ?? new uint[] { id == "white" ? 0xB2B6B9u : 0x39402Au }).Select(x => Theme.Hex((int)x)).ToArray(); }      // white and olive: how the models come
+        internal static Material VehiclePaint(string file, string id)
+        {
+            var c = VehicleShades(id); if (c == null) return LoosePaint(file); string key = "file " + file + " " + id; Material m; if (paints.TryGetValue(key, out m) && m != null) return m; var g = Model(file); var px = new Color[TexW * TexH];
+            for (int i = 0; i < g.Rgb.Count; i++) Cells(px, i, new Color32(g.Rgb[i][0], g.Rgb[i][1], g.Rgb[i][2], 255)); for (int i = 0; i < Sheet.Length; i++) if (g.Colors.ContainsKey(Sheet[i])) { var k = Theme.Hex((int)c[0]) * Shade[i]; k.a = 1f; Cells(px, g.Colors[Sheet[i]], k); }
+            if (c.Length > 1) for (int y = Strip; y < TexH; y++) for (int x = 0; x < TexW; x++) px[y * TexW + x] = Theme.Hex((int)c[M.Camo(ClothZ + ClothW * x / TexW, ClothY + ClothH * (y - Strip) / (TexH - Strip), Patch)]);
+            var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { name = "Reloaded " + file + " " + id, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point }; tex.SetPixels(px); tex.Apply(false, true); return paints[key] = new Material(PlainPaint) { name = tex.name, mainTexture = tex };
+        }
+        // A piece of a vehicle for that paint.
+        internal static Mesh VehiclePiece(string file, string name, string id)
+        {
+            var m = Loose(file, name, p => p); var c = VehicleShades(id); if (c == null || c.Length < 2) return m; var g = Model(file); var p_ = g.Pieces[name]; var on = Sheet.Where(g.Colors.ContainsKey).Select(x => g.Colors[x]).ToArray(); var v = m.vertices; var n = m.normals; var uv = m.uv;
+            for (int i = 0; i < v.Length; i++) if (Array.IndexOf(on, p_.Color[i] / 2) >= 0)
+            {
+                float along = Mathf.Abs(n[i].z) > .7f ? v[i].x : v[i].z, up = Mathf.Abs(n[i].y) > .7f ? v[i].x + 1.5f : v[i].y; uv[i] = new Vector2(Mathf.Clamp01((along - ClothZ) / ClothW), Mathf.Lerp((Strip + 1f) / TexH, 1f, Mathf.Clamp01((up - ClothY) / ClothH)));
+            }
+            m.uv = uv; return m;
+        }
         internal static Material PlainPaint { get { return Paint(GunSpec.M4, "black", false); } }       // "black" = as the model comes
 
         static GameObject Hang(string piece, GunBuild b, Transform on, int layer) { return Hang(new GunPlace { Name = piece }, b, on, layer); }

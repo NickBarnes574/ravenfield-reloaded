@@ -43,13 +43,13 @@ namespace RavenfieldController
         internal static GameObject Ours(GameObject prefab) { return Ours(prefab, GameManager.PlayerTeam()); }
         internal static GameObject Ours(GameObject prefab, int team) { VehicleSpawner.VehicleSpawnType type; if (!KindOf(prefab, out type)) return prefab; var s = For(team, type); return (s != null ? Prefab(s) : null) ?? prefab; }
         // For a map that wants one certain vehicle, by the id of its VehicleSpec; null = there is none (yet), or not here. Called by the map plugin through reflection, so keep the name.
-        internal static GameObject Named(string id) { var s = VehicleSpec.Of(id); return s != null && Here ? Prefab(s) : null; }
+        internal static GameObject Named(string id) { var s = VehicleSpec.Of(id); return s != null && Here ? Prefab(VehicleKits.Chosen(s)) : null; }
 
         internal static GameObject Prefab(VehicleSpec s)
         {
-            GameObject go; if (failed.Contains(s.Id)) return null; if (made.TryGetValue(s.Id, out go) && go != null) return go;
-            try { return made[s.Id] = Make(s); }
-            catch (Exception e) { failed.Add(s.Id); Plugin.Log.LogWarning("[Vehicles] " + s.Name + " stays the game's: " + e); return null; }
+            GameObject go; if (failed.Contains(s.Key)) return s.Build != null ? Prefab(VehicleSpec.Of(s.Id)) : null; if (made.TryGetValue(s.Key, out go) && go != null) return go;
+            try { return made[s.Key] = Make(s); }
+            catch (Exception e) { failed.Add(s.Key); Plugin.Log.LogWarning("[Vehicles] " + s.Name + (s.Build != null ? " stays standard, its build " + s.Key + " doesn't work: " : " stays the game's: ") + e); return s.Build != null ? Prefab(VehicleSpec.Of(s.Id)) : null; }
         }
 
         // Those the vehicle spawner lists, made one at a time while the pause menu is open: its first opening took half a second (2 Jan 2027).
@@ -58,26 +58,29 @@ namespace RavenfieldController
         {
             if (Time.frameCount % 3 != 0 || !Here || IngameMenuUi.instance == null || !IngameMenuUi.IsOpen()) return;
             bool snow = Snow; if (listed == null || listedSnow != snow) { listedSnow = snow; listed = Enum.GetNames(typeof(VehicleSpawner.VehicleSpawnType)).SelectMany(k => VehicleLooks.For(k, true, snow)).Concat(new[] { VehicleSpec.Lmtv }).Distinct().ToArray(); }
-            foreach (var s in listed) { GameObject go; if (failed.Contains(s.Id) || made.TryGetValue(s.Id, out go) && go != null) continue; Prefab(s); return; }
+            foreach (var l in listed) { var s = VehicleKits.Chosen(l); GameObject go; if (failed.Contains(s.Key) || made.TryGetValue(s.Key, out go) && go != null) continue; Prefab(s); return; }
         }
         static bool listedSnow;
 
         // ---------- pieces ----------
+        // By the file they come from and the paint, so the builds of one vehicle share what they have in common. origin: which file a mesh came from, for the soot on a wreck.
+        static readonly Dictionary<Mesh, string> origin = new Dictionary<Mesh, string>();
         internal static Mesh Piece(VehicleSpec s, string name)
         {
-            string key = s.Id + "/" + name; Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
-            return GunKit.HasPiece(s.Model, name) ? meshes[key] = GunKit.Loose(s.Model, name, p => p) : null;
+            string file; if (!s.Locate(ref name, out file)) return null; string key = file + "/" + name + (GunKit.VehicleCamo(s.Paint) ? "+" + s.Paint : ""); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
+            if (!GunKit.HasPiece(file, name)) return null; m = GunKit.VehiclePiece(file, name, s.Paint); origin[m] = file; return meshes[key] = m;
         }
-        internal static Material Burnt(VehicleSpec s)
+        internal static Material Look(VehicleSpec s, string piece = "hull") { string file; return GunKit.VehiclePaint(s.Locate(ref piece, out file) ? file : s.Model, s.Paint); }
+        internal static Material Burnt(VehicleSpec s, Mesh of = null)
         {
-            Material m; if (burnt.TryGetValue(s.Id, out m) && m != null) return m; const float k = .22f;      // the same colors through soot
-            return burnt[s.Id] = new Material(GunKit.LoosePaint(s.Model)) { name = "Reloaded burnt " + s.Id, color = new Color { r = k, g = k, b = k, a = 1f } };
+            string file; if (of == null || !origin.TryGetValue(of, out file)) file = s.Model; string key = file + "+" + s.Paint; Material m; if (burnt.TryGetValue(key, out m) && m != null) return m; const float k = .22f;      // the same colors through soot
+            return burnt[key] = new Material(GunKit.VehiclePaint(file, s.Paint)) { name = "Reloaded burnt " + key, color = new Color { r = k, g = k, b = k, a = 1f } };
         }
         internal static Transform Empty(string name, Transform on, Vector3 at) { var t = new GameObject("Reloaded " + name) { layer = Layer }.transform; t.SetParent(on, false); t.localPosition = at; return t; }
         internal static Renderer Hang(VehicleSpec s, string piece, Transform on, Vector3 at, string name = null)
         {
-            var mesh = Piece(s, piece); if (mesh == null) return null; var t = Empty(name ?? piece, on, at);
-            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh; var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = GunKit.LoosePaint(s.Model); return r;
+            var mesh = Piece(s, piece); if (mesh == null) return null; var t = Empty(name ?? piece.TrimStart('+'), on, at);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh; var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = Look(s, piece); return r;
         }
         static BoxCollider Box(string name, Transform on, float x0, float x1, float y0, float y1, float z0, float z1, PhysicMaterial slip, bool pass = false)
         {
@@ -333,7 +336,7 @@ namespace RavenfieldController
             if (lost && s.Car) { v.Die(lit); return; }
             if ((someone || mechanic) && !lost)
             {
-                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat, s.Jets);
+                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat, s.Jets, s.Tracked);
                 if (done == VehiclePart.Ammo) { ownFire = false; float h = v.health; for (int i = 0; i < 3 && v.burning; i++) v.Repair(0f); v.health = h; v.burnTime = burn; } else if (done != VehiclePart.None) Mended(done);
                 if (ready != null) Say(ready);
             }
@@ -349,7 +352,7 @@ namespace RavenfieldController
             if (rampBox != null) rampBox.enabled = rearOpen < .5f;      // while it is down nothing covers them
         }
         protected void Smoke() { if (v.smokeParticles != null && State.Engine && !v.smokeParticles.isPlaying) v.smokeParticles.Play(); else if (v.smokeParticles != null && !State.Engine && v.smokeParticles.isPlaying && v.health >= v.maxHealth * .5f) v.smokeParticles.Stop(); }
-        protected void Sooty() { wreck = true; State.Fire = false; var soot = OwnVehicles.Burnt(s); foreach (var r in GetComponentsInChildren<MeshRenderer>(true)) if (r.name.StartsWith("Reloaded")) r.sharedMaterial = soot; }
+        protected void Sooty() { wreck = true; State.Fire = false; foreach (var r in GetComponentsInChildren<MeshRenderer>(true)) if (r.name.StartsWith("Reloaded")) { var f = r.GetComponent<MeshFilter>(); r.sharedMaterial = OwnVehicles.Burnt(s, f != null ? f.sharedMesh : null); } }
 
         internal static OwnParts Yours { get { var a = LocalPlayer.actor; return a != null && a.seat != null ? OwnVehicles.Of(a.seat.vehicle) : null; } }
         internal string Line { get { return dead ? "" : ownFire && v.health <= 1f ? "Burning out, get out" : State.Line(Time.time, Stands); } }

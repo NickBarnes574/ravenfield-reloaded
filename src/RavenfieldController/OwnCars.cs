@@ -15,7 +15,7 @@ namespace RavenfieldController
         // A car with a gun is made from the game's jeep with one, a car without from the plain one.
         static GameObject MakeCar(VehicleSpec s)
         {
-            bool gun = s.RoofGunMount != null; var all = ActorManager.instance.defaultVehiclePrefabs; var from = all[(int)(gun ? VehicleSpawner.VehicleSpawnType.JeepMachineGun : VehicleSpawner.VehicleSpawnType.Jeep)]; if (!TheirJeep(from, gun)) throw new Exception("another kind of jeep: " + (from != null ? from.name : "none"));
+            bool gun = s.RoofGunMount != null && Mount(s.RoofGunMount).Tube == null; var all = ActorManager.instance.defaultVehiclePrefabs; var from = all[(int)(gun ? VehicleSpawner.VehicleSpawnType.JeepMachineGun : VehicleSpawner.VehicleSpawnType.Jeep)]; if (!TheirJeep(from, gun)) throw new Exception("another kind of jeep: " + (from != null ? from.name : "none"));
             var go = GunKit.CopyRound(from, s.Name); go.name = "Reloaded " + s.Name; go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity;
             try { DressCar(s, go, gun); return go; } catch { UnityEngine.Object.DestroyImmediate(go); throw; }
         }
@@ -35,7 +35,7 @@ namespace RavenfieldController
 
             // ---- our look
             var body = Empty("body", root, new Vector3(0f, -s.Under, 0f)); var near = new List<Renderer>(); var far = new List<Renderer>(); Transform top = null, tip = null;
-            foreach (var n in new[] { "hull", "grilles", "grilles_burnt", "spare" }.Concat(s.Extras)) near.Add(Hang(s, n, body, Vector3.zero)); if (s.Cover) { near.Add(Hang(s, "cover", body, Vector3.zero)); far.Add(Hang(s, "far_cover", body, Vector3.zero)); } body.Find("Reloaded grilles_burnt").gameObject.SetActive(false); far.Add(Hang(s, "far_hull", body, Vector3.zero)); if (s.Rear != null) for (int i = 0; i < s.Rear.Length; i++) near.Add(Hang(s, "rear" + i, body, V(s.Rear[i])));
+            foreach (var n in new[] { "hull", "grilles", "grilles_burnt", "spare" }.Concat(s.Extras)) near.Add(Hang(s, n, body, Vector3.zero)); Kitted(s, v, body, near, far); if (s.Cover) { near.Add(Hang(s, "cover", body, Vector3.zero)); far.Add(Hang(s, "far_cover", body, Vector3.zero)); } body.Find("Reloaded grilles_burnt").gameObject.SetActive(false); far.Add(Hang(s, "far_hull", body, Vector3.zero)); if (s.Rear != null) for (int i = 0; i < s.Rear.Length; i++) near.Add(Hang(s, "rear" + i, body, V(s.Rear[i])));
             for (int i = 0; i < s.Panes; i++) { var g = Hang(s, "glass" + i, body, Vector3.zero, "pane" + i); if (clear != null) g.sharedMaterial = clear; near.Add(g); }
 
             // Its wheels and their springs where ours are; more axles than two get copies. Ours hang under what the game turns and steers.
@@ -47,8 +47,11 @@ namespace RavenfieldController
             for (int i = 0; i < axles * 2; i++)
             {
                 var w = wheelOf[i]; bool left = i < axles; string side = left ? "L" : "R"; var z = s.WheelAt(i); w.suspensionAcceleration *= 2f / axles * (s.Carry != null ? s.Carry[i % axles] : 1f); w.suspensionDrag *= s.Damping; w.suspensionHeight = s.Spring; w.wheelRadius = s.WheelR; if (i % axles > 0 && i % axles < s.Steered) w.turnAngle *= .62f; w.transform.localPosition = new Vector3(z.X, -s.Under + Rest * (w.suspensionHeight + s.WheelR) - w.suspensionHeight, z.Z);
+                if (s.Tracked) { w.name = "Track spring " + i; w.rotate = false; w.turnAngle = 0f; Empty("wheel" + i, w.transform, Vector3.zero); continue; }      // only a spring: the track hangs on its axle, see OwnTracked
                 foreach (var n in new[] { "wheel", "hub" }) { var r = Hang(s, n + side, w.wheelModel, Vector3.zero, n + i); r.transform.rotation = Quaternion.identity; near.Add(r); }
             }
+
+            if (s.Tracked) OnFour(s, body, near);
 
             // ---- seats: driver, gunner, the others. The game's jeep has two more in the back, switched off.
             var seats = v.seats.Where(x => x != (gun ? v.seats[1] : null)).ToList(); foreach (var n in new[] { "Back Seat", "Back Seat 2" }) { var t = root.Find(n); var x = t != null ? t.GetComponent<Seat>() : null; if (x != null && !seats.Contains(x)) seats.Add(x); }
@@ -70,6 +73,8 @@ namespace RavenfieldController
             {
                 top = OpenGun(s, v, turret, root, at, near, far, clear);
             }
+            else if (s.RoofGunMount != null) top = TubeGun(s, v, root, at, near, far);
+            for (int i = 0; i < s.BedGuns.Length; i++) BedGun(s, v, i, root, at, near, far);
             if (s.MainGun != null)
             {
                 var seat = UnityEngine.Object.Instantiate((v.seats.Count > 1 ? v.seats[v.seats.Count - 1] : seats[1]).gameObject, root).GetComponent<Seat>(); seat.gameObject.SetActive(true); seat.name = "Gunner Seat"; seat.transform.position = at(s.RoofGunner); seat.transform.rotation = Quaternion.identity; v.seats.Insert(1, seat);
@@ -84,8 +89,8 @@ namespace RavenfieldController
 
             // Smoke over the engine; the jeep never burns, so the fire is the tank's.
             Burns(s, v, root, at);
-            if (s.Rockets) go.AddComponent<OwnGrad>().Id = s.Id; else go.AddComponent<OwnCar>().Id = s.Id;
-            Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
+            if (s.Rockets) go.AddComponent<OwnGrad>().Id = s.Key; else if (s.Tracked) go.AddComponent<OwnTracked>().Id = s.Key; else go.AddComponent<OwnCar>().Id = s.Key;
+            Plugin.Log.LogInfo("[Vehicles] " + s.Name + (s.Build != null ? " (" + s.Key + ")" : "") + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
         }
         // The steering wheel: ours turns with the game's, and the driver's hands are on our rim: the jeep's leans 45 degrees and is .227 m wide from the middle. `theirs`: how wide the game's is.
         static Renderer HandsOn(VehicleSpec s, Vehicle v, Transform wheel, Func<P3, Vector3> at, float theirs = VehicleSpec.RimUsual)
@@ -99,7 +104,7 @@ namespace RavenfieldController
         {
             var seat = v.seats[1]; foreach (var m in seat.GetComponents<MonoBehaviour>()) if (m != null && !(m is Seat)) UnityEngine.Object.DestroyImmediate(m);      // it followed the game's gun; ours carries it along
             var eyes = seat.camera; var idle = Mounts.Find(turret.transform, "Camera Idle"); var aim = Mounts.Find(turret.transform, "Camera Aim"); var rig = eyes != null ? eyes.transform.parent : null; seat.camera = null;      // the game moves its camera between those two places: we move the places
-            RoofGun(s, v, turret, root, at, null, s.Ring); seat.camera = eyes; seat.exitOffset = new Vector3(s.Wide / 2f + .6f, 0f, 0f); turret.clampX.enabled = s.Aside > 0f; turret.clampX.min = -s.Aside; turret.clampX.max = s.Aside; turret.clampY.min = -s.GunUp; turret.clampY.max = s.GunDown;
+            RoofGun(s, v, turret, root, at, null, s.Ring); seat.camera = eyes; seat.exitOffset = new Vector3(s.Wide / 2f + .6f, Mathf.Min(0f, 1f - s.RoofGunner.Y), 0f); turret.clampX.enabled = s.Aside > 0f; turret.clampX.min = -s.Aside; turret.clampX.max = s.Aside; turret.clampY.min = -s.GunUp; turret.clampY.max = s.GunDown;
             var use = seat.GetComponent<BoxCollider>(); if (use != null) { use.center = new Vector3(0f, .9f, 0f); use.size = new Vector3(1f, 1.8f, .9f); }
             var mount = MountSpec.All.First(x => x.Id == s.RoofGunMount); var hold = Mounts.Find(turret.pitchTransform, Mounts.Hold); var eye = hold.TransformPoint(new Vector3(0f, mount.SightY, mount.EyeZ));
             if (aim != null) { aim.SetParent(turret.pitchTransform, false); aim.position = eye; aim.rotation = Quaternion.identity; }
@@ -109,6 +114,7 @@ namespace RavenfieldController
             if (s.Below) GunnerBelow(s, v, seat, turret, at, idle, aim, rig);
 
             var top = Empty("turret", turret.bearingTransform, Vector3.zero); top.position = new Vector3(at(s.Ring).x, -s.Under, at(s.Ring).z); near.Add(Hang(s, "turret", top, Vector3.zero)); far.Add(Hang(s, "far_turret", top, Vector3.zero)); var port = Hang(s, "port", top, Vector3.zero); if (port != null && clear != null) port.sharedMaterial = clear; near.Add(port);
+            foreach (var n in s.KitTop) near.Add(Hang(s, "+" + n, top, Vector3.zero)); if (s.Shield != null) near.Add(Hang(s, "+" + s.Shield, turret.pitchTransform, new Vector3(0f, mount.Bore, 0f)));      // the gun's own shield tips with it
             return top;
         }
         // Smoke and fire where its engine is.
@@ -152,9 +158,9 @@ namespace RavenfieldController
         protected virtual void Awake()
         {
             Start_(); int n = State.Wheel.Length; var over = body.Find("Reloaded " + VehicleSpec.Periscopes); scopes = over != null ? over.GetComponent<Renderer>() : null; springs = new CarWheel[n]; wheels = new GameObject[n]; foreach (var w in GetComponentsInChildren<CarWheel>(true)) for (int i = 0; i < n; i++) { var t = Mounts.Find(w.transform, "Reloaded wheel" + i); if (t != null) { springs[i] = w; wheels[i] = t.gameObject; } }
-            var x = body.Find("Reloaded spare"); spare = x != null ? x.gameObject : null; x = transform.Find("Windshield Shatter Effect"); shatter = x != null ? x.gameObject : null; FindRear(); if (s.Manned) turn = ((MountedStabilizedTurret)v.seats[1].weapons[0]).bearingTransform; if (turn != null) gunOut = v.seats[1].exitOffset;
+            var x = body.Find("Reloaded spare"); spare = x != null ? x.gameObject : null; x = transform.Find("Windshield Shatter Effect"); shatter = x != null ? x.gameObject : null; FindRear(); if (s.Manned) turn = ((MountedStabilizedTurret)v.seats[1].weapons[0]).bearingTransform; int first = s.Manned ? 1 : 0; guns = v.seats.Where((q, k) => k == first && first == 1 || k > first && k <= first + s.BedGuns.Length).ToArray(); gunOut = guns.Select(q => q.exitOffset).ToArray();
         }
-        Vector3 gunOut; Renderer scopes;
+        Seat[] guns = new Seat[0]; Vector3[] gunOut; Renderer scopes; bool caged;      // guns: the places that turn with a gun
         static readonly System.Reflection.FieldInfo inAir = AccessTools.Field(typeof(ArcadeCar), "centerOfMassAir"), onGround = AccessTools.Field(typeof(ArcadeCar), "centerOfMassGrounded");
         // The game reads where the weight is when the car appears, so this comes after it.
         protected void Weigh(Vector3 inTheAir, Vector3 grounded) { if (car == null || inAir == null || onGround == null) return; inAir.SetValue(car, inTheAir); onGround.SetValue(car, grounded); v.rigidbody.centerOfMass = inTheAir; }
@@ -165,7 +171,7 @@ namespace RavenfieldController
         // Every second truck drives without its canvas.
         protected virtual void Start()
         {
-            Balance(); if (!s.Cover || UnityEngine.Random.value < .5f) return; foreach (Transform t in body) if (t.name.StartsWith("Reloaded cover") || t.name == "Reloaded far_cover") t.gameObject.SetActive(false);
+            Balance(); if (!s.Cover || s.CoverStays || UnityEngine.Random.value < .5f) return; foreach (Transform t in body) if (t.name.StartsWith("Reloaded cover") || t.name == "Reloaded far_cover") t.gameObject.SetActive(false);
         }
         protected virtual void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
 
@@ -176,7 +182,7 @@ namespace RavenfieldController
         // A bullet at one of its boxes: true = it goes on through it.
         internal override bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
-            if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
+            if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b != null && VehicleSpec.IsCage(b.Name) && kind <= VehicleShot.Heavy) return true; if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
             bool first = !Again(p); var info = InfoOf(p, hit, way); if (b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info); if (!first) return true;
             Count(p, hit, way, kind, info);
             if (v.IsDamagedByRating(p.armorDamage)) { frame = Time.frameCount; v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Projectile, p.killCredit, p.sourceWeapon) { healthDamage = p.Damage() * v.GetDamageMultiplier(p.armorDamage), point = hit.point, direction = way }); }
@@ -186,8 +192,9 @@ namespace RavenfieldController
         // The game is about to let it burst or stop here.
         internal override void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
-            if (dead || v.dead) return; frame = Time.frameCount; times = 1f; bool small = kind <= VehicleShot.Heavy; if (small && Again(p)) { times = 0f; return; }      // counted where it came in
+            if (dead || v.dead) return; frame = Time.frameCount; times = 1f; caged = false; bool small = kind <= VehicleShot.Heavy; if (small && Again(p)) { times = 0f; return; }      // counted where it came in
             var b = BoxOf(hit.collider); if (small && (b == null || b.Thin > 0 || !b.Pass || b.On != VehicleOn.Hull)) { if (s.Plates) times = 0f; return; }      // the metal stopped it; only the engine and the wheels are open to it
+            if (b != null && kind == VehicleShot.Rocket && VehicleSpec.IsCage(b.Name) && UnityEngine.Random.value < s.CageBreaks) { caged = true; times = VehicleSpec.Caged; Tell("Rocket broke on the cage", InfoOf(p, hit, way), ""); return; }
             var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info); if (b != null && b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info);
         }
 
@@ -201,7 +208,7 @@ namespace RavenfieldController
         internal override void Damaged(ref DamageInfo info)
         {
             if (dead || v.dead) return; bool now = frame == Time.frameCount;
-            if (info.type == DamageInfo.DamageSourceType.Projectile) { if (now) info.healthDamage *= times; return; }
+            if (info.type == DamageInfo.DamageSourceType.Projectile || caged && now && info.type == DamageInfo.DamageSourceType.Explosion) { if (now) info.healthDamage *= times; return; }
             bool mine = info.type == DamageInfo.DamageSourceType.StickyExplosive; if (!mine && (info.type != DamageInfo.DamageSourceType.Explosion || now || info.healthDamage < 100f)) return;
             var wheel = s.BlastTakes(P(body.InverseTransformPoint(OwnVehicles.LastExplosion)), mine ? 3f : .6f); if (wheel != VehiclePart.None) Break(wheel, State.Wear(wheel, VehicleShot.Shell, Time.time), info);
         }
@@ -230,13 +237,13 @@ namespace RavenfieldController
         protected virtual void Off_(int i)
         {
             var w = wheels[i]; if (w == null) return; w.SetActive(false); springs[i].wheelRadius = s.HubR; Ground(i, false);
-            FlyingPart.Throw(w.GetComponent<MeshFilter>().sharedMesh, GunKit.LoosePaint(s.Model), w.transform, v.Velocity() + body.right * (i < s.Axles.Length ? -1f : 1f) * UnityEngine.Random.Range(2f, 4f) + Vector3.up * UnityEngine.Random.Range(2f, 4f));
+            FlyingPart.Throw(w.GetComponent<MeshFilter>().sharedMesh, OwnVehicles.Look(s), w.transform, v.Velocity() + body.right * (i < s.Axles.Length ? -1f : 1f) * UnityEngine.Random.Range(2f, 4f) + Vector3.up * UnityEngine.Random.Range(2f, 4f));
         }
         string Yours_ { get { return s.Boat ? "Your boat: " : "Your car: "; } }
-        void Ground(int i, bool on) { var t = body.Find("Reloaded wheel box" + i); if (t != null) t.GetComponent<Collider>().enabled = on; }
+        protected virtual void Ground(int i, bool on) { var t = body.Find("Reloaded wheel box" + i); if (t != null) t.GetComponent<Collider>().enabled = on; }
         protected override void Mended(VehiclePart p)
         {
-            if (!VehicleSpec.IsWheel(p)) return; int i = p - VehiclePart.Wheel0; if (wheels[i] == null) return; wheels[i].SetActive(true); springs[i].wheelRadius = s.WheelR; Ground(i, true); if (spare != null) spare.SetActive(false);      // the first one is the spare
+            if (!VehicleSpec.IsWheel(p)) return; int i = p - VehiclePart.Wheel0; if (wheels[i] == null) return; wheels[i].SetActive(true); springs[i].wheelRadius = s.WheelR; Ground(i, true); if (spare != null) spare.SetActive(false); if (s.FirstWheel < VehicleState.RepairSeconds) { var at = body.Find("Reloaded spare box"); if (at != null) at.gameObject.SetActive(false); }      // the first one is the spare
         }
 
         // ---------- each frame ----------
@@ -247,7 +254,7 @@ namespace RavenfieldController
             {
                 if (scopes != null) { var me = LocalPlayer.actor; bool inside = !v.dead && me != null && !me.dead && me.seat == v.seats[0] && LocalPlayer.controller != null && !LocalPlayer.controller.UseThirdPersonVehicleCamera(); if (scopes.enabled == inside) scopes.enabled = !inside; }
                 if (v.dead) { if (!wreck) Wreck(); return; } float now = Time.time; Tend(v.HasDriver(), now - MechanicAt < 3f, Stands, now); if (v.dead) return;
-                float go = State.Drives(now) ? State.Pace : 0f; Drive(go, State.Steers); Smoke(); if (rear.Length > 0) Doors(now); if (turn != null) { var g = v.seats[1]; g.exitOffset = Quaternion.Inverse(g.transform.rotation) * body.rotation * gunOut; }      // he gets out beside the car wherever the gun points
+                float go = State.Drives(now) ? State.Pace : 0f; Drive(go, State.Steers); Smoke(); if (rear.Length > 0) Doors(now); for (int i = 0; i < guns.Length; i++) guns[i].exitOffset = Quaternion.Inverse(guns[i].transform.rotation) * body.rotation * gunOut[i];      // he gets out beside the car wherever the gun points
             }
             catch (Exception e) { Off(e); }
         }
