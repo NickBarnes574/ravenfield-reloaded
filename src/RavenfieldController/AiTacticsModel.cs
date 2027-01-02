@@ -19,10 +19,11 @@ namespace RavenfieldController
         public const float ReactMin = 0.7f, ReactMax = 1.8f;                         // kill the witness in this time and nobody knows
         public const float LookToward = 20f;                                         // they search this far toward where the shot seemed to come from
         public const float LookError = 35f;                                          // degrees they can be wrong about that
-        public static bool Witness(float distance, float facing, bool clear, bool night)
+        // quiet: he sank down without a sound (the knife), so only eyes count.
+        public static bool Witness(float distance, float facing, bool clear, bool night, bool quiet = false)
         {
             if (!clear) return false;
-            return distance <= WitnessNear || (distance <= (night ? WitnessNight : WitnessDay) && facing >= WitnessFov);
+            return (!quiet && distance <= WitnessNear) || (distance <= (night ? WitnessNight : WitnessDay) && facing >= WitnessFov);
         }
 
         // ---------- gunners hear people close to them ----------

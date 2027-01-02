@@ -46,7 +46,7 @@ namespace RavenfieldController
             {
                 case "bradley": case "bmp2": return "vehicle-ifv";
                 case "shilka": return "vehicle-light-tank";      // tracks, a turret and guns, nobody in the back
-                case "lmtv": case "ural": return "vehicle-transport-truck";
+                case "lmtv": case "ural": case "grad": return "vehicle-transport-truck";
             }
             switch (Kind(s))
             {

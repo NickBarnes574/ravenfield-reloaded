@@ -743,3 +743,25 @@ Item 2 of the remaining things of 2 Jan 2027 (approved by Nick): our own M18 smo
 To check in the game (`GUNLAB=kit`): each in the hand, the pin coming out, the lever, the yellow one, bags landing upright and open with the medic bag's pockets to the thrower, the tool box beside a jeep and gone after 15 s, colors in the sun, the four on the loadout screen and in the lists. On one of our maps: soldiers' bags and smoke, and the mechanic's box.
 
 Status: Built, Automated-test verified. Untested in game.
+
+## The Ka-Bar
+
+Item 10 of the remaining things of 2 Jan 2027 (approved by Nick): a knife for quiet kills up close.
+
+| File | What |
+| --- | --- |
+| `assets/weapons/kabar.bin`, `assets/art/kabar.png` | the knife (our own shape, 2,600 triangles, colors of its own) and its picture. Written by `knife.py`, `expknife.py`, then `fixfaces.py`; pictures by `picknife.py`, `sheetknife.py` |
+| `Knife.cs` | the stab in place of the game's kick, the arm, the prompt |
+| `KnifeModel.cs` | reach, damage, who counts as unaware, the arm's movement (pure, `tests/KnifeTests.cs`) |
+
+- **Control**: the kick button, R3 or the key bound to Kick. An enemy right in front of you (2.1 m, 40 degrees to each side): a stab. Nobody there: the game's kick, as before. The knife is always on you and takes no slot. Like the kick it works on foot, not lying down and not while reloading.
+- **One stab is enough** for someone who isn't alert and hasn't spotted you, whoever has his back to you (70 degrees to each side), and whoever lies on the ground. The prompt "Knife" shows when that is so. Anyone else loses 70 health and falls over; the second stab kills. Attack dogs die at once.
+- **Quiet**: it doesn't count as a loud shot, and in Spec Ops soldiers near a man killed quietly no longer hear him fall (`AiTactics`). Those who see it still raise the alarm.
+- Your gun is out of sight for 0.6 s while a copy of the game's own right arm, in your soldier's sleeves, makes the stab. We move the arm ourselves (`KnifeModel.Pose`, looked at in `fpstab.py`): in the game's own "Sword Stab" a knife is hidden behind the hands.
+- The sounds are borrowed from the game's sword, or its wrench. Kills count as Ka-Bar in the Service Record.
+- Single player only, off with `Game.CustomGuns`: then the button only kicks. Soldiers don't use it.
+- The rules, numbers and the button are our choices.
+
+To check in the game (`GUNLAB=knife`): the arm and knife in all stages with nothing of the game's leg or your gun in the picture, the gun back afterwards, one stab from behind, two from the front, the second man with his back turned not alert, the kick with nobody there. By hand: the prompt, both sounds, R3 in third person, a dog, a gunner at a mounted gun, switching weapons during a stab.
+
+Status: Built, Automated-test verified. Untested in game.

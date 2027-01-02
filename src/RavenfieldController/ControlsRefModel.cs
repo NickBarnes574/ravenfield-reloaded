@@ -95,7 +95,7 @@ namespace RavenfieldController
                     l.Add(new KbRow("Fire", "Fire"));
                     l.Add(new KbRow("Reload", "Reload"));
                     l.Add(new KbRow("Use / get in", "Use"));
-                    l.Add(new KbRow("Kick", "Kick"));
+                    l.Add(new KbRow("Knife / kick", "Kick"));
                     l.Add(new KbRow("Lean", "Lean~", "Lean"));
                     l.Add(new KbRow("Next / previous weapon", "NextWeapon", "PreviousWeapon"));
                     l.Add(new KbRow("Weapon slots", "Weapon1", "Weapon2", "Weapon3", "Weapon4", "Weapon5"));

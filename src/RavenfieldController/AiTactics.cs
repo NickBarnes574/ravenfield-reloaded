@@ -407,7 +407,7 @@ namespace RavenfieldController
                 if (ai == null || ai.squad == null || Theirs(ai.squad) || told.Contains(ai.squad)) continue;
                 float last; if (mourned.TryGetValue(ai.squad, out last) && t - last < 20f) continue;
                 var eye = w.CenterPosition() + Vector3.up * 0.5f; var to = body - eye;
-                if (!M.Witness(to.magnitude, Vector3.Dot(to.normalized, ai.FacingDirection()), !Physics.Linecast(eye, body + Vector3.up * 0.3f, SightMask), night)) continue;
+                if (!M.Witness(to.magnitude, Vector3.Dot(to.normalized, ai.FacingDirection()), !Physics.Linecast(eye, body + Vector3.up * 0.3f, SightMask), night, Knife.Quietly(a))) continue;
                 told.Add(ai.squad);
                 fallen.Add(new Fallen { Witness = ai, Squad = ai.squad, Body = body, Spot = body + dir * M.LookToward, At = t + Rand(M.ReactMin, M.ReactMax) });
                 if (dir != Vector3.zero) suspected[ai.squad] = dir;

@@ -841,7 +841,7 @@ namespace RavenfieldController
         // ================================================================ every frame (Plugin.LateUpdate, after the animations)
         public static void Tick()
         {
-            TorchForMatch(); EmptyTubes.Tick(); Gadgets.Tick(); SquadKit.Tick(); Flashbang.Tick(); Watch(); if (guns.Count == 0) return;
+            TorchForMatch(); EmptyTubes.Tick(); Gadgets.Tick(); SquadKit.Tick(); Knife.Tick(); Flashbang.Tick(); Watch(); if (guns.Count == 0) return;
             if (guns.Keys.Any(w => w == null)) foreach (var w in guns.Keys.Where(w => w == null).ToList()) { Drop(guns[w]); guns.Remove(w); }
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)
