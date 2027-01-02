@@ -232,6 +232,7 @@ namespace RavenfieldController
                 var cp = CameraSettings.Of(seat.vehicle);
                 pos = parPos + (pos - parPos) * cp.ThirdDistance;
 
+                if (Riding.Apply(cam, seat)) { ResetZoom(); return; }      // a motorcycle has its own camera: the right stick leans
                 if (ModernFlight.Active) ModernFlight.ApplyCamera(cam, seat);
                 else if (TankControls.WantsCamera(air)) TankControls.Apply(cam, seat, pos, rot);
                 else if (Plugin.Instance.SmoothChaseCamera) { SmoothChase(cam, seat, air, scripted, par, pos, rot); SmoothZoom(cam); }

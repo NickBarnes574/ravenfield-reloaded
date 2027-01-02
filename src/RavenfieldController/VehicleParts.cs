@@ -198,7 +198,7 @@ namespace RavenfieldController
             TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
-        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Grad, Stryker, Btr80, Shilka, M163, BlackHawk, Huey, Apache, Cobra, Mi24, LittleBird, Mi17, Titan, A1, Bl680, Socr }); } }      // not a field: the cars' file may be set up after this one
+        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Grad, Stryker, Btr80, Shilka, M163, BlackHawk, Huey, Apache, Cobra, Mi24, LittleBird, Mi17, Titan, A1, DirtBike, Bl680, Socr }); } }      // not a field: the cars' file may be set up after this one
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 
@@ -212,7 +212,7 @@ namespace RavenfieldController
         public VehicleState(VehicleSpec s) { Spec = s; Glass = new bool[Math.Max(s.Windows.Length, s.Panes)]; Wheel = new bool[s.WheelCount]; worn = new float[Math.Max(SledTrack + 1, Wheel.Length)]; Men = s.Crew; DriverAt = GunnerAt = -1f; }
 
         public bool Track { get { return TrackL || TrackR; } }
-        public bool Drives(float now) { return !Track && (Spec.Sled || Spec.Boat && !Spec.Jets || WheelsOff == 0 || WheelsOff * 2 < Wheel.Length || Spec.Jets && WheelsOff == 1) && !Engine && Men > 0 && now >= DriverAt; }
+        public bool Drives(float now) { return !Track && (Spec.Bike != null ? BikePace > 0f : Spec.Sled || Spec.Boat && !Spec.Jets || WheelsOff == 0 || WheelsOff * 2 < Wheel.Length || Spec.Jets && WheelsOff == 1) && !Engine && Men > 0 && now >= DriverAt; }
         // One man alone drives; the gun needs a second.
         public bool Shoots(float now) { return !Gun && !Ammo && Men > 1 && now >= GunnerAt; }
         public bool Aims(float now) { return Men > 1 && now >= GunnerAt; }

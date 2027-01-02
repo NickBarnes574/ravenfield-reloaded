@@ -198,6 +198,7 @@ namespace RavenfieldController
                     S("Vehicles.PlaneControls", "Plane controls"),
                     S("Vehicles.HelicopterControls", "Helicopter controls"),
                     S("Vehicles.LandVehicleControls", "Ground vehicle controls"),
+                    S("Vehicles.RidingHelp", "Riding help (motorcycles)"),
                     S("Vehicles.InvertFlightPitch", "Invert flight pitch"),
                     X("vehicles", "Advanced vehicle tuning"),
                     A("vehicles", "Vehicles.PlaneAssistStrength", "Plane assist strength"),

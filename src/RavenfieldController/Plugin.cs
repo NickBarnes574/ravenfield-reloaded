@@ -176,6 +176,7 @@ namespace RavenfieldController
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("How far the car and tank camera sits from the vehicle. 1 = normal, lower = closer. Applies instantly.", new AcceptableValueRange<float>(0.5f, 3f)));
             landCamHeight = Config.Bind("Vehicles", "LandCameraHeight", 1.2f, new ConfigDescription("War Thunder mode: how high above the vehicle's roof the camera aims, in metres. Higher keeps the vehicle further below the reticle.", new AcceptableValueRange<float>(0f, 4f)));
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
+            Riding.Bind(Config);
             turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("War Thunder mode: how fast the turret turns sideways, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
             turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("War Thunder mode: how fast the gun moves up and down, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));
             aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Controller only: Ravenfield's own Toggle Aim now applies to the keyboard and mouse.");
@@ -446,6 +447,7 @@ namespace RavenfieldController
 
         void Map()
         {
+            Riding.Stick = Vector2.zero;
             if (!Pad.Connected || Pad.Interrupted) CancelView(Pad.Connected ? "focus lost" : "no controller");
             if (!Pad.Connected) return;
             if (MenuNav.MenuMode)
@@ -486,6 +488,8 @@ namespace RavenfieldController
             }
             else AimHeld = LtFree;
             ltWasHeld = LtFree;
+            bool riding = Riding.Yours != null;      // a motorcycle: the triggers are gas and brakes, the right stick leans (Riding.cs)
+            if (riding) { AimHeld = false; aimLatched = false; }
             float dt = Time.unscaledDeltaTime;
             // UX-05c: hold timers run on the wall clock (summed frame deltas ran about half speed on the Proton laptop,
             // 0.85.0.1 trace). Aim and look speeds keep the frame delta.
@@ -526,6 +530,12 @@ namespace RavenfieldController
                 Set(KB.CarThrottle, ls.y);
             }
 
+            if (riding)
+            {
+                TankControls.ResetDriving(); Set(KB.CarSteer, -ls.x); Set(KB.CarThrottle, Pad.LeftTrigger > .08f ? -Pad.LeftTrigger : Pad.RightTrigger > .08f ? Pad.RightTrigger : 0f);
+                if (!Pad.Held(Btn.RB)) { Riding.Stick = rs; Set(KB.AimX, 0f); Set(KB.AimY, 0f); LookDegrees = Vector2.zero; }
+            }
+
             // Aircraft: left stick = throttle + yaw, right stick = pitch + roll.
             // Added straight to the game's helicopter/plane input vector (yaw, throttle, roll, pitch)
             // rather than through key binds, so mouse-bound flight axes and zoom don't scale it to zero.
@@ -554,7 +564,7 @@ namespace RavenfieldController
             // D-pad right on foot is the PDA and its beacon (Pda.Tick; Nick 26 Dec: the D-pad no longer leans, the keyboard still does).
 
             // Triggers and buttons.
-            SetB(KB.Fire, RtFree);
+            SetB(KB.Fire, RtFree && !riding);
             if (!PadToggleSync.Drive(PadToggleSync.Aim, OptionToggle.Id.ToggleAim, AimHeld)) SetB(KB.Aim, AimHeld);
             SetB(KB.Jump, Pad.Held(Btn.A));
 

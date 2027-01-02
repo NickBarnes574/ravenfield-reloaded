@@ -88,7 +88,7 @@ namespace RavenfieldController
         // ---------- the prefab ----------
         static GameObject Make(VehicleSpec s)
         {
-            if (s.Sled) return MakeSled(s); if (s.Boat) return MakeBoat(s); if (s.Car) return MakeCar(s); if (s.Heli != null) return MakeHeli(s);
+            if (s.Bike != null) return MakeBike(s); if (s.Sled) return MakeSled(s); if (s.Boat) return MakeBoat(s); if (s.Car) return MakeCar(s); if (s.Heli != null) return MakeHeli(s);
             var from = s.Carrier ? GameApc() : ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Tank]; if (!s.Carrier && !Theirs(from)) throw new Exception("another kind of tank: " + (from != null ? from.name : "none"));
             var go = GunKit.CopyRound(from, s.Name); go.name = "Reloaded " + s.Name; go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity;      // kept switched off; at zero, so that places in the world are places on the tank
             try { Dress(s, go); return go; } catch { UnityEngine.Object.DestroyImmediate(go); throw; }
