@@ -51,7 +51,7 @@ namespace RavenfieldController
         };
 
         // ---------- yours: the AH-6 Little Bird ----------
-        // Small, quick and without doors: the pilot fires two fixed miniguns and two seven-tube pods, the copilot beside him can take over. One engine behind the cabin, a small tank under it.
+        // Small, quick and without doors: the pilot fires two fixed miniguns and two seven-tube pods, the copilot beside him has a screen for the camera under the nose and two guided missiles, and can take over. One engine behind the cabin, a small tank under it.
         static VehicleZone[] LittleBirdZones()
         {
             return new[]
@@ -67,7 +67,7 @@ namespace RavenfieldController
             {
                 Skin("nose", -.45f, .45f, .42f, .8f, 1.2f, 2f), Skin("nose post", -.09f, .09f, .8f, 1.44f, 1.86f, 2.05f), Skin("floor", -.66f, .66f, .4f, .54f, -1f, 1.25f), Skin("roof", -.5f, .5f, 1.93f, 2.05f, -.9f, .49f), Skin("rear", -.6f, .6f, .5f, 1.93f, -1.72f, -.78f),
                 Skin("post L", -.71f, -.6f, .54f, 1.9f, .02f, .24f), Skin("post R", .6f, .71f, .54f, 1.9f, .02f, .24f), Skin("doghouse", -.25f, .25f, 2.05f, 2.28f, -1.3f, .3f), Skin("boom", -.24f, .24f, 1.2f, 1.84f, -2.4f, -1.72f), Skin("boom end", -.1f, .1f, 1.4f, 1.64f, -5f, -2.4f),
-                Skin("fin", -.06f, .06f, .85f, 2.6f, -4.95f, -4.5f, -12f), Skin("tailplane", -.84f, .84f, 2.54f, 2.64f, -4.98f, -4.62f), new VehicleBox("pod L", VehicleOn.Hull, -1.37f, -1.11f, .5f, .77f, -.6f, 1.06f, thin: 1), new VehicleBox("pod R", VehicleOn.Hull, 1.11f, 1.37f, .5f, .77f, -.6f, 1.06f, thin: 1),
+                Skin("fin", -.06f, .06f, .85f, 2.6f, -4.95f, -4.5f, -12f), Skin("tailplane", -.84f, .84f, 2.54f, 2.64f, -4.98f, -4.62f), new VehicleBox("pod L", VehicleOn.Hull, -1.37f, -1.11f, .5f, .77f, -.6f, 1.06f, thin: 1), new VehicleBox("missile pod L", VehicleOn.Hull, -1.67f, -1.41f, .45f, .71f, -.62f, 1f, thin: 1), new VehicleBox("missile pod R", VehicleOn.Hull, 1.41f, 1.67f, .45f, .71f, -.62f, 1f, thin: 1), new VehicleBox("pod R", VehicleOn.Hull, 1.11f, 1.37f, .5f, .77f, -.6f, 1.06f, thin: 1),
                 Skin("mast", -.25f, .25f, 2.28f, 2.78f, -.25f, .25f, 0f, true), Skin("tail rotor", -.4f, -.16f, 1.35f, 1.72f, -5.07f, -4.69f, 0f, true), Skin("open L", -.71f, -.62f, .56f, 1.88f, .25f, 1.2f, 0f, true), Skin("open R", .62f, .71f, .56f, 1.88f, .25f, 1.2f, 0f, true),
                 Skin("glass0", -.36f, .36f, 1.9f, 2.02f, .5f, .88f, 0f, true), Skin("glass1", -.51f, -.1f, .81f, 1.41f, 1.61f, 1.99f, 0f, true), Skin("glass2", .1f, .51f, .81f, 1.41f, 1.61f, 1.99f, 0f, true), Skin("glass3", -.48f, -.03f, 1.46f, 1.94f, .97f, 1.85f, 0f, true), Skin("glass4", .03f, .48f, 1.46f, 1.94f, .97f, 1.85f, 0f, true),
             };
@@ -80,6 +80,8 @@ namespace RavenfieldController
                 Crew = new[] { VehiclePart.Driver, VehiclePart.Copilot }, Seats = new[] { new P3(.335f, .97f, .67f), new P3(-.335f, .97f, .67f) }, SeatTurn = new[] { 0f, 0f },
                 PilotEye = new P3(.335f, 1.66f, .76f), SecondEye = new P3(-.335f, 1.66f, .76f), Hub = new P3(0f, 2.43f, 0f), TailHub = new P3(-.25f, 1.535f, -4.88f), RotorR = 4.19f, TailR = .775f, FuelFire = new P3(0f, .7f, 0f),
                 Gear = new[] { 1.1f, .2f, 2.2f, -.4f, .2f, 2.2f }, Agile = 5.5f, Attack = true, Pods = new[] { new P3(1.24f, .635f, 1.15f), new P3(-1.24f, .635f, 1.15f) }, FixedGuns = new[] { new P3(.93f, .635f, 1.15f), new P3(-.93f, .635f, 1.15f) },
+                NoseGun = new HeliNose { Who = VehiclePart.Copilot, Turns = new P3(0f, .465f, 1.81f), At = new P3(0f, .465f, 1.81f), Sight = new P3(0f, .465f, 1.81f), Ahead = .25f, Muzzle = .5f, Aside = 45f, Up = 12f, Down = 60f, Speed = 90f, Screen = new[] { new P3(-.4715f, 1.3808f, 1.2624f), new P3(-.2718f, 1.3782f, 1.2726f), new P3(-.2718f, 1.5238f, 1.3089f), new P3(-.4715f, 1.5263f, 1.2987f) } },
+                Missiles = new HeliMissiles { Name = "AGM-114 HELLFIRE", At = new[] { new P3(1.54f, .58f, .2f), new P3(-1.54f, .58f, .2f) } },      // one outside each rocket pod: two is what the real AH-6M is listed with
             },
         };
     }
