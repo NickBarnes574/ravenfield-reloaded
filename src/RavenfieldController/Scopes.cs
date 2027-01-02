@@ -170,7 +170,7 @@ namespace RavenfieldController
             static bool Next(Actor __instance) { return Takes(__instance); }
             [HarmonyPrefix, HarmonyPatch(typeof(Actor), "PreviousWeapon")]
             static bool Previous(Actor __instance) { return Takes(__instance); }
-            static bool Takes(Actor a) { return a.aiControlled || !TakesWheel; }
+            static bool Takes(Actor a) { return a.aiControlled || !TakesWheel && !VehicleSights.TakesWheel; }
 
             // The game's own keys for the next and previous scope setting.
             [HarmonyPrefix, HarmonyPatch(typeof(Weapon), "NextSightMode")]

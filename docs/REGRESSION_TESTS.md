@@ -1186,3 +1186,17 @@ Death (Hud > DeathCard on):
 - [ ] Mounted gun and roof gun: the same marks. First person, cars without a gun, planes and helicopters as the pilot: as before.
 - [ ] Settings > reticles: the preview shows both marks; other styles of Aim reticle and Gun reticle still draw their old shapes; None hides them.
 
+
+## First person in vehicles (2 Jan 2027, UNTESTED IN GAME)
+
+- [ ] Abrams, first person: wide sight with fine screen lines and a slight curve, not darker than the world around it in third person. The setting "Old screen look of the Abrams' sight" at 0 takes the lines and the curve away.
+- [ ] Hold LT: zooms in smoothly. D-pad up and down or the wheel: 3X, 10X, HEAT; neither changes the seat or the weapon. Let go: 1X. The step is kept until next time.
+- [ ] The turret turns slowly enough at 10X to aim at 300 m; at 1X as fast as before.
+- [ ] Put the amber arrow on a tank at 200 to 400 m and fire: the shell lands there. The shot shakes the sight for a moment, smoke and dust fade, the ring fills.
+- [ ] T-72, Bradley, BMP-2, BTR-80, MT-LB: round sight, each with other things around it. Stryker: flat screen.
+- [ ] HEAT: soldiers and vehicles bright; off again after letting go, in third person and after getting out.
+- [ ] Helicopter as the pilot: none of the game's own displays, horizon level in turns, the winged circle shows where you go, drift line when slow. Lock warnings are still heard. Free look: the marks stay on the world.
+- [ ] Helicopter's gunner: the Abrams' sight without the hull. Door guns, roof guns, tripods: crosshair until you aim. TOW and Kornet: only their own sight.
+- [ ] Get out, die, change seats, switch to third person and back, pause: nothing of the sight is left on the screen, the camera's angle is back to normal.
+- [ ] "Reloaded views inside vehicles" off: the game's own displays are back.
+- [ ] Log: one "[Sights]" line per seat, no "switched off" and no "no tube look".

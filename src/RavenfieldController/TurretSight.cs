@@ -50,6 +50,9 @@ namespace RavenfieldController
             Mark(laid && apart < M.Same ? look : c, k, closed, progress, kind);
         }
 
+        // Alone, where the weapon of an aircraft hits (VehicleSights).
+        public static void DrawMark(Vector2 c, float s, float progress, VehicleWeaponKind kind) { Mark(c, s * Reticles.Size, 0f, progress, kind); }
+
         static void Mark(Vector2 c, float k, float shut, float progress, VehicleWeaponKind kind)
         {
             var tint = Reticles.FootTint; c = Snap(c, k); bool loading = Reticles.ShowsReload && progress < 0.999f;

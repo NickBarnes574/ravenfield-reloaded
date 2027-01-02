@@ -126,7 +126,7 @@ namespace RavenfieldController
 
         // ---------------------------------------------------------------- drawing
         // c, s: screen pixels (or the settings preview's).
-        static void Render(Vector2 c, float s, AimReticleStyle style, CrosshairKind k, float opening, float a)
+        internal static void Render(Vector2 c, float s, AimReticleStyle style, CrosshairKind k, float opening, float a)
         {
             if (style != AimReticleStyle.Modern) { Reticles.DrawFixed(c, s, style, a); return; }
             s *= Reticles.Size; int t = M.Thick(M.Line, s), edge = M.Thick(M.Edge, s), dot = M.Thick(M.Dot, s); if ((dot & 1) != (t & 1)) dot++;

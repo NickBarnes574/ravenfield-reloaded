@@ -369,6 +369,9 @@ namespace RavenfieldController
             return k;
         }
 
+        // What a seat weapon is called, in a sight's letters.
+        public static string NameOf(Weapon w, Weapon seats) { string n = !string.IsNullOrEmpty(w.displayName) ? w.displayName : seats.displayName; return string.IsNullOrEmpty(n) ? "" : n.ToUpperInvariant(); }
+
         // Vehicle health bar and ammo count beside the gun reticle.
         public static void DrawStatus(Vector2 c, float scale, Vehicle v, Weapon w)
         {

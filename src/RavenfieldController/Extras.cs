@@ -391,6 +391,18 @@ namespace RavenfieldController
             cam.transform.SetPositionAndRotation(pos, frame * relRot);
         }
 
+        // What a gun would hit, without your own vehicle. Nothing there: the point that far ahead, and nearest = 2000.
+        internal static Vector3 HitPoint(Vehicle own, Ray ray, float open, out float nearest)
+        {
+            Vector3 point = ray.GetPoint(open); nearest = 2000f;
+            foreach (var h in Physics.RaycastAll(ray, 2000f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (TankControls.IsOwn(h.collider, own)) continue;
+                if (h.distance < nearest) { nearest = h.distance; point = h.point; }
+            }
+            return point;
+        }
+
         // ---------- Third-person vehicle crosshair ----------
         public static void DrawVehicleCrosshair()
         {
@@ -407,14 +419,8 @@ namespace RavenfieldController
             if (muzzle == null) muzzle = w.transform;
 
             var ray = new Ray(muzzle.position, muzzle.forward);
-            float range = InAircraft() ? 800f : 400f;
-            Vector3 point = ray.GetPoint(range);
-            float nearest = 2000f;
-            foreach (var h in Physics.RaycastAll(ray, 2000f, ~0, QueryTriggerInteraction.Ignore))
-            {
-                if (TankControls.IsOwn(h.collider, seat.vehicle)) continue;
-                if (h.distance < nearest) { nearest = h.distance; point = h.point; }
-            }
+            float nearest;
+            Vector3 point = HitPoint(seat.vehicle, ray, InAircraft() ? 800f : 400f, out nearest);
             bool turret = TankControls.Sighting;
             if (turret) point = ray.GetPoint(TurretSightModel.Reach(nearest, (TankControls.AimPoint - muzzle.position).magnitude));
             Reticles.DrawLock(cam, w);

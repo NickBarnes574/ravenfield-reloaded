@@ -1,0 +1,137 @@
+// Puts the first person views of vehicles on the screen: a gunner's sight with the turret around it, and the marks before a pilot's eyes.
+// What they look like: VehicleSightModel.cs (tested). What the game says: VehicleSights.cs.
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+using M = RavenfieldController.VehicleSightModel;
+
+namespace RavenfieldController
+{
+    internal sealed class GunnerFacts
+    {
+        public SightStyle Style; public float Raised, Fov = 60f, Speed = 400f, Gravity = 1f, Loaded = 1f, Range, Since = 99f, Turret, Screen = 1f;      // Screen: how strong the tube's look is
+        public int Lit;                             // which of Style.Names is on
+        public bool Straight, Hull, Plates, Hud;    // Plates: the gun's name and the hull, when no HUD shows them; Hud: its compass and panels are there, so words keep clear of them
+        public string Gun = "", State = ""; public float[] Land; public Vector2 Off;      // Off: the barrel doesn't point quite at the middle
+    }
+    internal sealed class PilotFacts
+    {
+        public float Pitch, Climb, Speed, Height; public Func<float, float, float[]> At; public Vector2 Path, Nose; public bool PathShown, NoseShown, Slow; public float Right, Ahead; public string Flares = "", Ammo = ""; public bool FlaresReady;
+    }
+
+    internal static class VehicleSightScreen
+    {
+        static GameObject root; static RectTransform all, glass; static ScopeGraphic worn, marks, lines, band, shade, smoke, dust, drift; static RawImage around; static Text[] steps; static Text gun, state, range, speed, kmh, height, metres, flares, ammo;
+        static string laid, builtMarks;
+
+        public static void Hide() { if (root != null && root.activeSelf) root.SetActive(false); }
+
+        static Color Tone(float[] c, float a = 1f) { Color k; k.r = c[0]; k.g = c[1]; k.b = c[2]; k.a = a; return k; }
+        static Color Bright { get { return Tone(M.White); } } static Color Calm { get { return Theme.TextSecondary; } } static Color Small { get { return Color.Lerp(Theme.TextSecondary, Bright, 0.5f); } }      // over the open world: lighter than in a panel
+
+        static void Build()
+        {
+            if (root != null) return;
+            root = new GameObject("Reloaded vehicle sight", typeof(RectTransform)); UnityEngine.Object.DontDestroyOnLoad(root);
+            var c = root.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = -50;      // under the HUD and every menu, as the scopes
+            all = new GameObject("All", typeof(RectTransform)).GetComponent<RectTransform>(); all.SetParent(root.transform, false); all.sizeDelta = Vector2.zero;
+            worn = Layer("Glass"); smoke = Layer("Smoke"); marks = Layer("Marks"); drift = Layer("Drift");
+            steps = new Text[5]; for (int i = 0; i < steps.Length; i++) steps[i] = Word();
+            gun = Word(); state = Word(); range = Word(); speed = Word(); kmh = Word(false); height = Word(); metres = Word(false); flares = Word(); ammo = Word();
+            lines = Layer("Lines"); band = Layer("Band");
+            var g = new GameObject("Around", typeof(RectTransform)); g.transform.SetParent(all, false); around = g.AddComponent<RawImage>(); around.raycastTarget = false; glass = around.rectTransform;
+            shade = Layer("Edge"); dust = Layer("Dust"); smoke.Set(M.Smoke()); dust.Set(M.Dust()); laid = builtMarks = null;
+        }
+        static ScopeGraphic Layer(string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform)); go.transform.SetParent(all, false); var g = go.AddComponent<ScopeGraphic>(); g.raycastTarget = false; g.rectTransform.sizeDelta = Vector2.zero; return g;
+        }
+        static Text Word(bool title = true)
+        {
+            var g = new GameObject("Word", typeof(RectTransform)); g.transform.SetParent(all, false); var w = g.AddComponent<Text>(); w.font = title ? TitleFont.Get ?? Kit.Font : Kit.Font; w.raycastTarget = false;
+            w.horizontalOverflow = HorizontalWrapMode.Overflow; w.verticalOverflow = VerticalWrapMode.Overflow; w.rectTransform.sizeDelta = Vector2.zero; var o = g.AddComponent<Shadow>(); o.effectColor = Theme.Shadow(0.75f); o.effectDistance = new Vector2(1f, -1f); return w;
+        }
+        // h = the letters' size in units, side -1 = starts there, 0 = its middle is there.
+        static void Say(Text w, string t, float x, float y, float h, int side, Color c)
+        {
+            float u = ScopeGraphic.Radius; Show(w, !string.IsNullOrEmpty(t)); if (string.IsNullOrEmpty(t)) return;
+            if (w.text != t) w.text = t; int n = Mathf.RoundToInt(h * u); if (w.fontSize != n) w.fontSize = n; var a = side < 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter; if (w.alignment != a) w.alignment = a; if (w.color != c) w.color = c;
+            var at = new Vector2(Mathf.Round(x * u), Mathf.Round(y * u)); if (w.rectTransform.anchoredPosition != at) w.rectTransform.anchoredPosition = at;
+        }
+        static void Show(Component g, bool on) { if (g.gameObject.activeSelf != on) g.gameObject.SetActive(on); }
+
+        static void Kind(bool sight)
+        {
+            Build(); if (!root.activeSelf) root.SetActive(true);
+            foreach (var g in new Component[] { worn, around, shade, range, gun, state }) Show(g, sight); foreach (var g in new Component[] { lines, band, smoke, dust }) if (!sight) Show(g, false); if (!sight) foreach (var t in steps) Show(t, false);
+            foreach (var g in new Component[] { speed, kmh, height, metres, flares, ammo }) Show(g, !sight); if (sight) Show(drift, false);
+        }
+
+        public static void Gunner(GunnerFacts f)
+        {
+            Kind(true); float u = ScopeGraphic.Radius, px = 1f / u, aspect = Screen.width / (float)Screen.height, k = M.Lean(f.Raised), wide = M.Stretch(f.Style.Glass, aspect); bool round = f.Style.Glass == SightGlass.Round, tube = f.Style.Tube && f.Screen > 0f;
+            float w = M.HalfWide(f.Style.Glass) * wide, h = M.HalfHigh(f.Style.Glass), r = Mathf.Min(f.Style.Corner > 0f ? f.Style.Corner : M.Corner(f.Style.Glass), h);
+            string lay = f.Style.Id + "|" + Screen.width + "x" + Screen.height + "|" + f.Screen.ToString("0.00");
+            if (lay != laid)
+            {
+                laid = lay; builtMarks = null; var t = Glyphs.Resource("art.sight-" + f.Style.Id + ".png"); around.texture = t; around.enabled = t != null;
+                if (t != null) { float over = round ? Mathf.Max(1f, aspect / 2.3f) : 1f; around.uvRect = new Rect(0.5f - over / 2f, 0f, over, 1f); glass.sizeDelta = new Vector2(t.width * wide * over, t.height) * (u / M.PicturePixels); }      // wider screens than 21:9: its dark edge goes on
+                worn.Set(M.Worn(f.Style.Glass, w, h, f.Style.Dirt)); shade.Set(M.Shade(f.Style.Glass, w, h, r)); if (tube) lines.Set(M.Lines(w * M.Near, h * M.Near, r, px, Mathf.Min(1.5f, f.Screen)));
+                smoke.SetVerticesDirty(); dust.SetVerticesDirty();
+            }
+            var lean = new Vector3(k, k, 1f); foreach (var g in new Graphic[] { worn, shade, around }) g.rectTransform.localScale = lean;
+            Show(lines, tube); Show(band, tube); if (tube) band.Set(M.Band(w * k, h * k, r, Time.unscaledTime * 0.11f, Mathf.Min(1.5f, f.Screen)));
+            // Marks are drawn anew only when something on them moved.
+            bool plates = f.Plates; float side = round ? 0.64f : 0.935f * w, low = round ? 0.44f : 0.72f * h, wordY = f.Hud ? 0.66f : round ? 0.76f : 0.84f, rangeY = f.Hud ? -0.66f : round ? -0.79f : -0.84f; var names = f.Style.Names; float half = (names.Length - 1) * 0.13f + 0.115f; string said = M.Range(f.Range);
+            string key = lay + "|" + f.Fov.ToString("0.0") + "|" + (f.Loaded * 90f).ToString("0") + "|" + f.Straight + plates + f.Hud + f.Hull + "|" + (f.Land != null ? (f.Land[0] * u).ToString("0") + "," + (f.Land[1] * u).ToString("0") : "") + "|" + f.Speed.ToString("0") + "|" + (plates ? f.Turret.ToString("0") + (f.State.Length > 8) : "") + f.Off.ToString("0.000");
+            if (key != builtMarks)
+            {
+                builtMarks = key; var p = new ScopePicture { Soft = px }; p.Line(-half, wordY, half, wordY, 0.055f, M.Dark, 0.55f); p.Line(-0.13f, rangeY, 0.13f, rangeY, 0.055f, M.Dark, 0.55f);
+                if (plates) { p.Line(-side - 0.035f, -low, -side + (f.State.Length > 8 ? 0.31f : 0.23f), -low, 0.10f, M.Dark, 0.55f); if (f.Hull) M.Hull(p, side - 0.06f - (round ? 0.04f : 0f), -low + 0.02f, 0.075f, f.Turret); }
+                var m = M.Gunner(px, ScopeModel.Mil(f.Fov), f.Speed, f.Gravity, f.Loaded, f.Straight, f.Land == null ? null : new[] { f.Land[0] - f.Off.x, f.Land[1] - f.Off.y });
+                int n = p.Points.Count; foreach (var q in m.Points) { var t = q; t.X += f.Off.x; t.Y += f.Off.y; p.Points.Add(t); } foreach (int i in m.Triangles) p.Triangles.Add(i + n); marks.Set(p);
+            }
+            for (int i = 0; i < steps.Length; i++) { if (i >= names.Length) { Show(steps[i], false); continue; } Say(steps[i], names[i], (i - (names.Length - 1) / 2f) * 0.26f, wordY, 0.075f, 0, i == f.Lit ? Bright : Calm); }
+            Say(range, said, 0f, rangeY, 0.085f, 0, Bright); Say(gun, plates ? f.Gun : null, -side, -low + 0.045f, 0.075f, -1, Bright); Say(state, plates ? f.State : null, -side, -low - 0.045f, 0.06f, -1, Small);
+            // The blow of a big gun.
+            float turn, x, y, sm, du; M.Jolt(f.Since, out turn, out x, out y, out sm, out du); all.localRotation = Quaternion.Euler(0f, 0f, turn); all.anchoredPosition = new Vector2(x, y) * u;
+            Show(smoke, sm > 0f); Show(dust, du > 0f); if (sm > 0f) smoke.canvasRenderer.SetAlpha(sm); if (du > 0f) dust.canvasRenderer.SetAlpha(du);
+        }
+
+        public static void Pilot(PilotFacts f)
+        {
+            Kind(false); all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius;
+            var p = M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); marks.Set(p);
+            bool slow = f.Slow && f.NoseShown; Show(drift, slow); if (slow) { var d = new ScopePicture { Soft = 1f / u }; M.Drift(d, f.Right, f.Ahead); drift.Set(d); drift.rectTransform.anchoredPosition = f.Nose * u; }
+            Say(speed, f.Speed.ToString("0"), -0.64f, 0f, 0.095f, 0, Bright); Say(kmh, "km/h", -0.64f, -0.075f, 0.042f, 0, Small); Say(height, f.Height.ToString("0"), 0.70f, 0f, 0.095f, 0, Bright); Say(metres, "m", 0.70f, -0.075f, 0.042f, 0, Small);
+            Say(flares, f.Flares, -0.64f, -0.20f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, -0.20f, 0.054f, 0, Bright);
+        }
+    }
+
+    // The world's picture on a slightly curved tube, green and a little darker. On the camera of the sight; everything drawn over it stays straight, and so does the aim.
+    internal sealed class TubePicture : MonoBehaviour
+    {
+        static Material m; static bool failed; internal float Strength; const int N = 24;
+        internal static void Set(Camera c, float strength)
+        {
+            if (strength <= 0f || failed) { var old = c.GetComponent<TubePicture>(); if (old != null) old.enabled = false; return; }
+            var t = c.GetComponent<TubePicture>() ?? c.gameObject.AddComponent<TubePicture>(); t.Strength = strength; if (!t.enabled) t.enabled = true;
+        }
+        void OnRenderImage(RenderTexture from, RenderTexture to)
+        {
+            if (failed) { Graphics.Blit(from, to); return; }
+            try
+            {
+                if (m == null) { var s = Shader.Find("Hidden/BlitCopy"); if (s == null) throw new Exception("no Hidden/BlitCopy"); m = new Material(s) { hideFlags = HideFlags.HideAndDontSave }; }
+                from.filterMode = FilterMode.Bilinear; m.mainTexture = from; float k = Mathf.Min(1.5f, Strength); Color c; c.r = 1f - 0.07f * k; c.g = 1f + 0.02f * k; c.b = 1f - 0.08f * k; c.a = 1f; m.SetColor("_Color", c);
+                Graphics.SetRenderTarget(to); const float sx = 16f / 9f / ScopeModel.LensHeight, sy = 1f / ScopeModel.LensHeight; GL.PushMatrix(); GL.LoadOrtho(); m.SetPass(0); GL.Begin(GL.QUADS);
+                for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) for (int q = 0; q < 4; q++)
+                {
+                    float x = (i + (q == 1 || q == 2 ? 1 : 0)) / (float)N, y = (j + (q > 1 ? 1 : 0)) / (float)N, f = M.Bulge((x * 2f - 1f) * sx, (y * 2f - 1f) * sy, k); GL.TexCoord2(0.5f + (x - 0.5f) * f, 0.5f + (y - 0.5f) * f); GL.Vertex3(x, y, 0f);
+                }
+                GL.End(); GL.PopMatrix();
+            }
+            catch (Exception e) { failed = true; Plugin.Log.LogWarning("[Sights] no tube look: " + e.Message); Graphics.Blit(from, to); }
+        }
+    }
+}

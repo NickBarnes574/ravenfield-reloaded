@@ -190,6 +190,7 @@ namespace RavenfieldController
             CameraSettings.MigrateAdaptive(Config);
             CameraSettings.MigrateTypes(Config);
             Reticles.Bind(Config);
+            VehicleSights.Bind(Config);
             RoleGear.Bind(Config);
             ImInsertion.Bind(Config);
             SoldierKit.Bind(Config); SoldierSides.Bind(Config); SoldierMoves.Bind(Config);
@@ -302,6 +303,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Gadgets.Patches));        // our own C4 and Claymore
             harmony.PatchAll(typeof(Grenades.Patches));       // our own M67 and RGD-5 instead of the frag grenade
             harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
+            harmony.PatchAll(typeof(VehicleSights.Patches));  // first person in vehicles
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
@@ -568,6 +570,7 @@ namespace RavenfieldController
             if (!PadToggleSync.Drive(PadToggleSync.Crouch, OptionToggle.Id.ToggleCrouch, crouch)) SetB(KB.Crouch, crouch);
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
             UpdateView(hdt);
+            if (seated) VehicleSights.Pad(Pad);
             bool scoping = !seated && Scopes.Pad(Pad, hdt);        // looking through a scope: D-pad up and down zoom
             // In aircraft X places markers; elsewhere it reloads.
             if (seated) HandleSeatedX(hdt);
@@ -672,7 +675,8 @@ namespace RavenfieldController
                 if (weaponHeldFor >= 0f && Pad.RightStick.magnitude > 0.3f) weaponHeldFor = 999f;
                 HandleWheelButton(Btn.RB, ref weaponHeldFor, dt, false, KB.NextWeapon, null);
                 if (Pad.Pressed(Btn.Y)) pulses.Add(KB.NextWeapon);
-                HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
+                if (VehicleSights.CanZoom) seatHeldFor = -1f;      // D-pad up is the sight's zoom then
+                else HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
             }
             else
             {
@@ -1009,6 +1013,7 @@ namespace RavenfieldController
             try { Javelin.Tick(); } catch (Exception e) { if (!javelinErr) { javelinErr = true; Logger.LogWarning("Javelin: " + e); } }
             try { Stinger.Tick(); } catch (Exception e) { if (!stingerErr) { stingerErr = true; Logger.LogWarning("Stinger: " + e); } }
             try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
+            VehicleSights.Tick();  // catches its own errors and stops for good after one
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
             EdgeSmoothing.Tick();  // the same
@@ -1038,6 +1043,7 @@ namespace RavenfieldController
                 Extras.DrawVehicleCrosshair();
                 Reticles.DrawTourCard();
                 Crosshair.Draw();
+                VehicleSights.DrawGui();
                 ImInsertion.DrawGui();
                 Revive.DrawGui();
                 RadarSabotage.DrawGui();

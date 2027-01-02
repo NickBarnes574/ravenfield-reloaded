@@ -1,0 +1,56 @@
+// What a gunner's sight and a pilot's view show (VehicleSightModel.cs).
+using System;
+using System.IO;
+using System.Linq;
+using RavenfieldController;
+using M = RavenfieldController.VehicleSightModel;
+
+static class VehicleSightTests
+{
+    static int run, failed;
+    static void True(bool b, string what) { run++; if (!b) { failed++; Console.WriteLine("FAIL VehicleSightTests " + what); } }
+    static void Near(float want, float got, float by, string what) { True(Math.Abs(want - got) <= by, what + ": want " + want + " got " + got); }
+    static void Sound(ScopePicture p, string what)
+    {
+        True(p.Triangles.Count > 0 && p.Triangles.Count % 3 == 0 && p.Triangles.All(i => i >= 0 && i < p.Points.Count), what + ": triangles"); True(p.Points.Count < 65000, what + ": fits one mesh");
+        True(p.Points.All(q => !float.IsNaN(q.X) && !float.IsNaN(q.Y) && q.A >= 0f && q.A <= 1f), what + ": numbers");
+    }
+
+    public static int Run(string src)
+    {
+        // Every vehicle its own sight, with a picture to go round it.
+        var all = SightStyle.Every.ToList(); True(all.Select(s => s.Id).Distinct().Count() == all.Count, "one sight a vehicle"); True(SightStyle.Of("t72").Glass == SightGlass.Round && SightStyle.Of("abrams").Glass == SightGlass.Window, "round and wide");
+        True(all.Where(s => s.Tube).Select(s => s.Id).SequenceEqual(new[] { "abrams" }), "only the Abrams has the old screen"); True(SightStyle.Of(null).Id == "abrams" && SightStyle.Of("nothing").Id == "abrams", "the game's own vehicles");
+        foreach (var s in all)
+        {
+            True(File.Exists(Path.Combine(src, "..", "..", "assets", "art", "sight-" + s.Id + ".png")), s.Id + " has a picture"); True(s.Names.Length == s.Choices + 1 && s.Names[0] == "1X" && s.Names.Length <= 5, s.Id + " names"); for (int i = 1; i < s.Steps.Length; i++) True(s.Steps[i] > s.Steps[i - 1], s.Id + " steps rise");
+            True(!s.Heat || s.IsHeat(s.Choices - 1) && s.Zoom(s.Choices - 1) == s.Steps[s.Steps.Length - 1] && !s.IsHeat(0), s.Id + " heat is the last step");
+        }
+        True(string.Join(" ", SightStyle.Of("abrams").Names) == "1X 3X 10X HEAT" && string.Join(" ", SightStyle.Of("t72").Names) == "1X 8X", "words");
+
+        // The glass: nearly the whole height; the window nearly the whole width, on every screen.
+        True(M.HoleRound * M.Near > 1.0f && M.HoleHigh * M.Near < 1.087f, "height"); foreach (float a in new[] { 1.6f, 1.7778f, 2.37f }) { float half = a / 0.92f, w = M.HoleWide * M.Stretch(SightGlass.Window, a) * M.Near; True(w < half && w > half * 0.86f, "width at " + a); } Near(1f, M.Stretch(SightGlass.Round, 2.37f), 0f, "a circle stays one");
+        // The tube bends nothing in the middle and never looks past the picture where you see it.
+        Near(1f, M.Bulge(0f, 0f), 0f, "middle"); foreach (float k in new[] { 0.5f, 1f, 1.5f }) { float w = M.HoleWide * M.Near, h = M.HoleHigh * M.Near; True(w * M.Bulge(w, 0f, k) < 1.932f && h * M.Bulge(0f, h, k) < 1.087f, "edge at " + k); }
+
+        // A shell falls: twice as far, twice the angle; none without gravity.
+        Near(0f, M.Drop(500f, 400f, 0f), 0f, "straight"); Near(2f, M.Drop(600f, 400f, 1f) / M.Drop(300f, 400f, 1f), 0.001f, "falls"); Near(0.5f * 9.81f * 0.5625f, M.Drop(300f, 400f, 1f) * 0.3f, 0.01f, "metres at 300");
+
+        // The blow: at once, gone soon, and never there before a shot.
+        float t, x, y, sm, du; M.Jolt(0.01f, out t, out x, out y, out sm, out du); True(t < -1f && y > 0.02f && sm > 0.9f && du > 0.9f, "jolt"); M.Jolt(3f, out t, out x, out y, out sm, out du); True(t == 0f && x == 0f && y == 0f && sm == 0f && du == 0f, "over"); M.Jolt(-1f, out t, out x, out y, out sm, out du); True(t == 0f && sm == 0f, "before");
+
+        // The dark edge never turns inside out, however sharp the corner.
+        foreach (float c in new[] { 0.05f, 0.075f, 0.21f, 1f }) { float h = Math.Max(c, M.HoleHigh); var s = M.Shade(SightGlass.Window, 1.69f, h, c); True(s.Points.Where((q, i) => i % 2 == 0).Take(11).All(q => q.X >= 1.69f - c - 0.0001f && q.Y >= h - c - 0.0001f), "corner " + c); }
+
+        // Pictures: whole triangles, small enough; the round one's corner is the circle itself.
+        foreach (SightGlass g in new[] { SightGlass.Window, SightGlass.Round }) { float w = M.HalfWide(g), h = M.HalfHigh(g), c = M.Corner(g); Sound(M.Shade(g, w, h, c), g + " edge"); Sound(M.Worn(g, w, h, 1f), g + " glass"); Sound(M.Lines(w, h, c, 0.001f, 1f), g + " lines at 4K"); for (int i = 0; i < 8; i++) { var b = M.Band(w, h, c, i / 8f, 1f); True(b.Points.All(q => Math.Abs(q.X) <= w + 0.001f && Math.Abs(q.Y) <= h + 0.001f), "band inside"); } }
+        Sound(M.Smoke(), "smoke"); Sound(M.Dust(), "dust"); foreach (float l in new[] { 0f, 0.4f, 1f }) { Sound(M.Gunner(0.002f, ScopeModel.Mil(7.5f), 400f, 1f, l, false, new[] { 0f, -0.1f }), "marks " + l); Sound(M.Gunner(0.002f, ScopeModel.Mil(60f), 400f, 1f, l, true, null), "marks of a missile " + l); }
+
+        // The horizon: level flight has it in the middle, and looking away it is where it is.
+        Func<float, float, float[]> at = (r, u) => new[] { r / 28f, u / 28f }; Sound(M.Pilot(0.002f, 0f, at, 0f), "pilot"); Sound(M.Pilot(0.002f, 85f, (r, u) => null, -20f), "looking back: only the climb bar");
+        float a0 = 3f, b0 = 0f; M.Keep(ref a0, ref b0); Near(0.95f, a0, 0.001f, "kept in the picture"); a0 = 0.2f; b0 = -0.3f; M.Keep(ref a0, ref b0); Near(0.2f, a0, 0f, "untouched");
+
+        True(M.State(true, true, 5) == "LOADING" && M.State(false, true, 5) == "LOADED" && M.State(false, false, 1) == "1 ROUND" && M.State(false, false, 240) == "240 ROUNDS" && M.State(false, false, -1) == "READY", "state"); True(M.Range(0f) == "--- m" && M.Range(319.4f) == "319 m" && M.Range(2000f) == "--- m", "range");
+        Console.WriteLine("VehicleSightTests: " + (run - failed) + "/" + run); return failed;
+    }
+}

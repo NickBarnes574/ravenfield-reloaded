@@ -153,7 +153,7 @@ namespace RavenfieldController
         // ================================================================ the card (Plugin.OnGUI)
         internal static void DrawGui()
         {
-            if (!broken && on != null && on.Value && Scopes.CanZoom && !Plan.Seen(Hint.ScopeZoom)) { ImguiKit.HintCard(Spec(Hint.ScopeZoom), M.Text(Hint.ScopeZoom).Title, M.Text(Hint.ScopeZoom).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
+            if (!broken && on != null && on.Value && (Scopes.CanZoom || VehicleSights.CanZoom) && !Plan.Seen(Hint.ScopeZoom)) { ImguiKit.HintCard(Spec(Hint.ScopeZoom), M.Text(Hint.ScopeZoom).Title, M.Text(Hint.ScopeZoom).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
             if (!broken && on != null && on.Value && Javelin.Looking && !Plan.Seen(Hint.TopDirect)) { ImguiKit.HintCard(Spec(Hint.TopDirect), M.Text(Hint.TopDirect).Title, M.Text(Hint.TopDirect).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
             if (!broken && on != null && on.Value && Gadgets.CanSetOff && !Plan.Seen(Hint.SetOff)) { ImguiKit.HintCard(Spec(Hint.SetOff), M.Text(Hint.SetOff).Title, M.Text(Hint.SetOff).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
             if (broken || plan == null || plan.Up == null) return;

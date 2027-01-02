@@ -267,6 +267,8 @@ Reticles.ShowReloadProgress
 Reticles.ShowVehicleStatus
 Reticles.ThirdPersonUnzoomed
 Reticles.LockMarkers
+Reticles.VehicleSights
+Reticles.SightScreenLook
 Rumble.Enabled
 Rumble.Strength
 Settings.EventSystemGuard

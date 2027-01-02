@@ -281,7 +281,7 @@ namespace RavenfieldController
 
             // Flight readouts.
             int count = VehicleModel.Readouts(v, fl, fv, Detailed);
-            bool flightOn = count > 0 && !f.MapOpen;
+            bool flightOn = count > 0 && !f.MapOpen && !VehicleSights.ShowsFlight;
             Active(flight.Go, flightOn);
             if (v.Kind != shownKind || count != shownCount)
             {

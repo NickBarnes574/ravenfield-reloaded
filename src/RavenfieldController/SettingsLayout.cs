@@ -282,6 +282,8 @@ namespace RavenfieldController
                     S("Reticles.GunReticle", "Gun reticle"),
                     S("Reticles.ThirdPersonUnzoomed", "Vehicle reticle when not zoomed"),
                     S("Reticles.LockMarkers", "Lock-on markers"),
+                    S("Reticles.VehicleSights", "Reloaded views inside vehicles"),
+                    S("Reticles.SightScreenLook", "Old screen look of the Abrams' sight"),
                     S("Reticles.Crosshair", "Crosshair on foot"),
                     S("Reticles.OnFootReticleWhenAiming", "Crosshair while aiming down sights"),
                     S("Reticles.ReticleColor", "Reticle color"),
