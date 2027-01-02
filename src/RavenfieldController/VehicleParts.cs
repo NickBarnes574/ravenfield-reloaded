@@ -199,7 +199,7 @@ namespace RavenfieldController
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
         static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Grad, Stryker, Btr80, Shilka, M163, BlackHawk, Huey, Apache, Cobra, Mi24, LittleBird, Mi17, Titan, A1, Bl680, Socr }); } }      // not a field: the cars' file may be set up after this one
-        public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
+        public static VehicleSpec Of(string id) { if (id != null && id.IndexOf(':') > 0) { var b = VehicleBuild.Parse(id); return b != null ? b.Spec : null; } foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 
     internal sealed class VehicleHit { public VehicleSide Side; public float Times = 1f; public int Window = -1; public readonly List<VehiclePart> Parts = new List<VehiclePart>(); }
@@ -208,7 +208,7 @@ namespace RavenfieldController
     internal sealed partial class VehicleState
     {
         public const float Swap = 10f, RepairSeconds = 20f, Quiet = 5f, FireSeconds = 20f, PutOut = 10f;
-        const int SledTrack = 2; public readonly VehicleSpec Spec; public bool TrackL, TrackR, Engine, Fire, Gun, Ammo; public readonly bool[] Glass; public int Men; public float DriverAt, GunnerAt, Work, Hurt = -100f;      // true = broken, lost, burnt
+        const int SledTrack = 2; public readonly VehicleSpec Spec; public bool TrackL, TrackR, Engine, Fire, Gun, Ammo; public readonly bool[] Glass; public int Men; public float DriverAt, GunnerAt, Work, Hurt = -100f; bool spareUsed;      // true = broken, lost, burnt
         public VehicleState(VehicleSpec s) { Spec = s; Glass = new bool[Math.Max(s.Windows.Length, s.Panes)]; Wheel = new bool[s.WheelCount]; worn = new float[Math.Max(SledTrack + 1, Wheel.Length)]; Men = s.Crew; DriverAt = GunnerAt = -1f; }
 
         public bool Track { get { return TrackL || TrackR; } }
@@ -255,11 +255,13 @@ namespace RavenfieldController
         {
             if (Fire) { if (!stands || Men < 1 && !mechanic) Work = 0f; else if ((Work += dt) >= PutOut) { Work = 0f; Fire = false; fuelWorn = 0f; return VehiclePart.Ammo; } return VehiclePart.None; }      // Ammo = the fire is out, see Ready
             if (!Broken || !stands || now - Hurt < Quiet || Men < 1 && !mechanic) { if (!stands) Work = 0f; return VehiclePart.None; }
-            Work += mechanic ? dt * 2f : dt; if (Work < RepairSeconds) return VehiclePart.None; Work = 0f;
-            for (int i = 0; i < Wheel.Length; i++) if (Wheel[i]) { Wheel[i] = false; worn[i] = 0f; return VehiclePart.Wheel0 + i; }
+            Work += mechanic ? dt * 2f : dt; if (Work < Takes) return VehiclePart.None; Work = 0f;
+            for (int i = 0; i < Wheel.Length; i++) if (Wheel[i]) { Wheel[i] = false; worn[i] = 0f; spareUsed = true; return VehiclePart.Wheel0 + i; }
             if (TrackL) { TrackL = false; worn[Spec.Sled ? SledTrack : 0] = 0f; return VehiclePart.TrackL; } if (TrackR) { TrackR = false; worn[1] = 0f; return VehiclePart.TrackR; }
             if (MainRotor || TailRotor) return HeliMended(); if (Engine) { Engine = false; engineWorn = 0f; return VehiclePart.Engine; } if (EngineR) return HeliMended(); if (Gun) { Gun = false; gunWorn = 0f; return VehiclePart.Gun; } Radar = false; return VehiclePart.Radar;
         }
+        // How long the next thing takes: the first wheel is quick with a spare one on the back.
+        float Takes { get { return WheelsOff > 0 && !spareUsed ? Spec.FirstWheel : RepairSeconds; } }
         public static string Ready(VehiclePart p, bool sled = false, bool boat = false, bool jets = false) { return VehicleSpec.IsWheel(p) ? jets ? "Waterjet repaired" : boat ? "Collar patched" : sled ? "Ski back on" : "Wheel back on" : p == VehiclePart.TrackL || p == VehiclePart.TrackR ? "Track repaired" : p == VehiclePart.Engine || p == VehiclePart.EngineR ? "Engine repaired" : p == VehiclePart.MainRotor ? "Main rotor repaired" : p == VehiclePart.TailRotor ? "Tail rotor repaired" : p == VehiclePart.Gun ? "Main gun repaired" : p == VehiclePart.Radar ? "Radar repaired" : p == VehiclePart.Ammo ? "Fire put out" : null; }
         VehiclePart Next { get { return WheelsOff > 0 ? VehiclePart.Wheel0 : TrackL ? VehiclePart.TrackL : TrackR ? VehiclePart.TrackR : Engine ? VehiclePart.Engine : Gun ? VehiclePart.Gun : Radar ? VehiclePart.Radar : VehiclePart.None; } }
 
@@ -270,7 +272,7 @@ namespace RavenfieldController
             if (Fire) return stands ? "On fire, putting it out " + Left(PutOut) : "On fire, stop to put it out";
             if (Men > 0 && now < DriverAt) return "New driver in " + Seconds(DriverAt - now);
             if (Men > 1 && now < GunnerAt) return "New gunner in " + Seconds(GunnerAt - now);
-            var n = Next; if (n != VehiclePart.None) { string what = n == VehiclePart.Wheel0 ? Spec.Jets ? "Waterjet broken" : Spec.Boat ? "Collar flat" : Spec.Sled ? "Ski off" : "Wheel off" : n == VehiclePart.Engine ? "Engine" : n == VehiclePart.Gun ? "Main gun" : n == VehiclePart.Radar ? "Radar" : "Track"; return what + (stands ? ", repair " + Left(RepairSeconds) : ", stop to repair"); }
+            var n = Next; if (n != VehiclePart.None) { string what = n == VehiclePart.Wheel0 ? Spec.Jets ? "Waterjet broken" : Spec.Boat ? "Collar flat" : Spec.Sled ? "Ski off" : "Wheel off" : n == VehiclePart.Engine ? "Engine" : n == VehiclePart.Gun ? "Main gun" : n == VehiclePart.Radar ? "Radar" : "Track"; return what + (stands ? ", repair " + Left(Takes) : ", stop to repair"); }
             return Ammo ? "No ammunition left" : Men == 1 && !(Spec.Carrier && Spec.MainGun == null) ? "Nobody left to fire the gun" : "";
         }
         string Left(float of) { return Seconds(of - Work); }

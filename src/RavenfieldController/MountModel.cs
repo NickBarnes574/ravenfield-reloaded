@@ -126,7 +126,16 @@ namespace RavenfieldController
             CaseX = -.04f, CaseY = 0f, CaseZ = -.1f, HeatShot = .0042f, HeatLost = .25f,
             Shots = new GunShots { Damage = 52f, Balance = 75f, Push = 110f, Speed = 825f, Full = 300f, Far = 1000f, Least = .65f, Rpm = 650f, Auto = true, Reach = 600f, Rounds = 200, Spare = -2, Reload = 6f },
         };
-        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Pkb, Tow, Kornet, Zu23, M167 };
+        // Yours, for the roof of a Humvee when you choose it in the vehicle workbench (VehicleKitModel.cs): the M240B with two upright grips and a box of 200 on its left side. A rifle's round: it harms people and thin metal, no armor.
+        // No stand either. The belt comes in from the left, as on the M2.
+        public static readonly MountSpec M240b = new MountSpec
+        {
+            Id = "m240b", Name = "M240B", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "m240b", Carried = true,
+            Muzzle = .653f, GripX = .058f, GripY = -.036f, GripZ = -.42f, SightY = .064f, EyeZ = -.55f, HingeY = .028f, HingeZ = .003f, LatchX = -.03f, LatchZ = -.245f, BoxZ = -.18f, KnobX = .09f, KnobY = -.02f, KnobZ = -.19f, Kickback = 0f,
+            CaseX = 0f, CaseY = -.06f, CaseZ = -.08f, HeatShot = .0042f, HeatLost = .25f,
+            Shots = new GunShots { Damage = 52f, Balance = 75f, Push = 110f, Speed = 853f, Full = 300f, Far = 1000f, Least = .65f, Rpm = 650f, Auto = true, Reach = 600f, Rounds = 200, Spare = -2, Reload = 6f },
+        };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Pkb, M240b, Tow, Kornet, Zu23, M167 };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.

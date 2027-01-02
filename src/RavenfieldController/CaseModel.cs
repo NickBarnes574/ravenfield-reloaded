@@ -21,7 +21,7 @@ namespace RavenfieldController
         {
             { "m4", c556 }, { "m16", c556 }, { "mk18", c556 }, { "m249", c556 }, { "m21", c762 }, { "m240", c762 }, { "scar", c762 }, { "m24", c762 }, { "m107", c50 }, { "m17", c9 }, { "mp5", c9 }, { "skorpion", c32 },
             { "ak", c545 }, { "svd", c54 }, { "pkm", c54 }, { "rpd", c39 }, { "val", c939 }, { "pm", c18 }, { "m590", c12 }, { "saiga", c12 },
-            { "m2", c50 }, { "dshk", c127 }, { "pkb", c54 }, { "m167", c20 }, { "zu23", c23 },      // mounted (MountModel.cs); the launchers bring their own
+            { "m2", c50 }, { "dshk", c127 }, { "pkb", c54 }, { "m240b", c762 }, { "m167", c20 }, { "zu23", c23 },      // mounted (MountModel.cs); the launchers bring their own
         };
         // null: launchers, and the M32, whose empty cases stay in the cylinder.
         public static CaseSpec For(string gun) { CaseSpec c; return cases.TryGetValue(gun, out c) ? c : null; }

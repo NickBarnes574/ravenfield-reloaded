@@ -198,7 +198,7 @@ namespace RavenfieldController
             SquadTactics.Bind(Config);
             Pda.Bind(Config);
             Silencers.Bind(Config);
-            GunKit.Bind(Config);
+            GunKit.Bind(Config); VehicleKits.Bind(Config);
             LowPolyFx.Bind(Config);
             EdgeSmoothing.Bind(Config);
             SkyLight.Bind(Config);
