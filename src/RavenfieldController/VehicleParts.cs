@@ -9,8 +9,8 @@ namespace RavenfieldController
 {
     internal enum VehiclePart { None, TrackL, TrackR, Engine, Gun, Ammo, Driver, Gunner, Commander, Loader, Window, Fuel, Wheel0, Wheel1, Wheel2, Wheel3, Wheel4, Wheel5, Wheel6, Wheel7, Passenger1, Passenger2, Passenger3, Passenger4, Passenger5, Passenger6, Passenger7, Passenger8, Passenger9, Passenger10, Passenger11 }      // from Fuel on: only on cars, VehicleCars.cs
     internal enum VehicleSide { Front, Side, Back, Roof }
-    // What hit it: a rifle's bullet, a .50 caliber, a shaped charge (rockets, missiles), a tank's shell.
-    internal enum VehicleShot { Bullet, Heavy, Rocket, Shell }
+    // What hit it: a rifle's bullet, a .50 caliber, a small shell of a fast gun (20 to 30 mm), a shaped charge (rockets, missiles), a tank's shell.
+    internal enum VehicleShot { Bullet, Heavy, Cannon, Rocket, Shell }
 
     internal struct P3
     {
@@ -22,10 +22,10 @@ namespace RavenfieldController
         public float Length { get { return (float)Math.Sqrt(Dot(this)); } }
         public P3 Unit { get { float l = Length; return l > 1e-6f ? this * (1f / l) : this; } }
         // Turned about the upright through (0, z): where a point of the hull is in turret space when the turret stands at this many degrees to the right.
-        public P3 Unturned(float degrees, float ringZ, bool direction = false)
+        public P3 Unturned(float degrees, float ringZ, bool direction = false, float ringX = 0f)
         {
-            double a = -degrees * Math.PI / 180.0; float s = (float)Math.Sin(a), c = (float)Math.Cos(a), z = direction ? Z : Z - ringZ;
-            return new P3(X * c + z * s, Y, -X * s + z * c + (direction ? 0f : ringZ));
+            double a = -degrees * Math.PI / 180.0; float s = (float)Math.Sin(a), c = (float)Math.Cos(a), z = direction ? Z : Z - ringZ, x = direction ? X : X - ringX;
+            return new P3(x * c + z * s + (direction ? 0f : ringX), Y, -x * s + z * c + (direction ? 0f : ringZ));
         }
     }
 
@@ -51,10 +51,10 @@ namespace RavenfieldController
     }
 
     // A box that shots and the world meet. On: what it turns with. Pass: only shots meet it. Tilt: its front lower (degrees), about its middle.
-    internal enum VehicleOn { Hull, Turret, Gun }
+    internal enum VehicleOn { Hull, Turret, Gun, Launcher }
     internal sealed class VehicleBox
     {
-        public string Name; public VehicleOn On; public float X0, X1, Y0, Y1, Z0, Z1, Tilt; public bool Pass; public int Thin;      // Thin, on cars: 1 = a .50 goes through, 2 = any bullet. On the gun: from its pivot; else from the ground
+        public string Name; public VehicleOn On; public float X0, X1, Y0, Y1, Z0, Z1, Tilt; public bool Pass; public int Thin;      // Thin, on cars: 1 = a .50 goes through, 2 = any bullet. On the gun and the launcher: from its pivot; else from the ground
         public VehicleBox(string name, VehicleOn on, float x0, float x1, float y0, float y1, float z0, float z1, bool pass = false, float tilt = 0f, int thin = 0) { Name = name; On = on; X0 = x0; X1 = x1; Y0 = y0; Y1 = y1; Z0 = z0; Z1 = z1; Pass = pass; Tilt = tilt; Thin = thin; }
     }
 
@@ -84,24 +84,32 @@ namespace RavenfieldController
             return a < 40.0 ? VehicleSide.Front : a > 145.0 ? VehicleSide.Back : VehicleSide.Side;
         }
         public static float Armor(VehicleSide s) { return s == VehicleSide.Front ? .5f : s == VehicleSide.Back ? 2f : s == VehicleSide.Roof ? 1.5f : 1f; }
-        static float Depth(VehicleShot k) { return k == VehicleShot.Shell ? 2.6f : k == VehicleShot.Rocket ? 1.5f : 0f; }
+        static float Depth(VehicleShot k) { return k == VehicleShot.Shell ? 2.6f : k == VehicleShot.Rocket ? 1.5f : k == VehicleShot.Cannon ? 1f : 0f; }
 
         // Everything a shot does besides its damage. p, d: where it hit and its way, in tank space; yaw: the turret's; gun: it hit the barrel; open: the driver looks out.
         public VehicleHit Hit(P3 p, P3 d, float yaw, VehicleShot k, bool gun = false, bool open = false)
         {
-            d = d.Unit; bool onTurret = p.Y > TurretY; var tp = p.Unturned(yaw, Ring.Z); var td = d.Unturned(yaw, Ring.Z, true); var h = new VehicleHit { Side = SideOf(onTurret ? td : d), Window = -1 }; h.Times = Armor(h.Side); if (!onTurret && h.Side == VehicleSide.Front && p.Y < LowFrontY && p.Z > LowFrontZ) h.Times = 1f;
+            d = d.Unit; bool onTurret = p.Y > TurretY; var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true); var h = new VehicleHit { Side = SideOf(onTurret ? td : d), Window = -1 }; h.Times = Armor(h.Side); if (!onTurret && h.Side == VehicleSide.Front && p.Y < LowFrontY && p.Z > LowFrontZ) h.Times = 1f;
             if (k == VehicleShot.Bullet || k == VehicleShot.Heavy)      // the armor stops them, except where there is none
             {
-                if (open) { if (Passes(p, d, Head) <= HeadR) h.Parts.Add(VehiclePart.Driver); return h; }
-                for (int i = 0; i < Windows.Length; i++) if (Through(Windows[i], p, d)) { h.Window = i; h.Parts.Add(VehiclePart.Window); break; }
+                if (open) { if (Passes(p, d, Head) <= HeadR) h.Parts.Add(VehiclePart.Driver); }
+                else for (int i = 0; i < Windows.Length; i++) if (Through(Windows[i], p, d)) { h.Window = i; h.Parts.Add(VehiclePart.Window); break; }
+                if (ThinSides && k == VehicleShot.Heavy) { bool thin = !onTurret && (h.Side == VehicleSide.Side || h.Side == VehicleSide.Back) && !OnTrack(p); h.Times = thin ? 1f : 0f; if (thin && h.Parts.Count == 0) Inside(h, p, d, tp, td, 3f, 1, true); }      // through the side of a light one, and into the first thing behind it
                 return h;
             }
             if (gun) { h.Parts.Add(VehiclePart.Gun); h.Times = .25f; return h; }      // the barrel takes it, the tank hardly notices
-            if (!onTurret && Math.Abs(p.X) > TrackIn && p.Y < TrackTop) { h.Parts.Add(p.X < 0f ? VehiclePart.TrackL : VehiclePart.TrackR); return h; }
-            float left = Depth(k) - (h.Side == VehicleSide.Front ? FrontArmor : 0f); var met = new List<KeyValuePair<float, VehiclePart>>();
-            foreach (var z in Zones) { float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= left) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
-            met.Sort((a, b) => a.Key.CompareTo(b.Key)); foreach (var m in met) if (h.Parts.Count < 2 && !h.Parts.Contains(m.Value)) h.Parts.Add(m.Value);      // after two things it is spent
-            return h;
+            bool small = k == VehicleShot.Cannon; if (small && !Carrier) h.Times = h.Side == VehicleSide.Front ? .1f : h.Side == VehicleSide.Side ? .3f : h.Side == VehicleSide.Roof ? .5f : 1f;      // a tank's armor stops a small shell, except from behind
+            if (!onTurret && OnTrack(p)) { h.Parts.Add(p.X < 0f ? VehiclePart.TrackL : VehiclePart.TrackR); return h; }
+            if (small && !Carrier && h.Side != VehicleSide.Back) return h;
+            Inside(h, p, d, tp, td, Depth(k) - (h.Side == VehicleSide.Front ? FrontArmor : 0f), small ? 1 : 2, false); return h;      // after two things it is spent, a small shell after one
+        }
+        bool OnTrack(P3 p) { return Math.Abs(p.X) > TrackIn && p.Y < TrackTop; }
+        // What is on its way within `reach`, in order. A bullet doesn't light ammunition and doesn't break the gun.
+        void Inside(VehicleHit h, P3 p, P3 d, P3 tp, P3 td, float reach, int most, bool bullet)
+        {
+            var met = new List<KeyValuePair<float, VehiclePart>>();
+            foreach (var z in Zones) { if (bullet && (z.Part == VehiclePart.Ammo || z.Part == VehiclePart.Gun)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
+            met.Sort((a, b) => a.Key.CompareTo(b.Key)); foreach (var m in met) if (h.Parts.Count < most && !h.Parts.Contains(m.Value)) h.Parts.Add(m.Value);
         }
         static float Passes(P3 p, P3 d, P3 at) { var w = at - p; float t = w.Dot(d); return (w - d * t).Length; }
         bool Through(VehicleWindow w, P3 p, P3 d)
@@ -112,7 +120,7 @@ namespace RavenfieldController
         // Which track an explosion beside it or a mine under it takes: the nearer one, if it is near enough. None = it did nothing to them.
         public VehiclePart TrackNear(P3 p, float reach)
         {
-            float z = Math.Max(0f, Math.Abs(p.Z) - IdlerZ - .3f), x = Math.Max(0f, Math.Abs(Math.Abs(p.X) - TrackX) - TrackW / 2f), y = Math.Max(0f, p.Y - TrackTop);
+            float z = Math.Max(0f, Math.Abs(p.Z) - Math.Abs(IdlerZ) - .3f), x = Math.Max(0f, Math.Abs(Math.Abs(p.X) - TrackX) - TrackW / 2f), y = Math.Max(0f, p.Y - TrackTop);
             return Math.Sqrt(x * x + y * y + z * z) <= reach ? p.X < 0f ? VehiclePart.TrackL : VehiclePart.TrackR : VehiclePart.None;
         }
 
@@ -129,7 +137,7 @@ namespace RavenfieldController
         // From its boxes: where the drawing on screen puts a part. turret: from the ring.
         public bool Middle(VehiclePart part, out float x, out float z)
         {
-            x = z = 0f; if (Car && part == VehiclePart.Driver) { x = Seats[0].X; z = Seats[0].Z; return true; } if (Car && part == VehiclePart.Gunner && RoofGunMount != null) { x = RoofGunner.X; z = RoofGunner.Z - Ring.Z; return true; } foreach (var b in Zones) if (b.Part == part) { x = (b.X0 + b.X1) / 2f; z = (b.Z0 + b.Z1) / 2f - (b.Turns ? Ring.Z : 0f); return true; } return false;
+            x = z = 0f; if (Car && part == VehiclePart.Driver) { x = Seats[0].X; z = Seats[0].Z; return true; } if (Car && part == VehiclePart.Gunner && RoofGunMount != null) { x = RoofGunner.X; z = RoofGunner.Z - Ring.Z; return true; } foreach (var b in Zones) if (b.Part == part) { x = (b.X0 + b.X1) / 2f - (b.Turns ? Ring.X : 0f); z = (b.Z0 + b.Z1) / 2f - (b.Turns ? Ring.Z : 0f); return true; } return false;
         }
         static VehicleBox[] AbramsBoxes()
         {
@@ -185,7 +193,7 @@ namespace RavenfieldController
             TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
-        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Humvee, Uaz, Jeep, JeepGun }); } }      // not a field: the cars' file may be set up after this one
+        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, Humvee, Uaz, Jeep, JeepGun }); } }      // not a field: the cars' file may be set up after this one
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 
@@ -196,7 +204,7 @@ namespace RavenfieldController
     {
         public const float Swap = 10f, RepairSeconds = 20f, Quiet = 5f, FireSeconds = 20f, PutOut = 10f;
         public readonly VehicleSpec Spec; public bool TrackL, TrackR, Engine, Fire, Gun, Ammo; public readonly bool[] Glass; public int Men; public float DriverAt, GunnerAt, Work, Hurt = -100f;      // true = broken, lost, burnt
-        public VehicleState(VehicleSpec s) { Spec = s; Glass = new bool[Math.Max(s.Windows.Length, s.Panes)]; Wheel = new bool[s.Car ? s.Axles.Length * 2 : 0]; worn = new float[Wheel.Length]; Men = s.Crew; DriverAt = GunnerAt = -1f; }
+        public VehicleState(VehicleSpec s) { Spec = s; Glass = new bool[Math.Max(s.Windows.Length, s.Panes)]; Wheel = new bool[s.Car ? s.Axles.Length * 2 : 0]; worn = new float[Math.Max(2, Wheel.Length)]; Men = s.Crew; DriverAt = GunnerAt = -1f; }
 
         public bool Track { get { return TrackL || TrackR; } }
         public bool Drives(float now) { return !Track && (WheelsOff == 0 || WheelsOff * 2 < Wheel.Length) && !Engine && Men > 0 && now >= DriverAt; }
@@ -243,8 +251,8 @@ namespace RavenfieldController
             if (!Broken || !stands || now - Hurt < Quiet || Men < 1 && !mechanic) { if (!stands) Work = 0f; return VehiclePart.None; }
             Work += mechanic ? dt * 2f : dt; if (Work < RepairSeconds) return VehiclePart.None; Work = 0f;
             for (int i = 0; i < Wheel.Length; i++) if (Wheel[i]) { Wheel[i] = false; worn[i] = 0f; return VehiclePart.Wheel0 + i; }
-            if (TrackL) { TrackL = false; return VehiclePart.TrackL; } if (TrackR) { TrackR = false; return VehiclePart.TrackR; }
-            if (Engine) { Engine = false; engineWorn = 0f; return VehiclePart.Engine; } Gun = false; return VehiclePart.Gun;
+            if (TrackL) { TrackL = false; worn[0] = 0f; return VehiclePart.TrackL; } if (TrackR) { TrackR = false; worn[1] = 0f; return VehiclePart.TrackR; }
+            if (Engine) { Engine = false; engineWorn = 0f; return VehiclePart.Engine; } Gun = false; gunWorn = 0f; return VehiclePart.Gun;
         }
         public static string Ready(VehiclePart p) { return VehicleSpec.IsWheel(p) ? "Wheel back on" : p == VehiclePart.TrackL || p == VehiclePart.TrackR ? "Track repaired" : p == VehiclePart.Engine ? "Engine repaired" : p == VehiclePart.Gun ? "Main gun repaired" : p == VehiclePart.Ammo ? "Fire put out" : null; }
         VehiclePart Next { get { return WheelsOff > 0 ? VehiclePart.Wheel0 : TrackL ? VehiclePart.TrackL : TrackR ? VehiclePart.TrackR : Engine ? VehiclePart.Engine : Gun ? VehiclePart.Gun : VehiclePart.None; } }

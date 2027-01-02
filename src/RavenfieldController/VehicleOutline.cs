@@ -33,7 +33,7 @@ namespace RavenfieldController
         // The crew, engine and ammunition where this one has them.
         static void PlaceOutline(VehicleSpec s)
         {
-            if (drawn == s) return; drawn = s; Shape(s); outlineTurret.anchoredPosition = new Vector2(0f, s.Ring.Z * OutlineM);
+            if (drawn == s) return; drawn = s; Shape(s); outlineTurret.anchoredPosition = new Vector2(s.Ring.X, s.Ring.Z) * OutlineM;
             var parts = new[] { VehiclePart.Driver, VehiclePart.Engine, VehiclePart.Gunner, VehiclePart.Commander, VehiclePart.Loader, VehiclePart.Ammo }; var on = new[] { oDriver, oEngine, oGunner, oCommander, oLoader, oAmmo };
             for (int i = 0; i < parts.Length; i++) { float x, z; if (s.Middle(parts[i], out x, out z)) ((RectTransform)on[i].transform).anchoredPosition = new Vector2(x, z) * OutlineM; Active(on[i].gameObject, s.Middle(parts[i], out x, out z)); }
         }
@@ -42,10 +42,11 @@ namespace RavenfieldController
         // A car: its wheels in place of the tracks, a seat for everybody, the tanks for its fuel, and a turret only as big as the gunner's place.
         static void Shape(VehicleSpec s)
         {
-            bool car = s.Car, gun = s.RoofGunMount != null; Active(oTrackL.gameObject, !car); Active(oTrackR.gameObject, !car); Active(outlineTurret.gameObject, !car || gun); At(oHull, 0f, 0f, car ? s.Wide - .5f : 2.1f, car ? s.Long : 7.6f); At(oEngine, 0f, -2.85f, car ? 1f : 1.8f, car ? 1f : 1.3f); At(oTurret, 0f, car ? 0f : -.1f, car ? .9f : 2.5f, car ? .9f : 2.5f); At(oGun, 0f, car ? 1f : 2.7f, car ? .2f : .34f, car ? 1.2f : 3.4f);
+            bool car = s.Car, gun = s.RoofGunMount != null, riders = car || s.Carrier; Active(oTrackL.gameObject, !car); Active(oTrackR.gameObject, !car); Active(outlineTurret.gameObject, !car || gun); At(oHull, 0f, 0f, car ? s.Wide - .5f : 2.1f, car ? s.Long : s.Carrier ? s.Long : 7.6f); At(oEngine, 0f, -2.85f, car ? 1f : 1.8f, car ? 1f : 1.3f); At(oTurret, 0f, car ? 0f : -.1f, car ? .9f : 2.5f, car ? .9f : 2.5f); At(oGun, 0f, car ? 1f : 2.7f, car ? .2f : .34f, car ? 1.2f : 3.4f);
             for (int i = 0; i < oWheels.Length; i++) { bool on = car && i < s.Axles.Length * 2; Active(oWheels[i].gameObject, on); if (on) { var p = s.WheelAt(i); At(oWheels[i], p.X, p.Z, .4f, s.WheelR * 2f); } }
-            for (int i = 0; i < oSeats.Length; i++) { bool on = car && i + 1 < s.Seats.Length; Active(oSeats[i].gameObject, on); if (on) At(oSeats[i], s.Seats[i + 1].X, s.Seats[i + 1].Z, .6f, .6f); }
-            int n = 0; if (car) foreach (var z in s.Zones) if (z.Part == VehiclePart.Fuel && n < oFuel.Length) At(oFuel[n++], (z.X0 + z.X1) / 2f, (z.Z0 + z.Z1) / 2f, z.X1 - z.X0, z.Z1 - z.Z0); for (int i = 0; i < oFuel.Length; i++) Active(oFuel[i].gameObject, i < n);
+            for (int i = 0; i < oSeats.Length; i++) { bool on = riders && i + 1 < s.Seats.Length; Active(oSeats[i].gameObject, on); if (on) At(oSeats[i], s.Seats[i + 1].X, s.Seats[i + 1].Z, .6f, .6f); }
+            if (s.Carrier) { At(oTurret, 0f, 0f, 1.8f, 1.8f); At(oGun, 0f, s.MainGun != null ? (s.MuzzleZ - s.Ring.Z) / 2f + .4f : 0f, .28f, s.MainGun != null ? s.MuzzleZ - s.Ring.Z - .8f : .28f); }
+            int n = 0; if (riders) foreach (var z in s.Zones) if (z.Part == VehiclePart.Fuel && n < oFuel.Length) At(oFuel[n++], (z.X0 + z.X1) / 2f, (z.Z0 + z.Z1) / 2f, z.X1 - z.X0, z.Z1 - z.Z0); for (int i = 0; i < oFuel.Length; i++) Active(oFuel[i].gameObject, i < n);
         }
         // Everybody who is in it; the places nobody sits in are not drawn darker.
         static Color Taken(Vehicle v, int seat) { return seat >= 0 && seat < v.seats.Count && v.seats[seat].IsOccupied() ? Theme.Background : Theme.TextSecondary; }
@@ -67,6 +68,7 @@ namespace RavenfieldController
             Paint(oHull, Theme.TextDisabled); Paint(oTurret, Theme.TextSecondary); Paint(oTrackL, Mendable(s.TrackL, Theme.TextSecondary)); Paint(oTrackR, Mendable(s.TrackR, Theme.TextSecondary));
             Paint(oEngine, s.Fire ? Theme.Danger : Mendable(s.Engine, Theme.TextSecondary)); Paint(oGun, Mendable(s.Gun, Theme.TextSecondary)); Paint(oAmmo, s.Ammo ? Theme.Danger : Theme.TextDisabled);
             if (s.Spec.Car) PaintCar(t, s); else {
+            if (s.Spec.Carrier) { foreach (var f in oFuel) Paint(f, s.Fire ? Theme.Danger : Theme.TextSecondary); for (int i = 0; i + 1 < s.Spec.Seats.Length && i < oSeats.Length; i++) Paint(oSeats[i], Taken(t.Car, s.Spec.SeatOf(VehiclePart.Passenger1 + i))); }
             Paint(oDriver, s.Men < 1 ? Theme.Danger : Mendable(now < s.DriverAt, Theme.Background)); Paint(oGunner, s.Men < 2 ? Theme.Danger : Mendable(now < s.GunnerAt, Theme.Background)); Paint(oCommander, s.Men < 3 ? Theme.Danger : Theme.Background); Paint(oLoader, s.Men < 4 ? Theme.Danger : Theme.Background); }
             var turn = Quaternion.Euler(0f, 0f, -t.TurretYaw); if (outlineTurret.localRotation != turn) outlineTurret.localRotation = turn;
         }

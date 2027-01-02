@@ -54,7 +54,7 @@ namespace RavenfieldController
             t.localPosition = new Vector3(m.GripX + side * (m.Tube.Apart + MountSpec.WristOut), m.GripY, m.GripZ - MountSpec.WristBack); t.localRotation = new Quaternion(-.70711f, 0f, 0f, .70711f) * held; return t;
         }
 
-        static void Numbers(MountSpec m, Weapon w)
+        internal static void Numbers(MountSpec m, Weapon w)
         {
             var g = m.Shots; var c = w.configuration; var round = GunKit.CopyRound(c.projectilePrefab, m.Name); var p = round.GetComponent<WireGuidedMissile>(); var f = round.GetComponent<MeshFilter>(); var r = round.GetComponent<MeshRenderer>();
             if (p == null || f == null || r == null) throw new Exception("another kind of missile: " + c.projectilePrefab.name);

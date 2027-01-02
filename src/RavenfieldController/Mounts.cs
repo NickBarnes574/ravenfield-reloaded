@@ -119,7 +119,7 @@ namespace RavenfieldController
             c.heatGainPerShot = m.HeatShot; c.heatDrainRate = m.HeatLost;
             if (w.reloadAudio == null) Clatter(w);
         }
-        static void Bullets(MountSpec m, Weapon w)
+        internal static void Bullets(MountSpec m, Weapon w)
         {
             var g = m.Shots; var c = w.configuration; var hand = GunKit.HandGun; var from = hand != null ? hand.prefab.GetComponent<Weapon>().configuration.projectilePrefab : c.projectilePrefab;      // a plain bullet: the game's mounted gun fires small shells that burst
             var round = GunKit.CopyRound(from, m.Name); var p = round.GetComponent<Projectile>(); var x = p.configuration;

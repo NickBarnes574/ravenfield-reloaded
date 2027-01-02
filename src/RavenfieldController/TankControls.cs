@@ -232,6 +232,7 @@ namespace RavenfieldController
             if (!AimValid) { NotDrivingReason = "no aim point (Modern camera not active)"; return false; }
             if (t.pitchTransform == null || lookDirField == null) { NotDrivingReason = "turret has no pitch part"; return false; }
             Quaternion cur = t.pitchTransform.rotation; // the game resets its look direction to this every frame
+            if (t.useMaxTurnSpeed && t.maxTurnSpeed <= 0f) { lookDirField.SetValue(t, cur); dbgTime = Time.time; NotDrivingReason = ""; return true; }      // nobody at the gun (OwnTank): it stays where it is
             Vector3 f0 = cur * Vector3.forward;
             Vector3 f1 = (AimPoint - t.pitchTransform.position).normalized;
             float yaw0 = Mathf.Atan2(f0.x, f0.z) * Mathf.Rad2Deg, yaw1 = Mathf.Atan2(f1.x, f1.z) * Mathf.Rad2Deg;

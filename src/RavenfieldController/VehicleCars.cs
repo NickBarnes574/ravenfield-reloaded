@@ -25,7 +25,7 @@ namespace RavenfieldController
         // What a round meets behind the place where it came in. A bullet ends in the engine or in a wheel; the people are not its business.
         public VehicleHit Meet(P3 p, P3 d, float yaw, VehicleShot k)
         {
-            d = d.Unit; var h = new VehicleHit { Side = SideOf(d), Window = -1 }; bool small = k <= VehicleShot.Heavy; float reach = small ? 3f : Depth(k); var tp = p.Unturned(yaw, Ring.Z); var td = d.Unturned(yaw, Ring.Z, true);
+            d = d.Unit; var h = new VehicleHit { Side = SideOf(d), Window = -1 }; bool small = k <= VehicleShot.Heavy; float reach = small ? 3f : Depth(k); var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true);
             var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
             met.Sort((a, b) => a.Key.CompareTo(b.Key));
             foreach (var m in met) { if (h.Parts.Count > 1) break; if (!h.Parts.Contains(m.Value)) h.Parts.Add(m.Value); if (small && (IsWheel(m.Value) || m.Value == VehiclePart.Engine)) break; }
@@ -155,9 +155,9 @@ namespace RavenfieldController
 
     internal sealed partial class VehicleState
     {
-        // How much each thing of a car stands: points, a rifle's bullet 1, a .50 caliber 4; anything bigger breaks it at once.
-        public const float WheelHolds = 8f, EngineHolds = 16f, FuelHolds = 10f;
-        public readonly bool[] Wheel; readonly float[] worn; float engineWorn, fuelWorn;      // Wheel: true = it is off
+        // How much each thing of a car stands: points, a rifle's bullet 1, a .50 caliber 4, a small shell 6; anything bigger breaks it at once. A track and a main gun only count for small shells.
+        public const float WheelHolds = 8f, EngineHolds = 16f, FuelHolds = 10f, TrackHolds = 24f, GunHolds = 24f;
+        public readonly bool[] Wheel; readonly float[] worn; float engineWorn, fuelWorn, gunWorn, ammoWorn;      // Wheel: true = it is off
         public int WheelsOff { get { int n = 0; foreach (bool w in Wheel) if (w) n++; return n; } }
         // How fast it still is: one wheel of four less, half; one of six, two thirds (1 - 2/6). With half of them gone it lies there.
         public float Pace { get { int n = WheelsOff; return n == 0 ? 1f : Math.Max(0f, 1f - 2f * n / Wheel.Length); } }
@@ -166,9 +166,11 @@ namespace RavenfieldController
         // A hit on one of a car's parts; what broke in a few words, null = it holds.
         public string Wear(VehiclePart p, VehicleShot k, float now)
         {
-            bool wheel = VehicleSpec.IsWheel(p); int i = wheel ? p - VehiclePart.Wheel0 : -1; if (wheel && (i >= Wheel.Length || Wheel[i]) || !wheel && p != VehiclePart.Engine && p != VehiclePart.Fuel) return null;
-            float holds = wheel ? WheelHolds : p == VehiclePart.Engine ? EngineHolds : FuelHolds, add = k == VehicleShot.Bullet ? 1f : k == VehicleShot.Heavy ? 4f : holds; Hurt = now; float had = wheel ? worn[i] += add : p == VehiclePart.Engine ? engineWorn += add : fuelWorn += add; if (had < holds) return null;
-            if (wheel) worn[i] = 0f; else if (p == VehiclePart.Engine) engineWorn = 0f; else fuelWorn = 0f; return Break(p, now);
+            bool wheel = VehicleSpec.IsWheel(p), track = p == VehiclePart.TrackL || p == VehiclePart.TrackR, gun = p == VehiclePart.Gun, ammo = p == VehiclePart.Ammo; int i = wheel ? p - VehiclePart.Wheel0 : p == VehiclePart.TrackR ? 1 : 0;
+            if (wheel && (i >= Wheel.Length || Wheel[i]) || track && (Spec.Car || (i == 0 ? TrackL : TrackR)) || gun && Gun || ammo && Ammo || !wheel && !track && !gun && !ammo && p != VehiclePart.Engine && p != VehiclePart.Fuel) return null;
+            float holds = wheel ? WheelHolds : track ? TrackHolds : gun || ammo ? GunHolds : p == VehiclePart.Engine ? EngineHolds : FuelHolds, add = k == VehicleShot.Bullet ? 1f : k == VehicleShot.Heavy ? 4f : k == VehicleShot.Cannon ? 6f : holds; Hurt = now;
+            float had = wheel || track ? worn[i] += add : gun ? gunWorn += add : ammo ? ammoWorn += add : p == VehiclePart.Engine ? engineWorn += add : fuelWorn += add; if (had < holds) return null;
+            if (wheel || track) worn[i] = 0f; else if (gun) gunWorn = 0f; else if (ammo) ammoWorn = 0f; else if (p == VehiclePart.Engine) engineWorn = 0f; else fuelWorn = 0f; return Break(p, now);
         }
     }
 }
