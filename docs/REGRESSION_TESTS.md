@@ -1200,3 +1200,11 @@ Death (Hud > DeathCard on):
 - [ ] Get out, die, change seats, switch to third person and back, pause: nothing of the sight is left on the screen, the camera's angle is back to normal.
 - [ ] "Reloaded views inside vehicles" off: the game's own displays are back.
 - [ ] Log: one "[Sights]" line per seat, no "switched off" and no "no tube look".
+
+## Reference pictures
+
+- [ ] The controller's Share button saves a picture in a match, in a vehicle and in a menu: "Picture saved", and the file is in `BepInEx/reference-pictures/<version>/`
+- [ ] Several pictures in a row: the message of the one before is not in the next picture
+- [ ] Turn the controller off and on: Share still works (the log says `[Share] listening on event...` again)
+- [ ] The first start of another build deletes the older build's pictures, and nothing else in BepInEx
+- [ ] * F6 does the same as Share

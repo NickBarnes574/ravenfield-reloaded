@@ -44,9 +44,12 @@ namespace RavenfieldController
         // ================================================================ the box (Plugin.OnGUI, last)
         const float TileSize = 40f, IconPx = 24f, MaxText = 560f, MinWidth = 260f, Rise = 16f;
 
+        static int hiddenFrame = -1;
+        public static void HideThisFrame() { hiddenFrame = Time.frameCount; }   // a picture is being taken
+
         public static void Draw()
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || hiddenFrame == Time.frameCount) return;
             float now = Time.unscaledTime; bool covered = Covered;
             queue.Step(now, covered);
             if (covered || queue.Items.Count == 0) return;
