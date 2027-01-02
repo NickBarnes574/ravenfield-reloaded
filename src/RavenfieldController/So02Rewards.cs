@@ -307,7 +307,7 @@ namespace RavenfieldController
             catch
             {
                 foreach (var a in crew) { try { if (a != null && !a.dead) a.KillSilently(); } catch { } }
-                try { if (v != null) UnityEngine.Object.Destroy(v.gameObject); } catch { }
+                try { if (v != null) VehicleStore.Remove(v); } catch { }
                 throw;
             }
             Log("close air support: " + info.prefab.name + ", crew " + crew.Count + ", " + (flag != null ? "attacking " + flag.shortName + " (" + fd.ToString("0", Inv) + " m from the mark)" : "flying to the mark") + ", " + So02RewardModel.CasSeconds.ToString("0", Inv) + " s");
@@ -350,7 +350,7 @@ namespace RavenfieldController
                 {
                     // Gone over the horizon: remove crew and helicopter (ours, never entered by the player).
                     foreach (var a in h.Crew) { try { if (a != null && !a.dead) a.KillSilently(); } catch { } }
-                    try { UnityEngine.Object.Destroy(h.Vehicle.gameObject); } catch { }
+                    try { VehicleStore.Remove(h.Vehicle); } catch { }
                     Log("close air support removed after leaving");
                     air.RemoveAt(i);
                 }

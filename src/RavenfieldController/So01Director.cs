@@ -819,7 +819,7 @@ namespace RavenfieldController
             {
                 if (heliPatrol != null) so.activePatrols.Remove(heliPatrol);
                 heliPatrol = null; heliSquad = null;
-                try { if (v != null) UnityEngine.Object.Destroy(v.gameObject); } catch { }
+                try { if (v != null) VehicleStore.Remove(v); } catch { }
                 Fail("attack helicopter", ex, crew);
                 return;
             }

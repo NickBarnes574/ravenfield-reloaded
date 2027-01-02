@@ -259,7 +259,7 @@ namespace RavenfieldController
                 foreach (var c in made)
                 {
                     foreach (var a in c.Crew) { try { if (a != null && !a.dead) a.KillSilently(); } catch { } }
-                    try { if (c.Vehicle != null) UnityEngine.Object.Destroy(c.Vehicle.gameObject); } catch { }
+                    try { VehicleStore.Remove(c.Vehicle); } catch { }
                 }
                 throw;
             }

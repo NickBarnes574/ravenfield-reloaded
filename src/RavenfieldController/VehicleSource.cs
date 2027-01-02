@@ -271,6 +271,14 @@ namespace RavenfieldController
 
     internal static class VehicleStore
     {
+        // Takes a vehicle out of the match. The game only forgets one that is shot; one that is just destroyed stays in its lists and throws an error every frame.
+        internal static void Remove(Vehicle v)
+        {
+            if (v == null) return;
+            try { if (ActorManager.instance != null && ActorManager.instance.vehicles.Contains(v)) ActorManager.DropVehicle(v); } catch (System.Exception e) { Plugin.Log.LogWarning("[Vehicles] removal: " + e.Message); }
+            UnityEngine.Object.Destroy(v.gameObject);
+        }
+
         static ConfigEntry<string> favorites, recent;
 
         public static void Bind(ConfigFile c)

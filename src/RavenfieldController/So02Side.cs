@@ -145,7 +145,7 @@ namespace RavenfieldController
             }
             catch
             {
-                if (spawned) { try { UnityEngine.Object.Destroy(v.gameObject); } catch { } }
+                if (spawned) { try { VehicleStore.Remove(v); } catch { } }
                 throw;
             }
             return l;
