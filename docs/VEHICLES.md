@@ -26,7 +26,7 @@ The Humvee and the UAZ take the place of the game's jeep with a machine gun (RAZ
 
 The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on your side, the Ural on the enemy's (map spawners, and the cargo vehicle of a convoy). The Willys with the M2 on a post has no place of its own, because your side's jeep with a gun is the Humvee: a map asks for it with `OwnVehicles.Named("jeepgun")`.
 
-The LMTV has no place of its own either: no army's list has a truck. It brings your squad when it is driven in and is too big for one car (one truck instead of two cars), and a map can ask for `OwnVehicles.Named("lmtv")`.
+The LMTV has no place of its own either: no army's list has a truck. It brings your squad when it is driven in and is too big for one car (one truck instead of two cars), you can call one from the vehicle spawner (LMTV, among the light vehicles), and a map can ask for `OwnVehicles.Named("lmtv")`.
 
 ## What a hit does
 
@@ -96,7 +96,6 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 
 - A tank's wheels do not move on their springs; the hull does.
 - A light car without a gun for the enemy: his is the Ural.
-- The trucks are not in the vehicle spawner's list.
 - Co-op: needs the breaking sent to the others, so it keeps the game's tank.
 
 ## To check in the game
@@ -109,4 +108,5 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 - Frame time with three of them in sight.
 - Cars: they stand on their wheels (the lab says 0.73 m), steer, don't tip over; hands on the steering wheel; nobody sticks through roof, doors or the steering wheel; the gunner's feet on the deck, his view over the gun and through the thick glass; clear glass from inside; a missing wheel sinks that corner; the soldiers drive on with three wheels.
 - The Willys: its wheels stand 1.25 m apart and the game's 1.9 m, so watch whether it leans or tips over in turns (the lab says how far); four people in the plain one, the two in the back with their knees clear of the front seats; the M2 clears the folded windshield.
+- The LMTV in the vehicle spawner's list: its picture, the space it needs, where it lands.
 - The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.
