@@ -17,6 +17,7 @@ namespace RavenfieldController
         public static bool UsingPad { get; private set; }
         static Vector3 lastMouse;
         static bool started;
+        static CursorLockMode lastLock; static float still;      // the game itself moves the pointer when it locks or frees it, and after a load
 
         // True while a text box has the keyboard.
         public static bool Typing
@@ -42,6 +43,9 @@ namespace RavenfieldController
             bool connected = pad != null && pad.Connected;
             Vector3 m = Input.mousePosition;
             if (!started) { started = true; lastMouse = m; UsingPad = connected; }
+
+            if (Cursor.lockState != lastLock || Time.unscaledDeltaTime > 0.25f) { lastLock = Cursor.lockState; still = Time.unscaledTime + 0.5f; }
+            if (Time.unscaledTime < still) lastMouse = m;
 
             if (!connected) UsingPad = false;
             else if (pad.AnyInput) UsingPad = true;

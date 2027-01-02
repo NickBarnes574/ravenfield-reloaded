@@ -65,7 +65,8 @@ namespace RavenfieldController
             if (readyPill != null) readyPill.alpha = on ? 0f : 1f;       // nothing has happened yet: no time, no progress
             if (readyStep == ReadyStep.None) return;
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
-            if (readyStep == ReadyStep.Paused) { if (!paused && !Kit.AnyOpen) { readyStep = ReadyStep.None; if (open && on) SquadScreen.Show(); } return; }
+            // Not in the frame of the Escape that closed the pause menu: the squad tab would read it too and open the menu again.
+            if (readyStep == ReadyStep.Paused) { if (!paused && !Kit.AnyOpen && !Input.GetKeyDown(KeyCode.Escape)) { readyStep = ReadyStep.None; if (open && on) SquadScreen.Show(); } return; }
             if (!open || !on || Time.unscaledTime - readyAt > ReadyWait) { readyStep = ReadyStep.None; return; }
             if (Kit.AnyOpen || Kit.JustClosed) return;
             if (readyStep == ReadyStep.Pause) { IngameMenuUi.Show(); readyStep = ReadyStep.Paused; return; }
