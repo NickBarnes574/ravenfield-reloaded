@@ -9,7 +9,7 @@ namespace RavenfieldController
     internal static partial class Hud
     {
         const float OutlineH = 88f, OutlineW = 60f, OutlineText = 150f, OutlineM = 10.5f;      // OutlineM: units for a metre, so that eight metres of tank fill the height
-        static HudHousing outline; static RectTransform outlineTurret; static Text outlineLine; static Image oHull, oTrackL, oTrackR, oEngine, oTurret, oAmmo, oGun, oDriver, oGunner, oCommander, oLoader; static readonly Image[] oWheels = new Image[8], oSeats = new Image[11], oFuel = new Image[2]; static string shownOutline; static VehicleSpec drawn;
+        static HudHousing outline; static RectTransform outlineTurret; static Text outlineLine; static Image oHull, oTrackL, oTrackR, oEngine, oTurret, oAmmo, oGun, oDriver, oGunner, oCommander, oLoader; static readonly Image[] oWheels = new Image[8], oSeats = new Image[12], oFuel = new Image[2]; static string shownOutline; static VehicleSpec drawn;
 
         static Image OutlinePart(Transform on, float x, float z, float w, float l, bool dot = false)
         {

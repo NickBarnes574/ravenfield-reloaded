@@ -39,6 +39,9 @@ static class SquadVehiclesTests
         Eq("Squad: 3 getting in, 2 taking the JEEP", M.EnterToast(3, 2, "the JEEP", 0), "toast"); Eq(null, M.EnterToast(0, 0, "", 0), "nothing to say"); Eq("Squad: no room for 2", M.EnterToast(0, 0, "", 2), "no room");
         Eq("empty, 1 seat", M.Seats(0, 1), "seats"); Eq("2 of 4 seats taken", M.Seats(2, 4), "seats taken");
 
+        // The pickup: whose seat is needed stays at home, the pilot never.
+        Eq(2, M.CrewKept(12, 2, 8), "room for both gunners"); Eq(1, M.CrewKept(12, 2, 10), "one gunner"); Eq(0, M.CrewKept(8, 3, 8), "the game's helicopter: the pilot alone"); Eq(3, M.CrewKept(8, 3, 4), "a small squad");
+
         // Out of the way: half a vehicle is 1.2 x 2.5 m.
         Func<float, float, float, bool, M.Step, M.Step> y = (side, ahead, speed, idle, before) => M.Yield(side, ahead, 1.2f, 2.5f, speed, idle, before);
         Eq(M.Step.Right, y(0.5f, 10f, 8f, false, M.Step.None), "in front, right of the middle"); Eq(M.Step.Left, y(-1.5f, 10f, 8f, false, M.Step.None), "left of it");

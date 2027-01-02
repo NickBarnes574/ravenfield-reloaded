@@ -58,6 +58,11 @@ namespace RavenfieldController
         internal static bool Owns(Squad s) { return s != null && s == squad; }                  // AiTactics leaves him alone
         static bool Live { get { return on && !broken && (state == PilotState.Escort || state == PilotState.Boarding) && pilot != null && !pilot.dead; } }
 
+        // The extraction (Pickup.cs): he may still need a seat; he is with you and not in it yet; and who he is.
+        internal static bool Open { get { return on && !broken && state < PilotState.Rescued; } }
+        internal static bool Coming { get { return Live && state == PilotState.Escort && SideOps.Exfil; } }
+        internal static Actor Guest { get { return pilot; } }
+
         // Your squad leaves him a seat in the vehicle you are in.
         internal static int Seats(Vehicle v)
         {
@@ -258,7 +263,7 @@ namespace RavenfieldController
             if (v == null || LocalPlayer.squad == null || pilot.IsSeated()) return;
             int coming = LocalPlayer.squad.members.Count(m => m != null && m.actor != null && !m.actor.dead && !(m.actor.IsSeated() && m.actor.seat.vehicle == v));
             var free = v.seats.Where(x => x != null && !x.IsOccupied() && !x.IsDriverSeat()).ToList();
-            if (free.Count <= coming + 1) return;                         // one to spare: a full helicopter leaves at once
+            if (free.Count <= coming) return;                             // your squad first
             squad.AssignOrder(null);
             pilot.EnterSeat(free[free.Count - 1], kickOutOccupant: false);
             pilot.isInvulnerable = true;

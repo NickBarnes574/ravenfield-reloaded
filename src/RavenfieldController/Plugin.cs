@@ -263,6 +263,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(MapVehiclePatch));
             harmony.PatchAll(typeof(SquadOrderPatches));
             harmony.PatchAll(typeof(SquadVehicles.Patches));  // the squad gets in and out with you
+            harmony.PatchAll(typeof(Pickup.Patches));         // the helicopter at the end of Spec Ops takes everybody
             harmony.PatchAll(typeof(VehicleYield.Patches));   // friendly soldiers step aside for vehicles
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeployCoverPatch));

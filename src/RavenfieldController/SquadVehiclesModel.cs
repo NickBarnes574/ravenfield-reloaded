@@ -18,6 +18,10 @@ namespace RavenfieldController
         public const float LeftBehind = 25f;       // m: the vehicle drives off and he is this far away: give up on it
         public const float GiveUp = 20f;           // s without getting closer
 
+        // The pickup at the end of Spec Ops: how long it waits for those who can't get to it, and how many of its crew come besides the pilot, so that there is a seat for everybody.
+        public const float PickupWait = 45f;
+        public static int CrewKept(int seats, int crew, int people) { return Math.Max(0, Math.Min(crew, seats - 1 - people)); }
+
         // May a second vehicle follow yours? Cars go with cars (amphibious ones too), boats with whatever floats. An AI pilot
         // following you never lands, so a helicopter is followed on the ground, and a plane not at all.
         public static bool Suits(SpawnKind yours, SpawnKind other, bool otherAmphibious)

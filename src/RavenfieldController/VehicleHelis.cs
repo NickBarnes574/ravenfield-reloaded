@@ -74,7 +74,7 @@ namespace RavenfieldController
         }
 
         // ---------- yours: the UH-60L Black Hawk ----------
-        // Takes the place of the game's transport helicopter: two pilots, two miniguns in the windows behind them, four on the bench. blackhawk.py, in docs/vehicles/source of the project files.
+        // Takes the place of the game's transport helicopter: two pilots, two miniguns in the windows behind them, eight on the two benches. blackhawk.py, in docs/vehicles/source of the project files.
         static VehicleZone[] BlackHawkZones()
         {
             return new[]
@@ -84,6 +84,7 @@ namespace RavenfieldController
                 Zone(VehiclePart.MainRotor, -400, 400, 2330, 2850, -420, 420), Zone(VehiclePart.MainRotor, -420, 420, 2850, 3790, -420, 420),
                 Zone(VehiclePart.TailRotor, 200, 650, 3350, 3850, -10155, -9655), Zone(VehiclePart.TailRotor, -70, 70, 2270, 2620, -3500, -500), Zone(VehiclePart.TailRotor, -70, 70, 1900, 2330, -5000, -3500), Zone(VehiclePart.TailRotor, -70, 70, 1610, 1960, -8300, -5000), Zone(VehiclePart.TailRotor, -80, 80, 1620, 2620, -9100, -8300), Zone(VehiclePart.TailRotor, -80, 80, 2600, 3600, -9950, -9100),
                 Zone(VehiclePart.Passenger1, -930, -470, 950, 1880, -1560, -1080), Zone(VehiclePart.Passenger2, -465, -5, 950, 1880, -1560, -1080), Zone(VehiclePart.Passenger3, 5, 465, 950, 1880, -1560, -1080), Zone(VehiclePart.Passenger4, 470, 930, 950, 1880, -1560, -1080),
+                Zone(VehiclePart.Passenger5, -930, -470, 950, 1880, -480, 0), Zone(VehiclePart.Passenger6, -465, -5, 950, 1880, -480, 0), Zone(VehiclePart.Passenger7, 5, 465, 950, 1880, -480, 0), Zone(VehiclePart.Passenger8, 470, 930, 950, 1880, -480, 0),
             };
         }
         static VehicleBox Skin(string name, float x0, float x1, float y0, float y1, float z0, float z1, float tilt = 0f, bool pass = false) { return new VehicleBox(name, VehicleOn.Hull, x0, x1, y0, y1, z0, z1, pass, tilt, 2); }
@@ -103,8 +104,8 @@ namespace RavenfieldController
             Id = "blackhawk", Name = "UH-60 BLACK HAWK", Model = "blackhawk", Under = 1.9f, Health = 2500f, Crew = 4, Panes = 5, Windows = new VehicleWindow[0], Zones = BlackHawkZones(), Boxes = BlackHawkBoxes(), Wide = 2.5f, Long = 15.3f, Smoke = new P3(.9f, 2.6f, -2f), AmmoFire = new P3(0f, 1.3f, -2.2f),
             Heli = new HeliSpec
             {
-                Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner, VehiclePart.GunnerR, VehiclePart.Copilot, VehiclePart.Passenger1, VehiclePart.Passenger2, VehiclePart.Passenger3, VehiclePart.Passenger4 },
-                Seats = new[] { new P3(.47f, 1f, 2.56f), new P3(-.6f, 1f, 1.65f), new P3(.6f, 1f, 1.65f), new P3(-.47f, 1f, 2.56f), new P3(-.7f, 1.05f, -1.33f), new P3(-.235f, 1.05f, -1.33f), new P3(.235f, 1.05f, -1.33f), new P3(.7f, 1.05f, -1.33f) }, SeatTurn = new[] { 0f, -90f, 90f, 0f, 0f, 0f, 0f, 0f },
+                Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner, VehiclePart.GunnerR, VehiclePart.Copilot, VehiclePart.Passenger1, VehiclePart.Passenger2, VehiclePart.Passenger3, VehiclePart.Passenger4, VehiclePart.Passenger5, VehiclePart.Passenger6, VehiclePart.Passenger7, VehiclePart.Passenger8 },
+                Seats = new[] { new P3(.47f, 1f, 2.56f), new P3(-.6f, 1f, 1.65f), new P3(.6f, 1f, 1.65f), new P3(-.47f, 1f, 2.56f), new P3(-.7f, 1.05f, -1.33f), new P3(-.235f, 1.05f, -1.33f), new P3(.235f, 1.05f, -1.33f), new P3(.7f, 1.05f, -1.33f), new P3(-.7f, 1.05f, -.25f), new P3(-.235f, 1.05f, -.25f), new P3(.235f, 1.05f, -.25f), new P3(.7f, 1.05f, -.25f) }, SeatTurn = new[] { 0f, -90f, 90f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f },
                 PilotEye = new P3(.47f, 1.69f, 2.65f), SecondEye = new P3(-.47f, 1.69f, 2.65f), Engines = 2, Hub = new P3(0f, 3.56f, 0f), TailHub = new P3(.43f, 3.6f, -9.905f), TailAxis = new P3(.9397f, -.342f, 0f), RotorR = 8.18f, TailR = 1.675f, FuelHolds = 20f, FuelFire = new P3(0f, 1.3f, -2.2f),      // its tanks close a rifle's holes
                 Gear = new[] { 1.1f, .33f, 2.9f, -7.73f, .195f, .6f },
                 DoorGuns = new[] { new HeliGun { Who = VehiclePart.Gunner, Name = "M134 MINIGUN", Piece = "gunL", At = new P3(-1.29f, 1.4f, 1.65f), Eye = new P3(-.545f, 1.7f, 1.65f), Turn = -90f, Muzzle = .85f }, new HeliGun { Who = VehiclePart.GunnerR, Name = "M134 MINIGUN", Piece = "gunR", At = new P3(1.29f, 1.4f, 1.65f), Eye = new P3(.545f, 1.7f, 1.65f), Turn = 90f, Muzzle = .85f } },

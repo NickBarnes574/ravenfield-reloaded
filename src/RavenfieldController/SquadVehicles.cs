@@ -110,7 +110,7 @@ namespace RavenfieldController
         // Fills v with these soldiers, and other vehicles with the rest. Returns how many go to v, to others, and nowhere.
         static int[] Fill(Vehicle v, List<AiActorController> who, bool ordered, out string second)
         {
-            var all = new List<Vehicle> { v }; all.AddRange(Others(v));
+            var all = new List<Vehicle> { v }; if (!Pickup.Is(v)) all.AddRange(Others(v));      // nobody drives off in a jeep when the helicopter takes you home
             var free = all.Select(Free).ToList();
             if (Speed(v) > M.TooFast) free[0] = 0;
             var to = M.Assign(who.Select(ai => all.Select(o => Flat(ai.actor.Position(), o.transform.position)).ToArray()).ToList(), free);
@@ -155,6 +155,15 @@ namespace RavenfieldController
             var n = Fill(v, who, false, out second);
             var say = M.EnterToast(n[0], n[1], second, n[2]);
             if (say != null) Toast.Show(say, 3f);
+        }
+
+        // You sit in the helicopter that takes you home: everybody comes, whatever they were doing. Who carries a wounded man brings him first.
+        static void Leaving(Vehicle v, bool first)
+        {
+            if (first) { stayOut.Clear(); leaving.Clear(); LocalPlayer.squad.Regroup(); }
+            var who = SquadTactics.Mates().Select(Ai).Where(ai => ai != null && !With(ai, v) && !ai.actor.fallenOver && !ai.actor.parachuteDeployed && !Revive.Busy(ai)).ToList(); if (who.Count == 0) return;
+            foreach (var ai in who) if (Sits(ai)) Out(ai, true);
+            string second; var n = Fill(v, who, true, out second); if (first) Toast.Show(M.EnterToast(n[0], n[1], second, n[2]), 3f);
         }
 
         // Nothing holds them: no post, no job, no vehicle you put them in.
@@ -255,8 +264,9 @@ namespace RavenfieldController
             if (v != mine)
             {
                 mine = v; nextFill = Time.time + 3f;
-                if (v != null) Entered(v);
+                if (Pickup.Is(v)) Leaving(v, true); else if (v != null) Entered(v);
             }
+            else if (Pickup.Is(v)) { if (Time.time >= nextFill) { nextFill = Time.time + 3f; Leaving(v, false); } }
             else if (v != null && sq.isFollowingLeader && Time.time >= nextFill)
             {
                 // Someone finished his job, got left behind, or found it full.
@@ -286,6 +296,7 @@ namespace RavenfieldController
             float d = Flat(a.Position(), r.V.transform.position);
             if (d < r.Best - 0.5f) { r.Best = d; r.BestAt = Time.time; }
             string why = r.V.IsFull() ? "full" : Speed(r.V) > M.TooFast && d > M.LeftBehind ? "it drove off" : Time.time - r.BestAt > M.GiveUp ? "can't get to it" : null;
+            if (why != null && Pickup.Is(r.V) && Pickup.Take(a)) return;
             if (why != null) { Log(a.name + " gives up on " + Tactical.VehicleName(r.V) + ": " + why); Out(ai, true); if (why[0] == 'c') stayOut.Add(ai); return; }
             if (!With(ai, r.V) && Time.time >= r.Again) { r.Again = Time.time + 2f; Claim(r.V); ai.GotoAndEnterVehicle(r.V, true); }
         }

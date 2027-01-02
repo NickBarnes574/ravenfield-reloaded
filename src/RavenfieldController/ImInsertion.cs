@@ -134,6 +134,7 @@ namespace RavenfieldController
         {
             try
             {
+                var hawk = Pickup.Ours(so.attackingTeam); if (hawk != null && M.Seats(SeatsOf(hawk.GetComponent<Vehicle>()), people) != null) return hawk;      // room for all of them
                 var info = GameManager.instance.gameInfo.team[so.attackingTeam].vehicleSlot[VehicleSpawner.VehicleSpawnType.TransportHelicopter].RollVehicle(RarityTier.Rare, RarityTier.Common, RarityTier.Rare, rollHigherTiers: true);
                 var h = info != null && info.prefab != null ? info.prefab.GetComponent<Helicopter>() : null;
                 if (h != null && h.seats != null && h.seats.Count > 0 && h.seats.All(s => s != null) && M.Seats(SeatsOf(h), people) != null) { var ours = OwnVehicles.Ours(info.prefab, so.attackingTeam); return ours != info.prefab && M.Seats(SeatsOf(ours.GetComponent<Vehicle>()), people) != null ? ours : info.prefab; }      // our own helicopter instead of the game's

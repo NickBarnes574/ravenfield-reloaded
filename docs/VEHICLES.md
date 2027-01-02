@@ -133,6 +133,7 @@ Shapes approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. 
 - **Fuel:** 10 rifle bullets (Black Hawk 20) and it burns: 90 health a second.
 - **Repairs** and putting out a fire only on the ground.
 - Black Hawk: 2,500 health, two miniguns, the pilot fires nothing. Huey: 1,900 health, 24 rockets and two fixed miniguns for the pilot, an M240 on each side.
+- The Black Hawk has twelve seats: two pilots, two gunners, eight on the two benches. It also flies your squad in and comes for the extraction at the end of Spec Ops (`Pickup.cs`, single player). That one waits for every living squadmate and a rescued pilot who is with you; after 45 s whoever is missing is put in his seat. Crew stays at home where the seats are needed, which also helps when the game's own helicopter comes.
 
 ## Attack helicopters: Apache and SuperCobra
 

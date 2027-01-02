@@ -26,7 +26,7 @@ namespace RavenfieldController
         static void DressHeli(VehicleSpec s, GameObject go, Helicopter attack)
         {
             var root = go.transform; var v = go.GetComponent<Helicopter>(); var h = s.Heli; Func<P3, Vector3> at = p => root.TransformPoint(new Vector3(p.X, p.Y - s.Under, p.Z));
-            if (v.seats.Count < 8 || v.seats[1].weapons.Length == 0 || v.seats[2].weapons.Length == 0) throw new Exception("its seats are not the ones we know"); if (h.Crew.Length > v.seats.Count) throw new Exception("too few seats");
+            if (v.seats.Count < 8 || v.seats[1].weapons.Length == 0 || v.seats[2].weapons.Length == 0) throw new Exception("its seats are not the ones we know"); while (v.seats.Count < h.Crew.Length) { var x = UnityEngine.Object.Instantiate(v.seats[7].gameObject, root).GetComponent<Seat>(); x.name = "Seat " + v.seats.Count; v.seats.Add(x); }      // more on the benches than in the game's
 
             // Its look and its colliders off, except the blurred rotors, the seats and what it stands on.
             var turns = root.Find("Rotor").GetComponent<Rotor>(); var tail = root.Find("Tail Rotor Parent").GetComponent<Rotor>(); var blurs = new[] { turns.blurredRotorRenderer, tail.blurredRotorRenderer }; var old = root.Find("Helicopter_Glass"); var clear = old != null ? old.GetComponent<Renderer>().sharedMaterial : null;
@@ -182,7 +182,7 @@ namespace RavenfieldController
 
         void Man(VehiclePart part, DamageInfo info)
         {
-            int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied()) return; bool player = !v.seats[i].occupant.aiControlled; if (player && v.isInvulnerable) return;
+            int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied() || v.isInvulnerable) return; bool player = !v.seats[i].occupant.aiControlled; if (player && v.isInvulnerable) return;
             Tell(Named(part), info, "Your helicopter: "); Kill(v.seats[i], info); ended = manned = true;
         }
         void Crack(int i, Collider pane, DamageInfo info)
