@@ -40,7 +40,7 @@ static class Dump
         var q = new FxSim(1500, 9); var spots = new List<Spot>(); var shapes = new BloodShape[12]; for (int i = 0; i < 12; i++) shapes[i] = BloodShape.Make(i + 1, i < 6 ? BloodMark.Splash : BloodMark.Spot); var pool = BloodShape.Make(3, BloodMark.Pool); int next = 0;
         // (time, where, how many of the game's drops)
         var hits = new List<float[]> { new[] { .3f, -1.2f, 4f }, new[] { 1.3f, -1.2f, 5f }, new[] { 1.43f, -1.2f, 5f }, new[] { .8f, 1.2f, 4f }, new[] { 2.1f, 1.2f, 8f } };
-        float dt = 1f / 60f; int frame = 0; bool pools = false;
+        float dt = 1f / Math.Max(60, fps); int frame = 0; bool pools = false;
         for (float t = 0f; t < until; t += dt)
         {
             foreach (var h in hits) if (t <= h[0] && t + dt > h[0])
