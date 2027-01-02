@@ -461,6 +461,16 @@ public class GunLab : BaseUnityPlugin
         foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         var at0 = me.CenterPosition(); foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f) }) { o.transform.position = at0 + look * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot("stinger-f-outside-" + (side.x < 0f ? "left" : "right")); } Destroy(o.gameObject);
     }
+    // The Igla, the same skin on an enemy: the HYDRA in an enemy's hands, from outside.
+    IEnumerator Igla(Vector3 from)
+    {
+        W("--- igla"); var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Hydra"); var look = Quaternion.Euler(0f, 40f, 0f);
+        var him = ActorManager.instance.CreateAIActor(1 - GameManager.PlayerTeam()); him.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); yield return new WaitForSeconds(2f);
+        var w = him.weapons.FirstOrDefault(x => x != null); if (w == null) { W("no weapon"); yield break; } him.SwitchWeapon(w.slot); yield return new WaitForSeconds(1.5f);
+        W(w.name + " / " + w.displayName + ", lock " + (w.targetTracker != null) + ", piece " + string.Join(",", w.GetComponentsInChildren<MeshFilter>(true).Select(x => x.name + ":" + (x.sharedMesh != null ? x.sharedMesh.vertexCount + " " + x.sharedMesh.bounds.size.ToString("F2") : "none")).ToArray()));
+        var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(LocalPlayer.controller.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f;
+        foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f), new Vector3(-1.6f, .7f, -2.2f) }) { var at0 = him.CenterPosition(); var turn = Quaternion.Euler(0f, him.controller.FacingDirection() == Vector3.zero ? 40f : Quaternion.LookRotation(him.controller.FacingDirection()).eulerAngles.y, 0f); o.transform.position = at0 + turn * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot("igla-" + (side.z < 0f ? "behind" : side.x < 0f ? "left" : "right")); } Destroy(o.gameObject); if (!him.dead) him.KillSilently();
+    }
     // Where the left hand is beside the right one, and how far it is off its wrist: both have to be the same after every reload.
     void LeftHand(Weapon w, string when)
     {
@@ -538,6 +548,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("vehicle-")) { guns.Value = true; if (x == "vehicle-humvee" || x == "vehicle-uaz" || x == "vehicle-jeep" || x == "vehicle-jeepgun" || x == "vehicle-lmtv" || x == "vehicle-ural" || x == "vehicle-stryker" || x == "vehicle-btr80") yield return Car(x.Substring(8), from); else if (IsHeli(x.Substring(8))) yield return Heli(x.Substring(8), from); else yield return Tank(x.Substring(8), from); }
         if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
+        if (only != null && only.Split(',').Contains("igla")) { guns.Value = true; yield return Igla(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {

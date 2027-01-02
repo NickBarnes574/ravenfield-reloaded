@@ -82,6 +82,10 @@ static class JavelinTests
         check(st.Pieces.Count == 1 && st.Colors.Count * 2 * 9 <= 512 && Math.Abs(zs.Max()) < 0.01f && Math.Abs(zs.Min() + 1.52f) < 0.01f && sp.Tris.Length / 3 < 9000, "Stinger: one piece, 1.52 m long");
         foreach (var grip in new[] { StingerModel.RightHand, StingerModel.LeftHand }) check(Enumerable.Range(0, sp.Count).Any(i => Math.Abs(sp.Pos[i * 3] - grip[0]) < 0.06f && Math.Abs(sp.Pos[i * 3 + 1] - grip[1]) < 0.06f && Math.Abs(sp.Pos[i * 3 + 2] - grip[2]) < 0.08f), "Stinger: something to hold at the hands");
         foreach (var q in new[] { StingerModel.RightTurn, StingerModel.LeftTurn }) check(Math.Abs(q.Sum(x => x * x) - 1f) < 1e-3f, "Stinger: a turn of a hand");
+        // The Igla: the same for the enemy's soldiers.
+        var ig = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + IglaModel.File + ".bin"))); var ip = ig.Pieces[IglaModel.Piece]; zs = Enumerable.Range(0, ip.Count).Select(i => ip.Pos[i * 3 + 2]).ToArray();
+        check(ig.Pieces.Count == 1 && ig.Colors.Count * 2 * 9 <= 512 && Math.Abs(zs.Max()) < 0.01f && Math.Abs(zs.Min() + 1.70f) < 0.01f && ip.Tris.Length / 3 < 9000, "Igla: one piece, 1.70 m long");
+        check(Enumerable.Range(0, 31).Count(EnemyGunModel.AntiAir) == 4 && EnemyGunModel.AntiAir(2), "Igla: four of 31 launchers, the first one early");
 
         Console.WriteLine("JavelinTests: " + run + " checks, " + failed + " failed"); return failed;
     }

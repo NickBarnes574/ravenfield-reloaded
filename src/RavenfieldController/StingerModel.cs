@@ -11,4 +11,11 @@ namespace RavenfieldController
         public static readonly float[] RightHand = { 0.0290f, -0.1512f, -0.5304f }, LeftHand = { -0.0426f, -0.1657f, -0.3246f };
         public static readonly float[] RightTurn = { 0.70711f, 0f, -0.70711f, 0f }, LeftTurn = { 0.12279f, -0.76604f, 0.09987f, -0.62300f };
     }
+
+    // Our Igla, the enemy's: the same skin on his soldiers. Only ever seen from outside, so no seat for hands. It lies where the Stinger does, its grip where that one's is.
+    internal static class IglaModel
+    {
+        public const string Name = "Igla", File = "igla", Piece = "igla";
+        public static readonly float[] Outside = { -0.017f, 0.198f, 0.533f };
+    }
 }

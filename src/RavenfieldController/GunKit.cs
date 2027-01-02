@@ -1233,6 +1233,7 @@ namespace RavenfieldController
                 try
                 {
                     enemys = EnemyGuns.For(__instance, entry); if (enemys != null) { had = entry; entry = Of(enemys.Carrier); return; }      // the enemy on our own maps
+                    var high = EnemyGuns.AntiAir(__instance, entry); if (high != null) { entry = high; return; }
                     var g = SpecOf(entry); if (g == null || __instance.aiControlled && SquadPlan.BuildFor(__instance, entry, g) == null) return;
                     bool second = !__instance.aiControlled && BuildOf(g).Launcher; if (!second && !g.Borrows) return;
                     var other = Of(second ? g.SecondPrefab : g.Carrier); if (other != null) { chosen = entry; entry = other; swapped = g; }

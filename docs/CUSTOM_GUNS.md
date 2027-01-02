@@ -536,7 +536,7 @@ Preview pictures: project files docs/weapons/optics-1. Status 0.85.20.310: Built
 
 Nick, 1 Jan 2027, on putting our finished model on the game's HYDRA and keeping its lock-on and missile: "Yeah go for it". Nick approved the look.
 
-- Only a skin (`Stinger.cs`, `StingerModel.cs`, `assets/weapons/stinger.bin`, `assets/art/stinger.png`): the mesh of the game's launcher, its name and its picture. Lock, tones, the sight's picture, missile, numbers, reload and which armies have it are the HYDRA's.
+- Only a skin (`Stinger.cs`, `StingerModel.cs`, `assets/weapons/stinger.bin`, `assets/art/stinger.png`): the mesh of the game's launcher, its name and its picture. Lock, tones, the sight's picture, missile, numbers, reload and which armies have it are the HYDRA's. On an enemy soldier it is the Igla (below).
 - No parts to choose. The folded antenna, the night sight and the missile of the pictures are in `stinger.py` but not in the game.
 - The HYDRA (prefab `Hydra`) is the SCALPEL's launcher (piece "Javelin", 0.683 of its size) held by two grips at the front. Ours has a pistol grip, so both arms reach for it after the animations (`Javelin.Hold`). Hands worked out outside the game against the HYDRA's arms (`fphy.py`).
 - On soldiers it lies where the AT4 lies. Off with `Game.CustomGuns`, and in co-op: then it is the game's HYDRA.
@@ -544,6 +544,18 @@ Nick, 1 Jan 2027, on putting our finished model on the game's HYDRA and keeping 
 Model: `stinger.py`, `expsti.py`, then `fixfaces.py`, the picture `sicon.py`. 6,700 triangles.
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=stinger`. To check there: both hands on the grips, the view from the hip, the sight and its lock as before, the next one coming up after the shot, how it looks from outside.
+
+## The Igla
+
+Number 26, the last of the list. Nick, 2 Jan 2027: "Let's make the Igla". The enemy's answer to the Stinger, and like it only a skin on the game's HYDRA (`Stinger.cs`, `IglaModel` in `StingerModel.cs`, `assets/weapons/igla.bin`, `assets/art/igla.png`). Lock, sight, missile and numbers are the game's.
+
+- By side: an enemy soldier's HYDRA is the Igla, everybody else's the Stinger (`EnemyGuns.Enemy`). You never hold an Igla, so it has no hands of its own, and the weapon list shows the Stinger.
+- Who has one: no army brings the HYDRA by itself (it isn't available by default; none of 31 launchers in the .487 run was one). So on our own maps, single player, one in eight of the enemy's launchers becomes a HYDRA (`EnemyGunModel.AntiAir`, `EnemyGuns.AntiAir`), about four in a mission. Our choice. The game rates it good against armor, all right against aircraft and light vehicles, from up to 600 m, so these soldiers still shoot at tanks and now at helicopters too.
+- On soldiers its grip is where the Stinger's is.
+
+Model: `igla.py`, `expig.py`, then `fixfaces.py`, the picture `iconig.py`, pictures `lookig.py`, `sheetig.py`. 7,200 triangles. Shape from photos (named in `igla.py`), no logos.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=igla`. To check there: how it lies on an enemy (the box against the shoulder), nothing of the HYDRA left over. On our own map: the log's "[Guns] enemy ...: Igla for the ..." lines, whether a soldier with one shoots at your helicopter, how often he hits, and that flares still shake the missile off.
 
 ## The Javelin
 

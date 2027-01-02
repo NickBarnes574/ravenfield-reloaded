@@ -10,11 +10,19 @@ namespace RavenfieldController
 {
     internal static class EnemyGuns
     {
-        static int given, marksmen, gunners, sidearms, quiets, close, kept; static object match;
+        static int given, marksmen, gunners, sidearms, quiets, close, kept, launchers; static object match;
 
-        static bool Enemy(Actor a) { int mine = GameManager.PlayerTeam(); return a != null && a.aiControlled && mine >= 0 && mine <= 1 && a.team == 1 - mine; }
+        public static bool Enemy(Actor a) { int mine = GameManager.PlayerTeam(); return a != null && a.aiControlled && mine >= 0 && mine <= 1 && a.team == 1 - mine; }
         // An enemy on one of our maps, with our guns on.
         public static bool Carries(Actor a) { return GunKit.On && Enemy(a) && GameManager.instance != null && OwnMaps.Is(GameManager.instance.lastMapEntry); }
+        static void Fresh() { if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = gunners = sidearms = quiets = close = kept = launchers = 0; } }
+        // No army brings an anti-air launcher, so some of the enemy's launchers on our maps become the game's HYDRA, which looks like our Igla (Stinger.cs). null = he keeps his.
+        public static Entry AntiAir(Actor a, Entry e)
+        {
+            if (e == null || e.type != Entry.LoadoutType.AntiArmor || Stinger.Is(e) || !Carries(a)) return null;
+            Fresh(); if (!EnemyGunModel.AntiAir(launchers++)) return null;
+            var hydra = Stinger.Entry; if (hydra != null) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": Igla for the " + e.name); return hydra;
+        }
         // Which of our guns he gets for it; null = he keeps his.
         public static GunSpec For(Actor a, Entry e)
         {
@@ -36,7 +44,7 @@ namespace RavenfieldController
         // had: the game's gun he would have carried.
         public static void Give(Actor a, Weapon w, GunSpec gun, Entry had)
         {
-            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = gunners = sidearms = quiets = close = kept = 0; }
+            Fresh();
             bool far = gun == GunSpec.SVD, belt = gun == GunSpec.PKM, hush = gun == GunSpec.VAL, shells = gun == GunSpec.SAIGA;
             try
             {

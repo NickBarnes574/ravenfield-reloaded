@@ -2,6 +2,8 @@
 // game's: lock, tones, the sight's picture, missile, numbers, reload. Model: assets/weapons/stinger.bin (docs/weapons/source/stinger.py, expsti.py).
 // The mesh of the game's launcher is replaced where it hangs, so its animations carry ours. The HYDRA is held by two grips at the front, ours by a
 // pistol grip and under the gripstock: both arms reach there, as with the Javelin, after the game's animations.
+// On the enemy's soldiers it is the Igla (assets/weapons/igla.bin, docs/weapons/source/igla.py), another mesh, name and picture on the same HYDRA. No army has the HYDRA by itself;
+// on our own maps a few of the enemy's launchers become one (EnemyGuns.AntiAir).
 // Like our guns: only in single player and off with Game.CustomGuns.
 using System;
 using System.Collections.Generic;
@@ -9,6 +11,7 @@ using HarmonyLib;
 using UnityEngine;
 using Entry = WeaponManager.WeaponEntry;
 using M = RavenfieldController.StingerModel;
+using I = RavenfieldController.IglaModel;
 
 namespace RavenfieldController
 {
@@ -17,7 +20,7 @@ namespace RavenfieldController
         const string Prefab = "Hydra", Body = "Javelin";                          // the game built its HYDRA from the SCALPEL's launcher
         class Tube { public Weapon W; public Transform Body; public Binoculars.Arm Right, Left; public Vector3 RightFrom, LeftFrom; }
 
-        static readonly List<Tube> tubes = new List<Tube>(); static bool failed; static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>(); static Sprite picture;
+        static readonly List<Tube> tubes = new List<Tube>(); static bool failed; static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>(); static Sprite picture, his;
         static readonly Quaternion Lying = Quaternion.Euler(90f, 0f, 0f);         // the game's launcher lies on its back: front -y, top z
 
         static bool On { get { return GunKit.On && !failed; } }
@@ -28,24 +31,28 @@ namespace RavenfieldController
             foreach (var e in WeaponManager.instance.allWeapons) if (e != null && e.name == name) return Is(e);
             return false;
         }
+        // The HYDRA in the game's list; null = ours is off or it isn't there.
+        public static Entry Entry { get { if (On && WeaponManager.instance != null) foreach (var e in WeaponManager.instance.allWeapons) if (Is(e)) return e; return null; } }
         public static Sprite Picture { get { if (picture == null) { var t = Glyphs.Resource("art.stinger.png"); if (t != null) picture = Kit.Sprite(t); } return picture; } }
+
+        static Sprite His { get { if (his == null) { var t = Glyphs.Resource("art.igla.png"); if (t != null) his = Kit.Sprite(t); } return his; } }
 
         static Vector3 V(float[] v) { return new Vector3(v[0], v[1], v[2]); }
         static Quaternion Q(float[] q) { return new Quaternion(q[0], q[1], q[2], q[3]); }
 
         // size: of the game's piece where it is shown, so ours keeps its own.
-        static Mesh Made(bool others, float size)
+        static Mesh Made(bool others, bool igla, float size)
         {
-            string key = (others ? "outside " : "hands ") + size.ToString("0.000"); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m; var seat = Lying * V(others ? M.Outside : M.Seat);
-            m = GunKit.Loose(M.File, M.Piece, v => Lying * v); var at = m.vertices; for (int i = 0; i < at.Length; i++) at[i] = (at[i] + seat) / size; m.vertices = at; m.RecalculateBounds(); return meshes[key] = m;
+            string key = (igla ? "igla " : others ? "outside " : "hands ") + size.ToString("0.000"); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m; var seat = Lying * V(igla ? I.Outside : others ? M.Outside : M.Seat);
+            m = GunKit.Loose(igla ? I.File : M.File, igla ? I.Piece : M.Piece, v => Lying * v); var at = m.vertices; for (int i = 0; i < at.Length; i++) at[i] = (at[i] + seat) / size; m.vertices = at; m.RecalculateBounds(); return meshes[key] = m;
         }
-        static bool Put(Transform root, bool others, float size = 0f)
+        static bool Put(Transform root, bool others, float size = 0f, bool igla = false)
         {
             bool any = false;
             foreach (var f in root.GetComponentsInChildren<MeshFilter>(true))
             {
                 var r = f.GetComponent<MeshRenderer>(); if (f.name != Body && f.name != Body + "(Clone)" || r == null) continue;
-                f.sharedMesh = Made(others, size > 0f ? size : Mathf.Max(0.01f, f.transform.localScale.x)); r.sharedMaterials = new[] { GunKit.LoosePaint(M.File) }; any = true;
+                f.sharedMesh = Made(others, igla, size > 0f ? size : Mathf.Max(0.01f, f.transform.localScale.x)); r.sharedMaterials = new[] { GunKit.LoosePaint(igla ? I.File : M.File) }; any = true;
             }
             return any;
         }
@@ -54,8 +61,9 @@ namespace RavenfieldController
 
         static void Dress(Weapon w, Actor a)
         {
-            if (!Put(w.transform, a.aiControlled, a.aiControlled ? w.thirdPersonScale : 0f)) throw new Exception("not the launcher we know: " + w.name);
-            w.displayName = M.Name; if (Picture != null) w.uiSprite = Picture;
+            bool igla = EnemyGuns.Enemy(a);
+            if (!Put(w.transform, a.aiControlled, a.aiControlled ? w.thirdPersonScale : 0f, igla)) throw new Exception("not the launcher we know: " + w.name);
+            w.displayName = igla ? I.Name : M.Name; var p = igla ? His : Picture; if (p != null) w.uiSprite = p;
             if (a.aiControlled) return;
             Renderer[] copy; if (a.weaponImposterRenderers != null && a.weaponImposterRenderers.TryGetValue(w, out copy)) foreach (var r in copy) if (r != null) Put(r.transform, true, w.thirdPersonScale);
             var t = new Tube { W = w, Right = Binoculars.Find(w.transform, false), Left = Binoculars.Find(w.transform, true) };
