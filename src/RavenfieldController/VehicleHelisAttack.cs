@@ -52,7 +52,7 @@ namespace RavenfieldController
             Id = "apache", Name = "AH-64 APACHE", Model = "apache", Under = 1.9f, Health = 2400f, Crew = 2, Panes = 6, Windows = new VehicleWindow[0], Zones = ApacheZones(), Boxes = ApacheBoxes(), Wide = 2.2f, Long = 15f, Smoke = new P3(1.02f, 2.4f, -2.6f), AmmoFire = new P3(0f, 1.2f, -.3f),
             Heli = new HeliSpec
             {
-                Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner }, Inside = "apache_in", SecondPilot = VehiclePart.Gunner, Seats = new[] { new P3(0f, 1.93f, 1.84f), new P3(0f, 1.58f, 2.88f) }, Roofs = new[] { 2.92f, 2.58f }, SeatTurn = new[] { 0f, 0f }, PilotEye = new P3(0f, 2.7f, 1.85f), SecondEye = new P3(0f, 2.36f, 2.885f),
+                Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner }, Inside = "apache_in", SecondPilot = VehiclePart.Gunner, Seats = new[] { new P3(0f, 1.93f, 1.84f), new P3(0f, 1.58f, 2.88f) }, Roofs = new[] { 2.92f, 2.58f }, SeatTurn = new[] { 0f, 0f }, PilotEye = new P3(0f, 2.7f, 1.85f), HudGlass = new[] { new P3(-.085f, 2.618f, 2.455f), new P3(.085f, 2.618f, 2.455f), new P3(.085f, 2.765f, 2.43f), new P3(-.085f, 2.765f, 2.43f) }, SecondEye = new P3(0f, 2.36f, 2.885f),
                 Engines = 2, Hub = new P3(0f, 3.8f, 0f), TailHub = new P3(-.4f, 3.13f, -9.23f), RotorR = 7.315f, TailR = 1.395f, RotorHolds = 50f, FuelHolds = 20f, FuelFire = new P3(0f, 1.3f, -1.75f), Gear = new[] { 1.26f, .33f, 2.25f, -9.38f, .18f, .5f }, Agile = 4f, Attack = true,      // its blades and its tanks are made to take hits
                 Pods = new[] { new P3(2.26f, 1.155f, .98f), new P3(-2.26f, 1.155f, .98f) },
                 NoseGun = new HeliNose
