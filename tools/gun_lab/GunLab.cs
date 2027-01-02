@@ -555,23 +555,46 @@ public class GunLab : BaseUnityPlugin
     }
 
     // Our Ka-Bar (GUNLAB=knife): an enemy with his back to you, one who is alert and faces you (two stabs), a quiet kill with a second man 4 m away whose back is turned, then the kick with nobody there. The button is the game's own Kick.
+    // The first run (0.85.20.620) stabbed nobody, and no picture had him in view: nothing kept him where he was put. So they are held now, and every line says where he is from your eye.
+    readonly Dictionary<Actor, Quaternion> held = new Dictionary<Actor, Quaternion>(); readonly HashSet<Actor> unaware = new HashSet<Actor>();
+    IEnumerator Hold()
+    {
+        var turned = AccessTools.Field(typeof(AiActorController), "lookRotation");
+        while (true) { foreach (var p in held) { var a = p.Key; if (a == null || a.dead || a.fallenOver) continue; var ai = (AiActorController)a.controller; ai.CancelPath(true); ai.OverrideDefaultMovement(); turned.SetValue(ai, p.Value); if (unaware.Contains(a)) ai.SetNotAlert(false); } yield return null; }
+    }
+    void Put(Actor a, Vector3 at, Quaternion look, bool knows)
+    {
+        if (!a.dead) a.KillSilently(); a.SpawnAt(at, look); var ai = (AiActorController)a.controller; ai.CancelPath(true); ai.OverrideDefaultMovement(); held[a] = look; if (knows) ai.SetAlert(); else { ai.SetNotAlert(false); unaware.Add(a); }
+    }
+    static string Where(FpsActorController c, Actor a, Type type)
+    {
+        var eye = c.fpCamera.transform; var to = a.CenterPosition() - eye.position; float up = to.y; to.y = 0f; var look = eye.forward; look.y = 0f; var ai = (AiActorController)a.controller; var his = ai.FacingDirection(); his.y = 0f; RaycastHit h; bool shut = Physics.Linecast(eye.position, a.CenterPosition(), out h, 4194305, QueryTriggerInteraction.Ignore);
+        var who = (Actor)AccessTools.Method(type, "Target").Invoke(null, new object[] { c });
+        return "he is " + to.magnitude.ToString("0.00") + " m away, " + up.ToString("0.00") + " m up, " + Vector3.Angle(to, look).ToString("0") + " deg beside, feet " + Vector3.Distance(a.Position(), c.actor.Position()).ToString("0.00") + " m, his back " + Vector3.Dot(to.normalized, his.normalized).ToString("0.00") + ", alert " + ai.IsAlert() + ", spotted " + ai.HasSpottedTarget() + ", speed " + a.Velocity().magnitude.ToString("0.0") + ", dead " + a.dead + ", down " + a.fallenOver + (shut ? ", BEHIND " + h.collider.name : "")
+            + "; you look " + eye.forward + ", knife on " + AccessTools.Property(type, "On").GetValue(null, null) + ", ready " + AccessTools.Method(type, "Ready").Invoke(null, new object[] { c, true }) + ", reaches " + (who == null ? "nobody" : who == a ? "him" : who.name);
+    }
     IEnumerator Knife(Vector3 from)
     {
         aim = fire = prone = false; W("--- knife"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Knife"); var kick = AccessTools.Method(typeof(FpsActorController), "Kick"); Pick(from); from = stand; var look = facing;
         if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } Face(ctrl, look); yield return new WaitForSeconds(2.5f);
-        var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(2).ToArray(); if (foes.Length < 2) { W("NOBODY TO STAB"); yield break; }
+        var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.aiControlled && x.team >= 0 && x.team != me.team).Take(2).ToArray(); if (foes.Length < 2) { W("NOBODY TO STAB"); yield break; }
+        bool safe = me.isInvulnerable; me.isInvulnerable = true; var hold = StartCoroutine(Hold());
         foreach (var how in new[] { "back", "faces", "two", "nobody" })
         {
-            foreach (var a in ActorManager.AliveActorsInRange(from, 60f).ToArray()) if (a != me) a.KillSilently(); yield return new WaitForSeconds(1.2f); ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); var foe = foes[0]; var other = foes[1];
-            if (how != "nobody") foe.SpawnAt(from + look * Vector3.forward * 1.5f + Vector3.up * .3f, how == "faces" ? look * Quaternion.Euler(0f, 180f, 0f) : look); if (how == "two") other.SpawnAt(from + look * new Vector3(1.5f, .3f, 5f), look); yield return new WaitForSeconds(.3f);
-            if (how != "nobody") { var ai = (AiActorController)foe.controller; if (how == "faces") ai.SetAlert(); else ai.SetNotAlert(false); } yield return new WaitForSeconds(.15f); W(how + ": prompt " + (AccessTools.Property(type, "Prompt").GetValue(null, null) ?? "none")); yield return Shot("kn-" + how + "-a-before");
+            held.Clear(); unaware.Clear(); foreach (var a in ActorManager.AliveActorsInRange(from, 60f).ToArray()) if (a != me) a.KillSilently(); yield return new WaitForSeconds(1.2f);
+            ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); yield return new WaitForSeconds(.5f); var foe = foes[0]; var other = foes[1];      // you stand and look first, then he is put in front of your eye
+            var ahead = ctrl.fpCamera.transform.forward; ahead.y = 0f; var way = Quaternion.LookRotation(ahead); var feet = me.Position(); W(how + ": you look " + Quaternion.Angle(way, look).ToString("0") + " deg off the way picked, " + Vector3.Distance(feet, from).ToString("0.00") + " m from the spot");
+            if (how != "nobody") Put(foe, feet + way * Vector3.forward * 1.5f + Vector3.up * .05f, how == "faces" ? way * Quaternion.Euler(0f, 180f, 0f) : way, how == "faces"); if (how == "two") Put(other, feet + way * new Vector3(1.5f, .05f, 5f), way, false); yield return new WaitForSeconds(.6f);
+            object prompt = AccessTools.Property(type, "Prompt").GetValue(null, null); W("  prompt " + (prompt ?? "none") + (how == "nobody" ? "" : ", " + Where(ctrl, foe, type))); yield return Shot("kn-" + how + "-a-before");
             for (int n = 0; n < (how == "faces" ? 2 : 1); n++)
             {
-                ctrl.StartCoroutine((IEnumerator)kick.Invoke(ctrl, null)); float t = 0f; int k = 0; while (t < .75f) { yield return null; t += Time.deltaTime; if (t > k * .09f && k < 7) yield return Shot("kn-" + how + "-" + (n + 1) + "-" + (++k)); }
-                W("  stab " + (n + 1) + ": " + (how == "nobody" ? "knife out " + AccessTools.Property(type, "Busy").GetValue(null, null) : foe.dead ? "dead" : "health " + foe.health.ToString("0") + ", down " + foe.fallenOver)); yield return new WaitForSeconds(.5f);
+                unaware.Clear(); if (how != "nobody") W("  press " + (n + 1) + ": " + Where(ctrl, foe, type)); ctrl.StartCoroutine((IEnumerator)kick.Invoke(ctrl, null)); W("  the knife took the button: " + AccessTools.Property(type, "Busy").GetValue(null, null)); float t = 0f; int k = 0; bool said = false;
+                while (t < .75f) { yield return null; t += Time.deltaTime; if (!said && t >= .17f) { said = true; if (how != "nobody") W("  at the stab, " + t.ToString("0.00") + " s: health " + foe.health.ToString("0") + ", " + Where(ctrl, foe, type)); } if (t > k * .09f && k < 7) yield return Shot("kn-" + how + "-" + (n + 1) + "-" + (++k)); }
+                W("  stab " + (n + 1) + ": " + (how == "nobody" ? "nobody there" : foe.dead ? "dead" : "health " + foe.health.ToString("0") + ", down " + foe.fallenOver)); yield return new WaitForSeconds(.5f);
             }
             if (how == "two") W("  the other man alert " + ((AiActorController)other.controller).IsAlert()); yield return Shot("kn-" + how + "-z-after"); W("  gun hidden after it: " + (me.activeWeapon != null && me.activeWeapon.GetComponentsInChildren<MeshRenderer>().All(r => r.forceRenderingOff)));
         }
+        StopCoroutine(hold); foreach (var a in foes) if (a != null) ((AiActorController)a.controller).ReleaseDefaultMovementOverride(); held.Clear(); me.isInvulnerable = safe;
     }
 
     // Our squad kit (GUNLAB=kit): each of the four in the hand, thrown and lying there; the yellow M18; the tool box beside a damaged jeep.
