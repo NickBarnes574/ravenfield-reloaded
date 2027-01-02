@@ -29,6 +29,7 @@ namespace RavenfieldController
         static ConfigEntry<bool> on;
         static bool failed;
         public static bool On { get { return on != null && on.Value && !failed; } }
+        public static bool Works { get { return !failed; } }      // the drawing itself, whatever the setting says (Blood.cs)
         public static void Bind(ConfigFile c)
         {
             on = c.Bind("Interface", "LowPolyEffects", true, "Explosions, fire and smoke as solid low-poly shapes, like Reloaded's pictures and intro. Off = the game's own soft effects.");

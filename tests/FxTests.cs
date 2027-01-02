@@ -84,7 +84,7 @@ static class FxTests
         True(ok, "colors in range"); True(Enum.GetValues(typeof(Ramp)).Length == FxPaint.Ramps, "one row per ramp");
         FxPaint.At(Ramp.Soot, .15f, .5f, 1f, c); float under = c[3]; FxPaint.At(Ramp.Soot, .15f, .5f, 0f, c); True(under > c[3] + .15f, "glows from below");
         FxPaint.At(Ramp.Blast, 1f, .5f, 1f, c); True(c[3] == 0f, "ends as plain smoke");
-        True(FxPaint.Tile(Ramp.Exhaust, 1f) == FxPaint.Steps * FxPaint.Ramps - 1 && FxPaint.Tile(Ramp.Blast, 0f) == 0 && FxPaint.Tile(Ramp.Flame, -1f) == 32, "tiles stay in their row");
+        True(FxPaint.Tile(Ramp.Blood, 1f) == FxPaint.Steps * FxPaint.Ramps - 1 && FxPaint.Tile(Ramp.Blast, 0f) == 0 && FxPaint.Tile(Ramp.Flame, -1f) == 32, "tiles stay in their row");
         // Sizes.
         True(FxRecipes.BlastSize(0f) == 1.1f && FxRecipes.BlastSize(500f) == 14f && FxRecipes.BlastSize(12f) > FxRecipes.BlastSize(6f), "blast size limits");
         FxSim q;
