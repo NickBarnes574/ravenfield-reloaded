@@ -34,6 +34,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `OwnHelisNose.cs` | the gunner of an attack helicopter: the gun from the game's attack helicopter, the guided missiles, cockpit and sight (`OwnNose`) |
 | `assets/weapons/apache.bin`, `cobra.bin` | `expatk.py apache` or `supercobra`, folder `apache-supercobra` in the same place, then `fixcar.py`. `binlookatk.py` shows the file, `boxes.py` the boxes over it |
 | `assets/weapons/apache_in.bin`, `cobra_in.bin` | `inside.py apache` or `supercobra`, same folder (no `fixcar.py`): the detailed cockpits (`rich.py`: lettering, dials, screens; `more.py`: what each one has of its own) |
+| `assets/weapons/mi24_in.bin` | `inside.py hind_in` in source/mi24-ah6 (no `fixcar.py`): the Mi-24's detailed cockpits for pilot and gunner (`hind_in.py`), after stills of the Mi-24P in Digital Combat Simulator. `binseat.py` shows what a seat sees from both files. The plain cockpit others see is the piece `cabin` in `mi24.bin` |
 | `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
