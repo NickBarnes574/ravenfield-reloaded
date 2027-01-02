@@ -147,7 +147,7 @@ namespace RavenfieldController
             if (v == null || v.rigidbody == null || v.rigidbody.velocity.sqrMagnitude > 4f) return; Physics.SyncTransforms(); float from = transform.position.y + Above, deep = 0f;
             foreach (var c in GetComponentsInChildren<Collider>())
             {
-                if (!c.enabled || c.isTrigger || c.GetComponentInParent<Actor>() != null) continue; var b = c.bounds;
+                if (!c.enabled || c.isTrigger || c.GetComponentInParent<Actor>() != null || c.GetComponentInParent<Seat>() != null) continue; var b = c.bounds;      // a seat's box can hang half a meter under the wheels (Mi-24, Huey)
                 foreach (var hit in Physics.RaycastAll(new Vector3(b.center.x, from, b.center.z), Vector3.down, Above + Deepest, Ground, QueryTriggerInteraction.Ignore)) if (hit.collider.GetComponentInParent<Vehicle>() == null) deep = Mathf.Max(deep, hit.point.y - b.min.y);
             }
             if (deep < least || deep > Deepest) return; transform.position += Vector3.up * (deep + .05f); Physics.SyncTransforms();
