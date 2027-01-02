@@ -22,6 +22,7 @@ def put(g,at=(0,0,0),yaw=0,spin=25,skip=(),turret=0):
         rot=None
         if r=='spin': rot=R(math.radians(spin),'y')
         elif r.startswith('yaw:'): rot=R(math.radians(float(r[4:])),'y')
+        elif r.startswith('tip:'): rot=R(-math.radians(float(r[4:])),'x')
         elif r.startswith('tail:'):
             d=np.array(list(map(float,r[5:].split(',')))); d/=np.linalg.norm(d); s=np.cross((0,1,0),d); s/=np.linalg.norm(s); u=np.cross(d,s); L=np.stack([s,u,d],1); rot=L@R(-math.pi/2,'y')@R(math.radians(20),'x')
         o=piece(f,n,(float(x),float(y),float(z)),0,None,W,True,0,rot)

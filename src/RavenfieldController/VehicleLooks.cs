@@ -43,7 +43,7 @@ namespace RavenfieldController
             switch (s.Id)
             {
                 case "bradley": case "bmp2": return "vehicle-ifv";
-                case "lmtv": case "ural": return "vehicle-transport-truck";
+                case "lmtv": case "ural": case "grad": return "vehicle-transport-truck";
             }
             switch (Kind(s))
             {

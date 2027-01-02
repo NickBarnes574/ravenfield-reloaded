@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"; export PICTURES="${PICTURES:-/tmp/pictures}"; S=../../src/RavenfieldController; mkdir -p "$PICTURES"
 mcs -nowarn:649,414 -out:"$PICTURES/guns.exe" guns.cs $S/GunKitModel.cs $S/GunModelFile.cs $S/ScopeModel.cs $S/RoleGearModel.cs
-mcs -nowarn:649,414 -out:"$PICTURES/vehicles.exe" vehicles.cs $S/VehicleParts.cs $S/VehicleCars.cs $S/VehicleHelis.cs $S/VehicleHelisAttack.cs $S/VehicleHelisHind.cs $S/VehicleCarriers.cs $S/VehicleTroops.cs $S/VehicleApcs.cs $S/VehicleSleds.cs $S/MountModel.cs $S/GunKitModel.cs $S/ScopeModel.cs $S/RoleGearModel.cs
+mcs -nowarn:649,414 -out:"$PICTURES/vehicles.exe" vehicles.cs $S/VehicleParts.cs $S/VehicleCars.cs $S/VehicleRockets.cs $S/VehicleHelis.cs $S/VehicleHelisAttack.cs $S/VehicleHelisHind.cs $S/VehicleCarriers.cs $S/VehicleTroops.cs $S/VehicleApcs.cs $S/VehicleSleds.cs $S/MountModel.cs $S/GunKitModel.cs $S/ScopeModel.cs $S/RoleGearModel.cs
 mono "$PICTURES/guns.exe" ../../assets/weapons > "$PICTURES/guns.tsv"; mono "$PICTURES/vehicles.exe" > "$PICTURES/vehicles.tsv"
 if [ $# -gt 0 ]; then python3 guns.py 0 1 "$@"; python3 vehicles.py 0 1 "$@"
 else for k in 0 1 2 3; do (python3 guns.py $k 4; python3 vehicles.py $k 4) & done; wait; python3 grenades.py rgd5; fi
