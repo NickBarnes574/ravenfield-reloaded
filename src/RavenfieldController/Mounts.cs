@@ -206,7 +206,9 @@ namespace RavenfieldController
             {
                 w = GetComponent<MountedStabilizedTurret>(); m = Mounts.SpecOf(w); seat = w.seat; hold = Mounts.Find(w.pitchTransform, Mounts.Hold);
                 barrel = hold.Find("Reloaded barrel"); cover = hold.Find("Reloaded cover"); handle = hold.Find("Reloaded handle"); can = hold.Find("Reloaded can"); belts = Enumerable.Range(0, m.BeltSteps).Select(i => hold.Find("Reloaded belt" + i).gameObject).ToArray();
-                left = m.Mirror ? seat.handTargetR : seat.handTargetL; right = m.Mirror ? seat.handTargetL : seat.handTargetR;      // left: the one for cover and can if (left != null) leftRest = hold.InverseTransformPoint(left.position); if (right != null) rightRest = hold.InverseTransformPoint(right.position); had = w.ammo;
+                // left: the hand for cover and can
+                left = m.Mirror ? seat.handTargetR : seat.handTargetL; right = m.Mirror ? seat.handTargetL : seat.handTargetR;
+                if (left != null) leftRest = hold.InverseTransformPoint(left.position); if (right != null) rightRest = hold.InverseTransformPoint(right.position); had = w.ammo;
             }
             catch (Exception e) { Off(e); }
         }
