@@ -309,6 +309,9 @@ namespace RavenfieldController
             return GearRole.None;
         }
 
+        // In a seat with a backrest in one of our vehicles the pack is off: it would stick out through the backrest (the medic's box in the UAZ).
+        static bool Leans(Actor a) { var x = a.seat; return !a.dead && x != null && x.animation == Seat.SitAnimation.Chair && OwnVehicles.Of(x.vehicle) != null; }
+
         static void Dress(Actor a, bool now)
         {
             var team = Ours(a); if (team == null || a.skinnedRenderer == null) return;
@@ -317,7 +320,7 @@ namespace RavenfieldController
             SoldierBuild b; GearRole role = GearRole.None;
             if (!a.aiControlled) b = Mine.InTeam(team.Faction, team.Color);
             else { role = Job(a); b = SoldierBuild.For(team.Faction, team.Color, role); }
-            if (bare.Contains(a) || RoleGear.HasRadioPack(a)) b = b.NoPack();
+            if (bare.Contains(a) || RoleGear.HasRadioPack(a) || Leans(a)) b = b.NoPack();
 
             int was; if (!levels.TryGetValue(a, out was)) was = -1;
             int level = levels[a] = Level(a, was); Mesh m;
