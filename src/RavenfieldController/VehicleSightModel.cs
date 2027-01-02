@@ -163,15 +163,7 @@ namespace RavenfieldController
         static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
         public static float Down(float raised) { return Smooth(raised / 0.6f); }               // the sight swings down first
         public static float Into(float raised) { return Smooth((raised - 0.4f) / 0.6f); }      // the view goes in while it arrives
-        // The lit ring of the Huey's sight (XM60), as in Digital Combat Simulator: 50 mil across, a small one of 10, four short bars between them. mil: one of them in units. a: how bright.
-        public const float SightRing = 25f;
-        public static ScopePicture Reflex(float soft, float mil, float a)
-        {
-            var p = new ScopePicture { Soft = soft }; if (a <= 0f) return p; float w = Math.Max(0.55f * mil, soft * 0.6f), turn = 2f * (float)Math.PI; var c = ScopeModel.Lit;
-            p.Arc(SightRing * mil, 0f, turn, w * 3f, c, 0.16f * a); p.Arc(SightRing * mil, 0f, turn, w, c, a); p.Arc(5f * mil, 0f, turn, w, c, a);
-            foreach (int s in new[] { -1, 1 }) { p.Line(s * 10f * mil, 0f, s * 19f * mil, 0f, w, c, a); p.Line(0f, s * 10f * mil, 0f, s * 19f * mil, w, c, a); }
-            p.Dot(0f, 0f, Math.Max(0.8f * mil, soft), c, a); return p;
-        }
+        public const float SightRing = 25f;              // the lit ring of the Huey's sight, mil (PilotLooks.Reflex)
         // The light is only in the glass: it goes as the ring reaches the rim. apart: from the middle of the glass to the aim; all in units.
         public static float InGlass(float apart, float glass, float ring) { float room = glass - ring; return room <= 0f ? 0f : Math.Max(0f, Math.Min(1f, (room - apart) / (0.15f * glass) + 1f)); }
 

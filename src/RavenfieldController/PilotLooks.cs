@@ -1,9 +1,8 @@
 // What each helicopter's pilot sees, as the real one has it (Nick, 2 Jan 2027: "a HUD that's unique to each helicopter ... don't make it complex"):
-//   Huey          no display: one white mark, and the sight that comes down (VehicleSightModel.Reflex)
+//   Huey          no display: one white mark, and the sight that comes down with the reticle it has in Digital Combat Simulator (Nick's reference)
 //   Little Bird   none either: the mark, the flight path and the level, white (Nick). Black Hawk: the same without a mark, it has nothing to fire
-//   SuperCobra    its head-up display's glass: reticle, flight path, heading, height and distance in green, nothing outside the glass
-//   Mi-24         the glass of its gun sight (ASP-17): only the mark with its distance arc, no flight data
-//   Apache        no glass: what the helmet shows before the right eye, so it goes with the head; green
+//   SuperCobra    and Apache (Nick chose a glass for it over the real one's eyepiece): the head-up display's glass: reticle, flight path, heading, height and distance in green, nothing outside the glass
+//   Mi-24         the glass of its gun sight (ASP-17), its amber grid and cross with the distance arc as in Digital Combat Simulator, no flight data
 //   others        the game's own helicopters: everything over the view, as before
 // Pure, tested by tests/PilotLooksTests.cs. Places are in units (VehicleSightModel), mil = a thousandth in units.
 using System;
@@ -11,14 +10,16 @@ using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum PilotLook { Full, Bare, Open, Cobra, Hind, Eye }
+    internal enum PilotLook { Full, Bare, Open, Cobra, Hind }
 
     internal static class PilotLooks
     {
         public static readonly float[] Green = { 0.45f, 1f, 0.55f };
+        public static readonly float[] Amber = { 0.97f, 0.82f, 0.34f };      // the Mi-24's, and the Huey's pale one: read from pictures of Digital Combat Simulator (Nick: "too red" before)
+        public static readonly float[] Pale = { 1f, 0.91f, 0.76f };
         public static PilotLook Of(string id)
         {
-            switch (id) { case "huey": return PilotLook.Bare; case "littlebird": case "blackhawk": return PilotLook.Open; case "cobra": return PilotLook.Cobra; case "mi24": return PilotLook.Hind; case "apache": return PilotLook.Eye; default: return PilotLook.Full; }
+            switch (id) { case "huey": return PilotLook.Bare; case "littlebird": case "blackhawk": return PilotLook.Open; case "cobra": case "apache": return PilotLook.Cobra; case "mi24": return PilotLook.Hind; default: return PilotLook.Full; }
         }
         public static bool OnGlass(PilotLook k) { return k == PilotLook.Cobra || k == PilotLook.Hind; }
         static float Wide(ScopePicture p, float mil) { return Math.Max(0.5f * mil, p.Soft * 0.6f); }
@@ -39,14 +40,40 @@ namespace RavenfieldController
             if (rocket) foreach (int s in new[] { -1, 1 }) { Lit(p, s * r, 0f, s * (r + 9f * mil), 0f, w, c); Lit(p, 0f, s * r, 0f, s * (r + 9f * mil), w, c); }
             Move(p, n, x, y);
         }
-        // The Mi-24's: two cross lines with a gap, a dot, and the distance as an arc from 12 o'clock, a quarter turn for 2000 m (0 = none). Loading: the lines are faint.
-        public const float ArcRange = 2000f;
-        public static void Asp(ScopePicture p, float mil, float x, float y, float range, float ready, float[] c)
+        // The Huey's (XM60), a = how bright: a ring of 50 mil with four short ticks inward, four T with the foot to the middle, a ring of 10 with four ticks, a dot.
+        public static ScopePicture Reflex(float soft, float mil, float a)
         {
-            int n = p.Points.Count; float w = Wide(p, mil), a = ready >= 0.999f ? 1f : 0.45f;
-            foreach (int s in new[] { -1, 1 }) { Lit(p, s * 9f * mil, 0f, s * 24f * mil, 0f, w, c, a); Lit(p, 0f, s * 9f * mil, 0f, s * 24f * mil, w, c, a); }
-            Spot(p, Math.Max(1.3f * mil, p.Soft), c);
-            if (range > 0f) { float top = (float)Math.PI / 2f; Ring(p, 30f * mil, top, top - top * Math.Max(0.03f, Math.Min(1f, range / ArcRange)), w * 1.5f, c); }
+            var p = new ScopePicture { Soft = soft }; if (a <= 0f) return p; float w = Math.Max(0.9f * mil, soft * 0.7f), thin = Math.Max(0.6f * mil, soft * 0.6f), turn = 2f * (float)Math.PI; var c = Pale;
+            foreach (bool dark in new[] { true, false })
+            {
+                float e = dark ? Edge(p) : 0f, k = (dark ? 0.35f : 1f) * a; var d = dark ? VehicleSightModel.Dark : c; p.Arc(VehicleSightModel.SightRing * mil, 0f, turn, w + e, d, k); p.Arc(5f * mil, 0f, turn, thin + e, d, k);
+                for (int q = 0; q < 4; q++)
+                {
+                    float x = q == 0 ? mil : q == 1 ? -mil : 0f, y = q == 2 ? mil : q == 3 ? -mil : 0f; p.Line(x * 20f, y * 20f, x * 25f, y * 25f, thin + e, d, k); p.Line(x * 10f, y * 10f, x * 15f, y * 15f, thin + e, d, k);
+                    p.Line(x * 10f - y * 3f, y * 10f - x * 3f, x * 10f + y * 3f, y * 10f + x * 3f, thin + e, d, k); p.Line(x * 2.6f, y * 2.6f, x * 5f, y * 5f, thin + e, d, k);
+                }
+                p.Dot(0f, 0f, Math.Max(0.5f * mil, soft * 0.6f) + e * 0.5f, d, k);
+            }
+            return p;
+        }
+        // The Mi-24's. Fixed grid: rings of 30 and 80 mil, cross lines from the small ring on with a tick every 10 (every 20 from the first a long one), 50 up, 80 to the sides, 95 down.
+        // On it the cross with a gap, a triangle on top, and around it the distance: an arc from 12 o'clock as long as the target is far, thick where the weapon reaches well. Nothing to measure = the whole arc.
+        // Here the weapons point where the grid does, so both share one middle. Loading: the cross is faint.
+        public const float ArcRange = 2100f, ArcTurn = 105f, ArcStep = 300f, ArcR = 49f, GunNear = 300f, GunFar = 1000f, RocketNear = 600f, RocketFar = 1500f;
+        static float Turn(float metres) { return (float)Math.PI / 2f - metres / ArcRange * ArcTurn * (float)Math.PI / 180f; }
+        public static void Asp(ScopePicture p, float mil, float x, float y, float range, bool rocket, float ready, float[] c)
+        {
+            int n = p.Points.Count; float w = Math.Max(0.9f * mil, p.Soft * 0.7f), turn = 2f * (float)Math.PI, a = ready >= 0.999f ? 1f : 0.45f;
+            Ring(p, 40f * mil, 0f, turn, w, c); Ring(p, 15f * mil, 0f, turn, w, c);
+            for (int q = 0; q < 4; q++)
+            {
+                float dx = q == 0 ? mil : q == 1 ? -mil : 0f, dy = q == 2 ? mil : q == 3 ? -mil : 0f, end = q == 2 ? 50f : q == 3 ? 95f : 79f; Lit(p, dx * 10f, dy * 10f, dx * end, dy * end, w, c);
+                for (int t = 2; t * 10f < end; t++) { if (t == 4) continue; float h = t % 4 == 2 || t == 8 ? 6f : 2.6f; Lit(p, dx * t * 10f - dy * h, dy * t * 10f - dx * h, dx * t * 10f + dy * h, dy * t * 10f + dx * h, w, c); }
+                Lit(p, dx * 2.2f, dy * 2.2f, dx * 41f, dy * 41f, w * 1.15f, c, a);
+            }
+            Lit(p, -1.6f * mil, 41.5f * mil, 1.6f * mil, 41.5f * mil, w * 1.6f, c, a); Lit(p, -0.6f * mil, 43.3f * mil, 0.6f * mil, 43.3f * mil, w * 1.8f, c, a); Spot(p, Math.Max(0.7f * mil, p.Soft * 0.7f), c);
+            float far = range > 0f ? Math.Max(60f, Math.Min(ArcRange, range)) : ArcRange, from = rocket ? RocketNear : GunNear, to = Math.Min(far, rocket ? RocketFar : GunFar); Ring(p, ArcR * mil, Turn(0f), Turn(far), w, c); if (to > from) Ring(p, ArcR * mil, Turn(from), Turn(to), w * 3f, c);
+            for (float m = 0f; m <= far + 1f; m += ArcStep) { float t = Turn(m), cx = (float)Math.Cos(t) * mil, cy = (float)Math.Sin(t) * mil; Lit(p, cx * (ArcR - 3f), cy * (ArcR - 3f), cx * ArcR, cy * ArcR, w, c); }
             Move(p, n, x, y);
         }
         // Where you really fly: a small circle with wings, as thin as the rest of the display.
@@ -65,27 +92,6 @@ namespace RavenfieldController
             }
         }
 
-        // ---- the Apache's helmet: fixed to the view
-        public const float TapeY = 0.40f, TapeWide = 0.27f, TapeDegrees = 30f, SideX = 0.46f, BarX = 0.36f, StoresY = -0.40f;
-        public static void Helmet(ScopePicture p, float heading, float climb, float[] c)
-        {
-            float w = Math.Max(0.0019f, p.Soft * 0.5f);
-            for (int d = (int)Math.Ceiling((heading - TapeDegrees) / 10f) * 10; d <= heading + TapeDegrees; d += 10) { float x = (d - heading) / TapeDegrees * TapeWide; Lit(p, x, TapeY, x, TapeY + (d % 30 == 0 ? 0.022f : 0.012f), w, c); }
-            Lit(p, 0f, TapeY - 0.008f, 0.010f, TapeY - 0.026f, w, c); Lit(p, 0f, TapeY - 0.008f, -0.010f, TapeY - 0.026f, w, c);
-            foreach (float y in new[] { -0.12f, -0.06f, 0f, 0.06f, 0.12f }) Lit(p, BarX - 0.012f, y, BarX, y, w, c, 0.8f);      // climbing or sinking, 10 m/s to the end
-            float v = Math.Max(-1f, Math.Min(1f, climb / 10f)) * 0.12f; Lit(p, BarX + 0.006f, v, BarX + 0.022f, v + 0.010f, w, c); Lit(p, BarX + 0.006f, v, BarX + 0.022f, v - 0.010f, w, c);
-        }
-        // Where the nose is while the head looks elsewhere: an open diamond.
-        public static void Nose(ScopePicture p, float x, float y, float[] c)
-        {
-            if (x * x + y * y < 0.06f * 0.06f) return; const float R = 0.022f; float w = Math.Max(0.0019f, p.Soft * 0.5f); Lit(p, x - R, y, x, y + R, w, c); Lit(p, x, y + R, x + R, y, w, c); Lit(p, x + R, y, x, y - R, w, c); Lit(p, x, y - R, x - R, y, w, c);
-        }
-        // The words on the tape: every 30 degrees within it, and how far from its middle (units).
-        public static List<KeyValuePair<string, float>> Tape(float heading)
-        {
-            var l = new List<KeyValuePair<string, float>>(); for (int d = (int)Math.Ceiling((heading - TapeDegrees) / 30f) * 30; d <= heading + TapeDegrees; d += 30) l.Add(new KeyValuePair<string, float>(Mark(d), (d - heading) / TapeDegrees * TapeWide)); return l;
-        }
-        static string Mark(int d) { d = (d % 360 + 360) % 360; return d == 0 ? "N" : d == 90 ? "E" : d == 180 ? "S" : d == 270 ? "W" : (d / 10).ToString("00"); }
         public static string Heading(float d) { int n = (int)Math.Round(d); return ((n % 360 + 360) % 360).ToString("000"); }
 
         // ---- the glass

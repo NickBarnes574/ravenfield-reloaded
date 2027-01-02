@@ -206,7 +206,7 @@ namespace RavenfieldController
             var level = Quaternion.Euler(0f, -heading, 0f) * vel; p.Right = level.x; p.Ahead = level.z; p.Slow = new Vector2(level.x, level.z).magnitude < M.SlowBelow && v.IsAirborne();
             p.FlaresReady = v.hasCountermeasures && v.CountermeasuresAreReady(); p.Flares = !v.hasCountermeasures ? null : p.FlaresReady ? "FLARES READY" : "FLARES LOADING"; p.Ammo = null;
             if (gun != null && SeatCaps.IsWeapon(gun)) { var w = gun.GetActiveSubWeapon() ?? gun; var kind = Reticles.KindOf(gun, v); p.Ammo = M.AmmoWord(kind) + (w.reloading ? " LOADING" : w.configuration.ammo > 0 ? " " + w.ammo : ""); }
-            if (p.Look != PilotLook.Full && Hud.VehicleHudShown) { p.Flares = null; if (p.Look != PilotLook.Eye) p.Ammo = null; }      // the HUD says it already; the Apache's helmet has the weapon in it
+            if (p.Look != PilotLook.Full && Hud.VehicleHudShown) p.Flares = p.Ammo = null;      // the HUD says it already
             if (MenuNav.MenuMode) VehicleSightScreen.Hide(); else VehicleSightScreen.Pilot(p);
         }
 
@@ -229,7 +229,7 @@ namespace RavenfieldController
                 }
                 if (view == View.Pilot)
                 {
-                    if (p.Sighted || PilotLooks.OnGlass(p.Look) || p.Look == PilotLook.Eye) return;      // the sight's own ring is the mark, or the one on the glass. One mark at a time: the nose's only where no weapon has one (two dots a degree apart, Nick's recordings of 0.85.20.579)
+                    if (p.Sighted || PilotLooks.OnGlass(p.Look)) return;      // the sight's own ring is the mark, or the one on the glass. One mark at a time: the nose's only where no weapon has one (two dots a degree apart, Nick's recordings of 0.85.20.579)
                     if (noseShown && !seen && p.Look == PilotLook.Full) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
                     if (seen) TurretSight.DrawMark(hit, s * 1.3f, Reticles.ReadyFraction(gun), kind); return;
                 }
