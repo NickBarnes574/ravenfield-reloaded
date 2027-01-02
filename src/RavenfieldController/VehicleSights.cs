@@ -25,7 +25,7 @@ namespace RavenfieldController
         static readonly List<Renderer> hidden = new List<Renderer>(); static readonly List<Canvas> blank = new List<Canvas>(); static Seat hiddenFor;
         static readonly GunnerFacts g = new GunnerFacts(); static readonly PilotFacts p = new PilotFacts(); static readonly object heat = new object();
         static ScopeZoom zoom; static float raised, normal, range, nextRange; static int wheelAt = -10; static bool wasTurning; static Vector3 hitAt;
-        static Vector2 nose; static bool noseShown; static string told;
+        static Vector2 nose; static bool noseShown; static string told; static Seat bad, drawnSeat; static Camera badEye, drawnBy; static int drawn; static Matrix4x4 picture;
 
         public static void Bind(ConfigFile c)
         {
@@ -35,15 +35,17 @@ namespace RavenfieldController
 
         static View Which(out Seat s, out Camera c, out MountedWeapon w)
         {
-            s = null; c = null; w = null; var a = LocalPlayer.actor; var me = LocalPlayer.controller;
+            s = null; c = null; w = null; var a = LocalPlayer.actor; var me = LocalPlayer.controller; if (a == null || a.dead || !a.IsSeated()) { bad = drawnSeat = null; }      // looked at anew with every sitting down
             if (failed || on == null || !on.Value || a == null || a.dead || me == null || !a.IsSeated() || a.seat == null || a.seat.vehicle == null || GameManager.gameOver || GameManager.IsSpectating() || Pda.Showing || SquadMortar.Showing || So05Drones.Piloting || So05Drones.FeedShowing) return View.None;
-            s = a.seat; c = me.GetActiveCamera(); w = s.activeWeapon; if (c == null || c == s.thirdPersonCamera || s.vehicle is Airplane) return View.None;
+            s = a.seat; c = me.GetActiveCamera(); if (!ReferenceEquals(bad, null)) { if (s == bad) { if (c != null && c == badEye) me.CancelOverrideCamera(); return View.None; } bad = null; } w = s.activeWeapon; if (c == null || c == s.thirdPersonCamera || s.vehicle is Airplane) return View.None;
             if (s.vehicle is Helicopter && s.IsDriverSeat()) return c == s.camera ? View.Pilot : View.None;
             if (w == null || !SeatCaps.IsWeapon(w) || !(w is MountedStabilizedTurret || w is MountedTurret || w is TankTurret) || c != w.aimCamera && c != w.overrideCamera && c != s.camera) return View.None;
-            bool mounted = Mounts.SpecOf(w) != null, looks = c == w.aimCamera || c == w.overrideCamera;
+            bool mounted = Mounts.SpecOf(w) != null && !Remote(s), looks = c == w.aimCamera || c == w.overrideCamera;
             if (!mounted && looks && (s.enclosed || ScreenHud(s))) return View.Gunner;
             return s.enclosed && OwnNose.On(s) == null ? View.None : View.Open;      // a gunner under glass with a gun at the nose looks out past it: his crosshair, as at an open gun
         }
+        // One of our mounted guns, but on the roof over a gunner who sits inside (Stryker): a sight, not an open gun.
+        static bool Remote(Seat s) { if (!s.enclosed) return false; var own = s.vehicle.GetComponent<OwnParts>(); var spec = own != null ? VehicleSpec.Of(own.Id) : null; return spec != null && spec.Below; }
         static bool ScreenHud(Seat s) { if (s.hud == null) return false; foreach (var q in s.hud.GetComponentsInChildren<Canvas>(true)) if (q.renderMode != RenderMode.WorldSpace) return true; return false; }
 
         // Every frame after the game's cameras and Extras (Plugin.LateUpdate).
@@ -63,6 +65,7 @@ namespace RavenfieldController
             Seat s; Camera c; MountedWeapon w; var v = Which(out s, out c, out w);
             if (v != view || s != seat || c != cam || w != gun) { if (view != View.None) Leave(); if (v == View.None) return; view = v; seat = s; cam = c; gun = w; Enter(); }
             if (v == View.None) return;
+            if (v == View.Gunner && !Checked()) return;
             if (v != View.Open) Cover();
             if (v == View.Gunner) GunnerStep(); else if (v == View.Pilot) PilotStep();
         }
@@ -75,6 +78,27 @@ namespace RavenfieldController
                 var own = seat.vehicle.GetComponent<OwnParts>(); style = SightStyle.Of(own != null ? own.Id : null); normal = (float)baseFov.GetValue(gun); if (normal < 1f) normal = 60f; int i = Chosen; zoom = new ScopeZoom(new[] { style.Zoom(i) });
             }
             string t = view + " " + seat.vehicle.name + " " + (gun != null ? gun.name : "no gun") + (view == View.Gunner ? " -> " + style.Id : ""); if (t != told) { told = t; Plugin.Log.LogInfo("[Sights] " + t); }
+        }
+        // Once for everybody who sits down at a sight: can this camera draw at all? One without a picture crashes the game within seconds (BTR-80, 2 Jan 2027). Looked at before its first frame, and again with what it really drew with.
+        // If not, the seat's view is the game's own first person camera until he leaves it.
+        static bool Checked()
+        {
+            if (drawnSeat != seat || drawnBy != cam)
+            {
+                drawnSeat = seat; drawnBy = cam; drawn = 0; Camera.onPreRender -= Drawn; Camera.onPreRender += Drawn;
+                foreach (var x in cam.GetComponents<PlayerRecoilCamera>()) if (x.activePlayerSeat != null && x.activePlayerSeat != seat) { x.enabled = false; Plugin.Log.LogWarning("[Sights] the camera of " + seat.vehicle.name + " listens to another seat (" + x.activePlayerSeat.name + "): its recoil is off"); }
+                cam.ResetProjectionMatrix(); return Usable("sits down", cam.projectionMatrix);
+            }
+            if (drawn == 2) { drawn = 3; Camera.onPreRender -= Drawn; return Usable("draws", picture); }
+            return true;
+        }
+        static void Drawn(Camera c) { if (c == drawnBy && drawn < 2) { picture = c.projectionMatrix; drawn++; } }
+        static bool Usable(string when, Matrix4x4 m)
+        {
+            var t = cam.transform; var p = t.position; var f = t.forward; var z = t.lossyScale; string wrong = M.Unusable(p.x, p.y, p.z, f.x, f.y, f.z, z.x, z.y, z.z, cam.fieldOfView, cam.nearClipPlane, cam.farClipPlane, m.m00, m.m11, m.m22, m.m23, m.m32);
+            string line = "[Sights] camera " + when + ": " + seat.vehicle.name + ", " + cam.name + " at " + p.ToString("0.00") + " looks " + f.ToString("0.00") + " scale " + z.ToString("0.00") + " angle " + cam.fieldOfView.ToString("0.0") + " planes " + cam.nearClipPlane.ToString("0.00") + " to " + cam.farClipPlane.ToString("0") + " picture " + m.m00.ToString("0.00") + " " + m.m11.ToString("0.00") + " " + m.m22.ToString("0.00") + " " + m.m23.ToString("0.00") + " " + m.m32.ToString("0.00");
+            if (wrong == null) { Plugin.Log.LogInfo(line + " -> good"); return true; }
+            Plugin.Log.LogError(line + " -> " + wrong + ", so the game's own view"); var s = seat; var eye = cam; Leave(); bad = s; badEye = eye; drawnSeat = null; drawnBy = null; Camera.onPreRender -= Drawn; LocalPlayer.controller.CancelOverrideCamera(); return false;
         }
         static int Chosen { get { int i; return chosen.TryGetValue(style.Id, out i) ? Mathf.Clamp(i, 0, style.Choices - 1) : 0; } set { chosen[style.Id] = Mathf.Clamp(value, 0, style.Choices - 1); } }
 

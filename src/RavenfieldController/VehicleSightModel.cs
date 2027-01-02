@@ -162,6 +162,14 @@ namespace RavenfieldController
         public static void Keep(ref float x, ref float y) { float l = (float)Math.Sqrt(x * x / (0.95f * 0.95f) + y * y / (0.72f * 0.72f)); if (l > 1f) { x /= l; y /= l; } }
         public const float SlowBelow = 8f;              // metres a second over the ground: below it the drift line shows
 
+        // What is wrong with a camera, or null. m..: its picture's own numbers (width, height, depth, depth, perspective); one of them zero and nothing can be drawn.
+        public static string Unusable(float x, float y, float z, float fx, float fy, float fz, float sx, float sy, float sz, float angle, float near, float far, float m00, float m11, float m22, float m23, float m32)
+        {
+            foreach (float q in new[] { x, y, z, fx, fy, fz, sx, sy, sz, angle, near, far, m00, m11, m22, m23, m32 }) if (float.IsNaN(q) || float.IsInfinity(q)) return "not a number";
+            if (Math.Max(Math.Abs(x), Math.Max(Math.Abs(y), Math.Abs(z))) > 100000f) return "far outside the map"; if (fx * fx + fy * fy + fz * fz < 0.5f) return "no direction"; if (Math.Abs(sx) < 0.001f || Math.Abs(sy) < 0.001f || Math.Abs(sz) < 0.001f) return "no size";
+            if (angle < 0.5f || angle > 170f) return "a wrong angle"; if (near < 0.001f || far <= near) return "wrong planes"; if (Math.Abs(m00) < 0.0001f || Math.Abs(m11) < 0.0001f || Math.Abs(m23) < 0.0001f || Math.Abs(m32) < 0.0001f) return "an empty picture"; return null;
+        }
+
         public static string AmmoWord(VehicleWeaponKind k) { return k == VehicleWeaponKind.Rocket ? "ROCKETS" : k == VehicleWeaponKind.Missile ? "MISSILES" : k == VehicleWeaponKind.Bomb ? "BOMBS" : "GUN"; }
         // The line under the gun's name. big: one shell at a time. ammo below 0 = without end.
         public static string State(bool loading, bool big, int ammo) { return loading ? "LOADING" : big ? "LOADED" : ammo < 0 ? "READY" : ammo + (ammo == 1 ? " ROUND" : " ROUNDS"); }

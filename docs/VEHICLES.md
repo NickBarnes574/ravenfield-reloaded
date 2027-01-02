@@ -22,7 +22,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/m113.bin`, `mtlb.bin` | `expap.py m113` or `mtlb` from `m113.py`, `mtlb.py` on `carrier.py`, same folder, then `fixap.py` |
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
-| `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
+| `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
 | `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
 | `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
 | `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
@@ -87,7 +87,7 @@ Made from the game's armored carrier, so they swim, throw smoke and carry a driv
 
 **The M113 and the MT-LB** (looks approved by Nick, 2 Jan 2027, the plates around the M113's gun included). Driver, gunner and eight men on two benches each. Both have thin sides like the BMP-2, and neither carries shells that could blow it up.
 
-- **M113:** 1,700 health. No gun of its own: the M2 on the roof is the second seat, and its ring turns with it, plates included (`Cupola`). The plates stop a .50 from the front; from behind the man is open. Its fuel is in two armored boxes outside beside the ramp, so it burns away from the men.
+- **M113:** 1,700 health. No gun of its own: the M2 on the roof is the second seat, and its ring turns with it, plates included (`Cupola`). The plates end just under the gunner's line of sight, so he sees over them; they stop a .50 from the front; from behind the man is open. Its fuel is in two armored boxes outside beside the ramp, so it burns away from the men.
 - **MT-LB:** 1,500 health. The driver has the small turret with a PKT (250 rounds, 700 a minute), which does nothing to armor. Two big windows: the left one leads to the driver, the right one to the gunner. They stay when the driver looks out (`GlassStays`). Its fuel lies under and beside the men at the back, so a .50 there lights it where they sit.
 
 ## Cars
@@ -101,7 +101,7 @@ The Humvee (five people, M2 in a ring with plates) and the UAZ (three people, DS
 - **Engine, in front:** 16 rifle bullets through the grille or 4 of a .50 stop it, as many again light it. A hit there costs half as much health again.
 - **Fuel:** 10 rifle bullets or 3 of a .50 light it. The UAZ carries it on both sides under the seats, the Humvee low in the back.
 - **Fire** costs 50 health a second; the driver or a mechanic has it out after 10 s standing still, otherwise the car goes up.
-- **Under a roof** (`SeatRoom.cs`, all our vehicles with seats under a metal box): the game's soldiers sit about 1.05 m tall over the seat, so whoever would stick out gets smaller while he sits there, never under 80 %. Put a seat about .1 m under the top of its cushion, if the floor leaves room for his feet.
+- **Under a roof** (`SeatRoom.cs`, all our vehicles with seats under a metal box): the game's soldiers sit about 1.05 m tall over the seat, so whoever would stick out gets smaller while he sits there, never under 80 %. The lab's log says how much; under 85 % lower the seat, or set `Ceiling` where the roof box is thicker than the roof. Put a seat about .1 m under the top of its cushion, if the floor leaves room for his feet. If it doesn't, set `Floor`: whoever sits there stretches his legs forward until his feet stand on it (`SeatLegs.cs`, the MT-LB and the M113).
 - **People** are the ones really sitting there, nobody is replaced. A rocket or a shell kills who it finds behind the place it hits. Blasts outside don't hurt those inside the Humvee.
 - Repairs as in the tanks.
 
@@ -119,6 +119,19 @@ Looks approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. T
 - **Rockets and shells** kill whoever they find behind the place they hit.
 - **A shared door:** pointing at a door whose seat is taken gets you the next free one behind it. Also for the tracked carriers.
 - Nobody inside can shoot out. The BTR-80 cannot swim here.
+
+## Snowmobiles: TITAN and A-1
+
+The Polaris Military 850 TITAN 155 (your side, white) and the Russian A-1 (the enemy, gray camouflage on the hood), for the Arctic radar map. Numbers and rules in `VehicleSleds.cs`, the vehicles in `OwnSleds.cs`. Shapes measured from photos; all numbers of damage and speed are our choices. Never run in the game yet.
+
+- **Where:** only on a snow map. The map's plugin calls `OwnVehicles.SetSnowmobiles(sceneName, true)` once (public static, by reflection); then the game's quad (PROWLER, slot `Quad`) becomes the TITAN on your side and the A-1 on the enemy's, and the vehicle spawner lists the TITAN. On any of our maps `OwnVehicles.Named("titan")` or `("a1")` gives one.
+- **Built on the quad:** its four springs, engine sound, driving and both seats. The front springs stand under the bolts of the skis, which steer; the rear two under the track. They count as a car with one axle: the skis are its two wheels, `TrackL` is the one track.
+- **Two seats:** the driver at the handlebar, the passenger looks ahead and uses his own gun. While you ride behind, your seat moves a little to the right so that the driver's helmet isn't all you see. Both sit in the open: the bodies stop no rifle.
+- **Skis:** 6 rifle bullets each. One off: it turns half as well, pulls to that side and loses 15 % of its power. Both off: it hardly turns.
+- **Track:** 12 rifle bullets on the TITAN, 14 on the A-1. It comes off, lies in the snow behind, and the snowmobile stops until it is repaired.
+- **Engine, under the hood:** 10 bullets stop it, 10 more light it. **Fuel, in front of the driver:** 8 bullets light it. Windshield: breaks, stops nothing.
+- A blast close by takes a ski or the track, whichever is nearer. Repairs 20 s a part, as on the cars.
+- Health 600 and 700; they pull at 90 and 65 % of the quad (the quad's limit would be about 144 km/h on flat ground, worked out from its drag, not measured).
 
 ## Helicopters: Black Hawk and Huey
 
@@ -163,8 +176,9 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 
 - On tracks: a tank's list above, `Carrier = true`, `Seats` and `SeatTurn` (driver first), `Push` and `TurnPush`, `Rear` with the pieces `rear0`, `rear1`. `MainGun = null` with a `RoofGunMount` makes one with only a gun on the roof (the gunner is then the second seat).
 - `MainGun`: with a `Blast` it fires small shells, without one plain bullets (`Shots`, `Hard` for a heavy machine gun). `Missile = null` for none. Pieces of a turret: `turret`, `mantlet`, `barrel`, `far_turret`, `far_barrel`, and `launcher`, `far_launcher` (zero on `Missile.At`).
-- On a car: `OwnVehicles.SmallTurret(spec, vehicle, seat, at, near, far)` copies the turret over from the game's carrier. Uses `Ring`, `Trunnion`, `MuzzleZ`, `Sight`, `Up`, `Down`, `TurnSpeed`, `Aside`. The BTR-80 does: `DressCar` does it for every car with a `MainGun`, and its gunner is a seat of his own that turns with it.
+- On a car: `OwnVehicles.SmallTurret(spec, vehicle, seat, at, near, far)` copies the turret over from the game's carrier. Uses `Ring`, `Trunnion`, `MuzzleZ`, `Sight`, `Up`, `Down`, `TurnSpeed`, `Aside`. The turret is a copy of only a part of the carrier, so anything on it that points at the rest (its camera's seat, its display) has to be pointed at ours or taken off (`Bring`). The log line `[Sights] camera draws: ... -> good` says that a gunner's camera works; a bad one is switched off before it can crash the game. The BTR-80 has such a turret: `DressCar` does it for every car with a `MainGun`, and its gunner is a seat of his own that turns with it.
 
+- `DriverEye`: with `MainGun = null`, where the driver looks out. He can look around from there and has an outside view too.
 - `Cupola = true`: the roof gun's ring is a piece `turret` (and `far_turret`), zero at `Ring`; boxes on `Turret` turn with it. `HatchOpens` says how the driver's hatch swings. `GlassStays`: the windows are not in that hatch. `DriverWindows`: the first so many windows are the driver's, the others the gunner's.
 
 ## A new car
@@ -175,7 +189,7 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 4. Its side and kind in `OwnVehicles.For`, and the game's vehicle it replaces in `KindOf`.
 5. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>` (the list of cars is in `GunLab.cs`).
 
-More for a car behind armor (all in `VehicleApcs.cs`): `Doors` (which seats each serves, the box to point at, where they get out), `Below` (the gunner sits in the hull under a roof gun), `Plates` (stopped rounds do nothing, nobody inside shoots out), `StopsHeavy` (a .50 stops at the first thing it meets), `Tires` (rifle bullets a wheel takes), `Mass` and `Steady` (against tipping over), `Rear` and `RearOpens` with the piece `rear0` for a ramp. A new `Seats` line needs a door for everyone, and the tests check it.
+More for a car behind armor (all in `VehicleApcs.cs`): `Doors` (which seats each serves, the box to point at, where they get out), `Below` (the gunner sits in the hull under a roof gun and looks through `Sight`, which moves with the gun and lies beside its muzzle so that the barrel stays out of the picture), `Plates` (stopped rounds do nothing, nobody inside shoots out), `StopsHeavy` (a .50 stops at the first thing it meets), `Tires` (rifle bullets a wheel takes), `Mass` and `Steady` (against tipping over), `Rear` and `RearOpens` with the piece `rear0` for a ramp. The driver looks out through the front, which isn't drawn from behind: his eye is .85 m over and .2 m before his seat, and the undersides of hatches and louvres there have to come off the model. The roof over a seat must be a thin box, not the top of a solid block, or `SeatRoom` makes him small. A new `Seats` line needs a door for everyone, and the tests check it.
 
 A car without a gun is used by the Willys. More than two axles (Ural), more seats than the jeep's four and turned seats (both trucks) have never run in the game.
 
@@ -209,6 +223,7 @@ With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunn
 - The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.
 - The eight-wheelers: level on eight wheels and not tipping over in turns (they weigh more than the jeep they are made from); the second axle steers; every seat from the ground, the taken ones behind a shared door too; getting out behind the ramp and beside the doors, not in the air; the ramp opens and closes, and a round goes in while it is down; the Stryker's gunner turns only the gun, his view through its sight; the BTR-80's gunner turns with the turret and gets out beside it wherever it points; the driver sees out through the windshield; the gun's rate and sound; nobody sticks through roof or walls.
 - The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size.
+- The snowmobiles: they stand level (the lab says 0.85 m), skis on the snow and not in it; they steer without tipping over; the track's links run the right way and the track lies well behind when torn off; both hands on the handlebar while it turns; the passenger's feet and hands, his view past the driver, shooting ahead and to the sides; boarding each place from the side; a lost ski pulls to its side without spinning it; soldiers drive them and shoot from the back; speed on snow and over bumps; the wreck.
 - The attack helicopters: the gunner's view out of the cockpit turns with the gun and doesn't shake; aiming shows the nose sight and letting go the cockpit again, and neither happens in third person; nothing of the helicopter in the sight's picture at either end of its turn; the gun's sound keeps its pace; rounds land on the crosshair; missiles leave the racks cleanly, hit what is in the sight and disappear from the rack one by one; changing to them and back with the controller; clear glass from inside (the SuperCobra's sight glass in front of the pilot too); soldiers use gun, missiles and rockets and get out on their side; the gunner takes over when the pilot is hit.
 - The Mi-24 and the Little Bird: boarding each seat from both sides; the Mi-24's rotor clears the ground crew and its tail the ground when it lands nose up; the Little Bird turns quickly but not wildly (`Agile` 5.5); its pilot is hit through the open door.
 

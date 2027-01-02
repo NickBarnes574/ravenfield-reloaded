@@ -12,6 +12,11 @@ namespace RavenfieldController
     {
         static bool TheirQuad(GameObject prefab) { var v = prefab != null ? prefab.GetComponent<ArcadeCar>() : null; return v != null && !v.tankTurning && v.name == "PROWLER" && v.seats.Count == 2; }
 
+        // Snow maps: the quad becomes a snowmobile there and nowhere else. The map's plugin says so once, through reflection, when it makes its map entry, so keep the name.
+        static readonly HashSet<string> snow = new HashSet<string>();
+        public static void SetSnowmobiles(string scene, bool on) { if (string.IsNullOrEmpty(scene)) return; if (on) snow.Add(scene); else snow.Remove(scene); }
+        internal static bool Snow { get { var m = GameManager.instance != null ? GameManager.instance.lastMapEntry : null; return m != null && m.sceneName != null && snow.Contains(m.sceneName); } }
+
         static GameObject MakeSled(VehicleSpec s)
         {
             var from = ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Quad]; if (!TheirQuad(from)) throw new Exception("another kind of quad: " + (from != null ? from.name : "none"));

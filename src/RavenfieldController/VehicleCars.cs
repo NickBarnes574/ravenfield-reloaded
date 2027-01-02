@@ -37,9 +37,10 @@ namespace RavenfieldController
         // A bullet that reaches a wheel from under the car: axles, springs and frame are in its way. So a burst that took one wheel off doesn't take the one across from it as well.
         static bool FromInside(VehicleZone z, P3 p, P3 d, float at) { float x = p.X + d.X * at; return z.X0 > 0f ? d.X > 0f && x < z.X0 + .03f : z.X1 < 0f && d.X < 0f && x > z.X1 - .03f; }
         // Under how high a roof a seat is, by the metal boxes over it; none = -1. And how much smaller somebody must be to fit: tall = from his hips to the top of his helmet.
+        public float Ceiling;                                      // where the roof really begins, for those whose roof box is thicker than the metal; 0 = the box
         public float RoofOver(P3 seat)
         {
-            float low = -1f; foreach (var b in Boxes) if (b.On == VehicleOn.Hull && !b.Pass && !b.Name.StartsWith("cover") && b.Y0 > seat.Y + .6f && seat.X > b.X0 && seat.X < b.X1 && seat.Z > b.Z0 && seat.Z < b.Z1 && (low < 0f || b.Y0 < low)) low = b.Y0; return low;
+            float low = -1f; foreach (var b in Boxes) if (b.On == VehicleOn.Hull && !b.Pass && !b.Name.StartsWith("cover") && b.Y0 > seat.Y + .6f && seat.X > b.X0 && seat.X < b.X1 && seat.Z > b.Z0 && seat.Z < b.Z1 && (low < 0f || b.Y0 < low)) low = b.Y0; return low > 0f && Ceiling > 0f ? Ceiling : low;
         }
         public static float Shrink(float hips, float tall, float roof) { return Math.Max(.8f, Math.Min(1f, (roof - .01f - hips) / tall)); }
         public P3 WheelAt(int i) { int n = Axles.Length; return new P3(i < n ? -WheelX : WheelX, WheelY, Axles[i % n]); }
@@ -245,7 +246,7 @@ namespace RavenfieldController
         public string Wear(VehiclePart p, VehicleShot k, float now)
         {
             bool wheel = VehicleSpec.IsWheel(p), track = p == VehiclePart.TrackL || p == VehiclePart.TrackR, gun = p == VehiclePart.Gun, ammo = p == VehiclePart.Ammo; int i = wheel ? p - VehiclePart.Wheel0 : p == VehiclePart.TrackR ? 1 : Spec.Sled ? SledTrack : 0;
-            if (wheel && (i >= Wheel.Length || Wheel[i]) || track && (Spec.Car && !Spec.Sled || (p == VehiclePart.TrackL ? TrackL : TrackR)) || gun && Gun || ammo && Ammo || !wheel && !track && !gun && !ammo && p != VehiclePart.Engine && p != VehiclePart.Fuel) return null;
+            if (wheel && (i >= Wheel.Length || Wheel[i]) || track && (Spec.Car && !(Spec.Sled && p == VehiclePart.TrackL) || (p == VehiclePart.TrackL ? TrackL : TrackR)) || gun && Gun || ammo && Ammo || !wheel && !track && !gun && !ammo && p != VehiclePart.Engine && p != VehiclePart.Fuel) return null;
             float holds = wheel ? Spec.Tires : track ? Spec.Belt : gun || ammo ? GunHolds : p == VehiclePart.Engine ? Spec.Motor : Spec.Tank, add = k == VehicleShot.Bullet ? 1f : k == VehicleShot.Heavy ? 4f : k == VehicleShot.Cannon ? 6f : holds; Hurt = now;
             float had = wheel || track ? worn[i] += add : gun ? gunWorn += add : ammo ? ammoWorn += add : p == VehiclePart.Engine ? engineWorn += add : fuelWorn += add; if (had < holds) return null;
             if (wheel || track) worn[i] = 0f; else if (gun) gunWorn = 0f; else if (ammo) ammoWorn = 0f; else if (p == VehiclePart.Engine) engineWorn = 0f; else fuelWorn = 0f; return Break(p, now);

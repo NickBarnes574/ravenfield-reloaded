@@ -31,7 +31,7 @@ namespace RavenfieldController
         {
             var l = new List<VehicleZone>
             {
-                Zone(VehiclePart.Driver, -830, -290, 620, 1860, 560, 1060), Zone(VehiclePart.Commander, -260, 260, 960, 2720, -468, -68, true), Zone(VehiclePart.Engine, 0, 800, 520, 1560, 560, 1480), Zone(VehiclePart.Engine, -780, 780, 560, 1000, 1560, 2200),      // the second is the gearbox
+                Zone(VehiclePart.Driver, -830, -290, 620, 1860, 560, 1060), Zone(VehiclePart.Commander, -260, 260, 1125, 2885, -468, -68, true), Zone(VehiclePart.Engine, 0, 800, 520, 1560, 560, 1480), Zone(VehiclePart.Engine, -780, 780, 560, 1000, 1560, 2200),      // the second is the gearbox
                 Zone(VehiclePart.Fuel, -1250, -850, 700, 1780, -2780, -2430), Zone(VehiclePart.Fuel, 850, 1250, 700, 1780, -2780, -2430),
             };
             BenchZones(l, 640, 180, 470, 1720, new[] { -500, -950, -1400, -1850 }); return l.ToArray();
@@ -44,21 +44,22 @@ namespace RavenfieldController
                 new VehicleBox("floor", h, -.87f, .87f, .41f, .47f, -2.08f, 1.95f), new VehicleBox("roof", h, -1.25f, 1.25f, 1.77f, 1.83f, -2.4f, 1.55f),
                 new VehicleBox("side L", h, -1.27f, -1.21f, .94f, 1.83f, -2.3f, 1.5f), new VehicleBox("side R", h, 1.21f, 1.27f, .94f, 1.83f, -2.3f, 1.5f), new VehicleBox("front side L", h, -1.27f, -1.21f, .94f, 1.38f, 1.5f, 1.95f), new VehicleBox("front side R", h, 1.21f, 1.27f, .94f, 1.38f, 1.5f, 1.95f),
                 new VehicleBox("tub L", h, -.87f, -.83f, .47f, .94f, -2.15f, 2.1f), new VehicleBox("tub R", h, .83f, .87f, .47f, .94f, -2.15f, 2.1f), new VehicleBox("ledge L", h, -1.27f, -.83f, .94f, .98f, -2.19f, 2.3f), new VehicleBox("ledge R", h, .83f, 1.27f, .94f, .98f, -2.19f, 2.3f),
+                new VehicleBox("sights", h, -.9f, -.22f, 1.83f, 1.95f, 1f, 1.25f, true),      // the driver's sight blocks on the roof: without a box a round flies over them
                 new VehicleBox("engine wall", h, -1.21f, 1.21f, .47f, 1.77f, .49f, .53f),
                 new VehicleBox("ramp box", h, -.8f, .8f, .482f, 1.772f, -2.336f, -2.256f, false, -13.6f), new VehicleBox("post L", h, -1.25f, -.8f, .94f, 1.83f, -2.4f, -2.3f), new VehicleBox("post R", h, .8f, 1.25f, .94f, 1.83f, -2.4f, -2.3f),
                 new VehicleBox("fuel box L", h, -1.27f, -.83f, .56f, 1.82f, -2.84f, -2.41f), new VehicleBox("fuel box R", h, .83f, 1.27f, .56f, 1.82f, -2.84f, -2.41f),
                 new VehicleBox("track box L", h, -1.27f, -.889f, .04f, .86f, -2.2f, 2.3f, true), new VehicleBox("track box R", h, .889f, 1.27f, .04f, .86f, -2.2f, 2.3f, true),
-                new VehicleBox("cupola", t, -.45f, .45f, 1.84f, 1.98f, -.45f, .45f), new VehicleBox("plate L", t, -.47f, -.1f, 1.98f, 2.52f, .5f, .7f, true), new VehicleBox("plate R", t, .1f, .47f, 1.98f, 2.52f, .5f, .7f, true), new VehicleBox("plate side L", t, -.5f, -.48f, 2.06f, 2.45f, .17f, .5f, true), new VehicleBox("plate side R", t, .48f, .5f, 2.06f, 2.45f, .17f, .5f, true),
+                new VehicleBox("cupola", t, -.45f, .45f, 1.84f, 1.98f, -.45f, .45f), new VehicleBox("plate L", t, -.47f, -.1f, 1.98f, 2.375f, .5f, .7f, true), new VehicleBox("plate R", t, .1f, .47f, 1.98f, 2.375f, .5f, .7f, true), new VehicleBox("plate side L", t, -.5f, -.48f, 2.06f, 2.31f, .17f, .5f, true), new VehicleBox("plate side R", t, .48f, .5f, 2.06f, 2.31f, .17f, .5f, true),
             };
         }
         public static readonly VehicleSpec M113 = new VehicleSpec
         {
             Id = "m113", Name = "M113", Model = "m113", Carrier = true, ThinSides = true, Cupola = true, Health = 1700f, FireHurts = 50f, Crew = 3, Push = 9f, TurnPush = 2.7f, FrontArmor = .3f, HatchOpens = new P3(0f, 0f, 105f), GlassStays = true,
             Wheels = new[] { 1.408f, .741f, .074f, -.593f, -1.26f }, WheelY = .339f, WheelR = .305f, TrackX = 1.0795f, TrackW = .381f, IdlerY = .505f, IdlerZ = -1.985f, IdlerR = .225f, SprocketY = .6f, SprocketZ = 2.085f, SprocketR = .222f, Pitch = .15139f,
-            Hatch = new P3(-.86f, 1.86f, .82f), Head = new P3(-.56f, 1.99f, .84f), Ring = new P3(0f, 1.83f, -.218f), RoofGun = new P3(0f, 2.19f, .342f), RoofGunner = new P3(0f, .96f, -.228f), RoofGunMount = "m2",
+            Hatch = new P3(-.86f, 1.86f, .82f), Head = new P3(-.56f, 1.99f, .84f), Ring = new P3(0f, 1.83f, -.218f), RoofGun = new P3(0f, 2.37f, .342f), RoofGunner = new P3(0f, 1.125f, -.228f), DriverEye = new P3(-.56f, 1.95f, 1.33f), RoofGunMount = "m2",
             TurretY = 1.84f, TrackTop = .82f, TrackIn = .88f, Zones = M113Zones(), Boxes = M113Boxes(), Wide = 2.54f, Long = 5.32f, Smoke = new P3(.6f, 1.95f, .9f), AmmoFire = new P3(0f, 1.9f, -.2f), FuelFire = new P3(-1.05f, 1.7f, -2.62f), Rear = new[] { new P3(0f, .5f, -2.145f) }, RearOpens = 103f,
             Windows = new[] { new VehicleWindow(new P3(-.56f, 1.891f, 1.262f), new P3(0f, 0f, 1f)), new VehicleWindow(new P3(-.788f, 1.891f, 1.199f), new P3(-.515f, 0f, .857f)), new VehicleWindow(new P3(-.332f, 1.891f, 1.199f), new P3(.515f, 0f, .857f)) },
-            Seats = Benches(new P3(-.56f, 1.01f, .78f), .64f, .86f, new[] { -.5f, -.95f, -1.4f, -1.85f }), SeatTurn = FacingTurn,
+            Seats = Benches(new P3(-.56f, .8f, .78f), .64f, .86f, new[] { -.5f, -.95f, -1.4f, -1.85f }), SeatTurn = FacingTurn, Floor = .47f,
         };
 
         // ---------- the enemy's: the MT-LB ----------
@@ -69,9 +70,9 @@ namespace RavenfieldController
             var l = new List<VehicleZone>
             {
                 Zone(VehiclePart.Driver, -660, -200, 470, 1590, 1030, 1800), Zone(VehiclePart.Gunner, 200, 660, 500, 1800, 926, 1516, true), Zone(VehiclePart.Engine, -900, -60, 470, 1480, -250, 760), Zone(VehiclePart.Engine, -800, 800, 480, 1000, 2030, 2560),
-                Zone(VehiclePart.Fuel, -1000, -515, 465, 750, -2950, -1900), Zone(VehiclePart.Fuel, 515, 1000, 465, 750, -2950, -1900), Zone(VehiclePart.Fuel, -1160, -1000, 1070, 1420, -2950, -1900), Zone(VehiclePart.Fuel, 1000, 1160, 1070, 1420, -2950, -1900), Zone(VehiclePart.Gun, 340, 520, 1660, 1810, 1036, 1546, true),
+                Zone(VehiclePart.Fuel, -1000, -515, 465, 690, -2950, -1900), Zone(VehiclePart.Fuel, 515, 1000, 465, 690, -2950, -1900), Zone(VehiclePart.Fuel, -1160, -1000, 1070, 1420, -2950, -1900), Zone(VehiclePart.Fuel, 1000, 1160, 1070, 1420, -2950, -1900), Zone(VehiclePart.Gun, 340, 520, 1660, 1810, 1036, 1546, true),
             };
-            BenchZones(l, 690, 170, 460, 1570, new[] { -1010, -1560, -2110, -2660 }); return l.ToArray();
+            BenchZones(l, 780, 170, 460, 1570, new[] { -1010, -1560, -2110, -2660 }); return l.ToArray();
         }
         static VehicleBox[] MtlbBoxes()
         {
@@ -98,7 +99,7 @@ namespace RavenfieldController
             Hatch = new P3(-.43f, 1.625f, .87f), Head = new P3(-.43f, 1.77f, 1.2f), Ring = new P3(.43f, 1.605f, 1.186f), Trunnion = new P3(.43f, 1.735f, 1.441f), MuzzleZ = 2.141f, Sight = new P3(.43f, 1.99f, 1.3f), Up = 30f, Down = 5f, TurnSpeed = 60f, Recoil = 0f,
             TurretY = 1.62f, TrackTop = .88f, TrackIn = 1.05f, Zones = MtlbZones(), Boxes = MtlbBoxes(), Wide = 2.85f, Long = 6.45f, Smoke = new P3(-.5f, 1.65f, .25f), AmmoFire = new P3(.43f, 1.8f, 1.186f), FuelFire = new P3(.75f, 1.3f, -2.4f), Rear = new[] { new P3(-.806f, .862f, -3.105f), new P3(.806f, .862f, -3.105f) }, RearOpens = 112f,
             Windows = new[] { new VehicleWindow(new P3(-.536f, 1.448f, 1.825f), new P3(0f, .677f, .736f)), new VehicleWindow(new P3(.536f, 1.448f, 1.825f), new P3(0f, .677f, .736f)) }, WindowW = .36f, WindowH = .2f,
-            Seats = Benches(new P3(-.47f, .815f, 1.29f), .69f, .8f, new[] { -1.01f, -1.56f, -2.11f, -2.66f }), SeatTurn = FacingTurn,
+            Seats = Benches(new P3(-.47f, .65f, 1.29f), .78f, .65f, new[] { -1.01f, -1.56f, -2.11f, -2.66f }), SeatTurn = FacingTurn, Floor = .462f,      // low, because there is only 1.1 m between floor and roof
         };
     }
 }
