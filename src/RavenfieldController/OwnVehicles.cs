@@ -212,17 +212,21 @@ namespace RavenfieldController
             [HarmonyPrefix]
             static void Where(Projectile __instance, Ray ray, RaycastHit hitInfo)
             {
-                if (Live.Count == 0 || hitInfo.collider == null || hitInfo.collider.gameObject.layer != Layer) return; var t = Of(hitInfo.collider.GetComponentInParent<Vehicle>()); if (t == null) return;
+                if (Live.Count == 0 || hitInfo.collider == null) return; if (hitInfo.collider.gameObject.layer != Layer) { Actor a; var h = Sitting(hitInfo.collider, out a); if (h != null) try { h.Body(__instance, a, hitInfo, ray.direction); } catch (Exception e) { h.Off(e); } return; }
+                var t = Of(hitInfo.collider.GetComponentInParent<Vehicle>()); if (t == null) return;
                 try { t.Shot(__instance, hitInfo, ray.direction, KindOf(__instance)); } catch (Exception e) { t.Off(e); }
             }
+
+            // Whose body that is, if he sits behind metal or glass in one of ours.
+            static OwnParts Sitting(Collider c, out Actor a) { a = null; if (!Hitbox.IsHitboxLayer(c.gameObject.layer)) return null; var h = c.GetComponent<Hitbox>(); a = h != null ? h.parent as Actor : null; return a != null && !a.dead && a.IsSeated() && a.seat.enclosed ? Of(a.seat.vehicle) : null; }
 
             // A bullet that goes through a car's sheet metal or glass: what it broke is counted, and the game gets what it meets behind.
             [HarmonyPatch(typeof(Projectile), nameof(Projectile.ProjectileRaycast))]
             [HarmonyPostfix]
             static void On(Projectile __instance, Ray ray, ref RaycastHit hitInfo, float distance, int mask, ref bool __result)
             {
-                if (!__result || Live.Count == 0 || __instance is ExplodingProjectile || __instance.armorDamage > Vehicle.ArmorRating.HeavyArms) return; if (hitInfo.collider == null || hitInfo.collider.gameObject.layer != Layer) return;
-                var t = Of(hitInfo.collider.GetComponentInParent<Vehicle>()) ; if (t == null) return; bool through; try { through = t.Through(__instance, hitInfo, ray.direction, KindOf(__instance)); } catch (Exception e) { t.Off(e); return; } if (!through) return;
+                if (!__result || Live.Count == 0 || __instance is ExplodingProjectile || __instance.armorDamage > Vehicle.ArmorRating.HeavyArms) return; if (hitInfo.collider == null) return;
+                Actor a = null; bool box = hitInfo.collider.gameObject.layer == Layer; var t = box ? Of(hitInfo.collider.GetComponentInParent<Vehicle>()) : Sitting(hitInfo.collider, out a); if (t == null) return; bool through; try { through = box ? t.Through(__instance, hitInfo, ray.direction, KindOf(__instance)) : t.Beside(a, hitInfo, ray.direction); } catch (Exception e) { t.Off(e); return; } if (!through) return;
                 const float step = .01f; float gone = hitInfo.distance + step; var from = ray.origin + ray.direction * gone; if (gone >= distance) { hitInfo = new RaycastHit(); __result = false; return; }
                 RaycastHit next; __result = __instance.ProjectileRaycast(new Ray(from, ray.direction), out next, distance - gone, mask); hitInfo = next;      // comes by here again for the next wall
             }
@@ -253,6 +257,9 @@ namespace RavenfieldController
 
         internal abstract void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind);
         internal abstract void Damaged(ref DamageInfo info);
+        // A bullet at the body of somebody who sits inside: true = it was meant for another and goes on past him. And when it does stop in him.
+        internal virtual bool Beside(Actor a, RaycastHit hit, Vector3 way) { return false; }
+        internal virtual void Body(Projectile p, Actor a, RaycastHit hit, Vector3 way) { }
         internal virtual bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind) { return false; }      // a bullet at one of its boxes: true = it goes on through it
         // Is that the round that came in a moment ago, on its way through? The game uses its bullets again, so a fast gun's next one can be the same object: when it runs out tells them apart.
         static readonly System.Reflection.FieldInfo runsOut = AccessTools.Field(typeof(Projectile), "expireTime"); Projectile last; float lastAt = -1f, lastOut;

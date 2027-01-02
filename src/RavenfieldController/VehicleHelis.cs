@@ -65,6 +65,12 @@ namespace RavenfieldController
             return h;
         }
 
+        // Which pilot a bullet on this line gets first; None = neither. The places count, not how far the game's own bodies stick out of them.
+        public VehiclePart PilotOn(P3 p, P3 d)
+        {
+            d = d.Unit; var who = VehiclePart.None; float best = 4f; foreach (var z in Zones) if (z.Part == VehiclePart.Driver || z.Part == Heli.SecondPilot) { float at = z.Meets(p, d); if (at >= 0f && at < best) { best = at; who = z.Part; } } return who;
+        }
+
         // ---------- yours: the UH-60L Black Hawk ----------
         // Takes the place of the game's transport helicopter: two pilots, two miniguns in the windows behind them, four on the bench. blackhawk.py, in docs/vehicles/source of the project files.
         static VehicleZone[] BlackHawkZones()
