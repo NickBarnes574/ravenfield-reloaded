@@ -123,7 +123,7 @@ namespace RavenfieldController
     // Lives on each car: its wheels, glass, fuel and fire.
     internal class OwnCar : OwnParts
     {
-        CarWheel[] springs; GameObject[] wheels; GameObject spare; Transform turn; Projectile last; float lastAt = -1f; GameObject shatter;
+        CarWheel[] springs; GameObject[] wheels; GameObject spare; Transform turn; GameObject shatter;
 
         void Awake()
         {
@@ -146,7 +146,7 @@ namespace RavenfieldController
         internal override bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
             if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
-            bool first = !(ReferenceEquals(last, p) && Time.time - lastAt < .2f); var info = InfoOf(p, hit, way); if (b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info); if (!first) return true;
+            bool first = !Again(p); var info = InfoOf(p, hit, way); if (b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info); if (!first) return true;
             Count(p, hit, way, kind, info);
             if (v.IsDamagedByRating(p.armorDamage)) { frame = Time.frameCount; v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Projectile, p.killCredit, p.sourceWeapon) { healthDamage = p.Damage() * v.GetDamageMultiplier(p.armorDamage), point = hit.point, direction = way }); }
             return true;
@@ -155,14 +155,14 @@ namespace RavenfieldController
         // The game is about to let it burst or stop here.
         internal override void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
-            if (dead || v.dead) return; frame = Time.frameCount; times = 1f; bool small = kind <= VehicleShot.Heavy; if (small && ReferenceEquals(last, p) && Time.time - lastAt < .2f) { times = 0f; return; }      // counted where it came in
+            if (dead || v.dead) return; frame = Time.frameCount; times = 1f; bool small = kind <= VehicleShot.Heavy; if (small && Again(p)) { times = 0f; return; }      // counted where it came in
             var b = BoxOf(hit.collider); if (small && (b == null || b.Thin > 0 || !b.Pass || b.On != VehicleOn.Hull)) { if (s.Plates) times = 0f; return; }      // the metal stopped it; only the engine and the wheels are open to it
             var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info); if (b != null && b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info);
         }
 
         void Count(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind, DamageInfo info)
         {
-            last = p; lastAt = Time.time; var h = s.Meet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), TurretYaw, kind); times = h.Times;
+            Seen(p); var h = s.Meet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), TurretYaw, kind); times = h.Times;
             if (kind >= VehicleShot.Heavy) Plugin.Log.LogInfo("[Vehicles] " + v.name + " hit by a " + kind.ToString().ToLowerInvariant() + ", " + hit.collider.name.Replace("Reloaded ", "") + ", damage x" + h.Times + (h.Parts.Count > 0 ? ", " + string.Join(" and ", h.Parts.Select(x => x.ToString()).ToArray()) : ""));
             foreach (var part in h.Parts) { if (v.dead) return; if (VehicleSpec.IsMan(part)) Man(part, info); else Break(part, State.Wear(part, kind, Time.time), info); }
         }

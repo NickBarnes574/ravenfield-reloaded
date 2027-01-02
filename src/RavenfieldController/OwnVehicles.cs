@@ -257,6 +257,10 @@ namespace RavenfieldController
         internal virtual bool Silent(MountedWeapon w) { return false; }
         internal virtual float TurretYaw { get { return 0f; } } internal Vehicle Car { get { return v; } }
         protected abstract void Mended(VehiclePart p);
+        // The same bullet again, at the next wall? The game hands a spent bullet out again for the very next shot, so the object alone doesn't tell: in close automatic fire most rounds went uncounted. When it expires is set with every shot.
+        static readonly FieldInfo expires = AccessTools.Field(typeof(Projectile), "expireTime"); Projectile last; float lastExpires;
+        protected bool Again(Projectile p) { return ReferenceEquals(last, p) && (float)expires.GetValue(p) == lastExpires; }
+        protected void Seen(Projectile p) { last = p; lastExpires = (float)expires.GetValue(p); }
         protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); }
         protected void Drive(float share, float turn) { if (car == null) return; car.acceleration = accel * share; car.reverseAcceleration = back * share; car.baseTurnTorque = turnA * turn; car.speedTurnTorque = turnB * turn; }
         internal void Off(Exception e) { if (dead) return; dead = true; Plugin.Log.LogWarning("[Vehicles] " + name + " has no parts any more: " + e); if (v != null) Drive(1f, 1f); }

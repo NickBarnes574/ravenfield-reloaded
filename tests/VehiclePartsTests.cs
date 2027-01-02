@@ -162,6 +162,11 @@ static class VehiclePartsTests
         var lm = VehicleSpec.Lmtv; var ur = VehicleSpec.Ural;
         check("cars: the LMTV, a bullet through the front grille into the engine, into the tank on the right, nothing from the left, a wheel", meet(lm, P(0, 1.35f, 3.22f), P(0, 0, -1), K.Bullet) == "Engine" && meet(lm, P(1.2f, .9f, .7f), P(-1, 0, 0), K.Bullet) == "Fuel" && meet(lm, P(-1.15f, .5f, -1.95f), P(1, 0, 0), K.Bullet) == "Wheel1");
         check("cars: the Ural, a bullet through the hood into the engine, a tank on each side, the last wheels", meet(ur, P(0, 1.45f, 3.19f), P(0, 0, -1), K.Bullet) == "Engine" && meet(ur, P(-1.205f, .9f, 0f), P(1, 0, 0), K.Bullet) == "Fuel" && meet(ur, P(1.18f, .95f, .3f), P(-1, 0, 0), K.Bullet) == "Fuel" && meet(ur, P(-1.18f, .5f, -2.813f), P(1, 0, 0), K.Bullet) == "Wheel2" && meet(ur, P(1.18f, .5f, -2.813f), P(-1, 0, 0), K.Bullet) == "Wheel5");
+        foreach (float flank in new[] { -1f, 1f })      // the lab's fuel count: the first box a rifle bullet meets there is the tank, and the tenth lights it
+        {
+            float y = .95f, z = flank < 0f ? 0f : .3f; var box = ur.Boxes.Where(q => q.On == VehicleOn.Hull && y > q.Y0 && y < q.Y1 && z > q.Z0 && z < q.Z1).OrderBy(q => flank < 0f ? q.X0 : -q.X1).First(); var us = new VehicleState(ur); string told = null; int count = 0; while (told == null && count < 30) { told = us.Wear(V.Fuel, K.Bullet, 0); count++; }
+            check("cars: the Ural's tank is open to a rifle from its side", box.Name == (flank < 0f ? "fuel tank L" : "fuel tank R") && box.Thin == 2 && meet(ur, P(flank < 0f ? box.X0 : box.X1, y, z), P(-flank, 0, 0), K.Bullet) == "Fuel" && count == 10 && us.Fire);
+        }
         foreach (var tk in new[] { lm, ur })
         {
             check("cars: " + tk.Id + " takes twelve, each seat inside the place where a shell finds him, the benches looking inward", tk.Seats.Length == 12 && tk.SeatTurn.Length == 12 && tk.Crew == 12 && Enumerable.Range(0, 12).All(i => { var z = tk.Zones.First(q => q.Part == (i == 0 ? V.Driver : V.Passenger1 + i - 1)); var p = tk.Seats[i]; return tk.SeatOf(z.Part) == i && p.X > z.X0 && p.X < z.X1 && p.Y > z.Y0 && p.Y < z.Y1 && p.Z > z.Z0 && p.Z < z.Z1 && (i < 2 ? tk.SeatTurn[i] == 0f : tk.SeatTurn[i] * p.X < 0f); }));
