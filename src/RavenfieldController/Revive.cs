@@ -329,6 +329,12 @@ namespace RavenfieldController
             if (HasShot(taken)) b.Line = ObjectiveUi.CreateObjective(M.Prompt(taken.name), Center(taken));
         }
 
+        // His body is put out of sight (OwnHelis.cs). false = not one of your squad's: you may want to get him up.
+        internal static bool Away(Actor a)
+        {
+            var b = Of(a); if (b == null || !On) return true; if (b.Ours) return false; Forget(b); return true;
+        }
+
         static Vector3 Center(Actor a) { return a.ragdoll.IsRagdoll() ? a.ragdoll.Position() : a.CenterPosition(); }
 
         // ================================================================ you are down

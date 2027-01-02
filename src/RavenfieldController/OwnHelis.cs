@@ -137,6 +137,8 @@ namespace RavenfieldController
             Start_(); heli = (Helicopter)v; h = s.Heli; force = heli.rotorForce; agile = heli.manouverability; ground = heli.groundEffectAcceleration; lift = heli.aerodynamicLift; main = transform.Find("Rotor").GetComponent<Rotor>(); tail = transform.Find("Tail Rotor Parent").GetComponent<Rotor>();
             mainParts = Turning(main); tailParts = Turning(tail); var b = GetComponent<Rigidbody>(); if (b != null) b.centerOfMass = new Vector3(0f, HeliSpec.MiddleY - s.Under, HeliSpec.MiddleZ); spare = HeliSpec.FlareSeconds;      // its boxes weigh as much in the tail as in the cabin: it would hang on its rotor tail down
         }
+        // In the cockpit of one of ours that still flies or stands: a shut seat. Shot_: whom we are taking out of it right now (he leaves the seat before he dies).
+        internal static Actor Shot_; internal static bool Inside(Seat x) { return x != null && x.enclosed && x.vehicle != null && !x.vehicle.dead && OwnVehicles.Of(x.vehicle) is OwnHelicopter; }
         static GameObject[] Turning(Rotor r) { return new[] { r.solidRotorRenderer.gameObject, r.blurredRotorRenderer.gameObject }; }
         void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
         VehicleBox BoxOf(Collider c) { foreach (var b in s.Met) if (c.name.Length == b.Name.Length + 9 && c.name.EndsWith(b.Name)) return b; return null; }
@@ -183,7 +185,7 @@ namespace RavenfieldController
         void Man(VehiclePart part, DamageInfo info)
         {
             int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied() || v.isInvulnerable) return; bool player = !v.seats[i].occupant.aiControlled; if (player && v.isInvulnerable) return;
-            Tell(Named(part), info, "Your helicopter: "); Kill(v.seats[i], info); ended = manned = true;
+            Tell(Named(part), info, "Your helicopter: "); Shot_ = Inside(v.seats[i]) ? v.seats[i].occupant : null; try { Kill(v.seats[i], info); } finally { Shot_ = null; } ended = manned = true;
         }
         void Crack(int i, Collider pane, DamageInfo info)
         {

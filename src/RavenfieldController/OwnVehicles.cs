@@ -231,6 +231,14 @@ namespace RavenfieldController
                 RaycastHit next; __result = __instance.ProjectileRaycast(new Ray(from, ray.direction), out next, distance - gone, mask); hitInfo = next;      // comes by here again for the next wall
             }
 
+            // Who dies behind a helicopter's glass: the game puts his body outside, where it hangs at the shut cockpit, and the other pilot needs the seat. So it is put out of sight.
+            [HarmonyPatch(typeof(Actor), "Die")]
+            [HarmonyPrefix]
+            static void Dies(Actor __instance, bool isSilentKill, out bool __state) { __state = !isSilentKill && Live.Count > 0 && (OwnHelicopter.Inside(__instance.seat) || ReferenceEquals(OwnHelicopter.Shot_, __instance)); }
+            [HarmonyPatch(typeof(Actor), "Die")]
+            [HarmonyPostfix]
+            static void Died(Actor __instance, bool __state) { if (__state && __instance.aiControlled && __instance.dead && Revive.Away(__instance)) __instance.ragdoll.DisableAnimatedAndRagdollObjects(); }
+
             [HarmonyPatch(typeof(Vehicle), nameof(Vehicle.Damage))]
             [HarmonyPrefix]
             static void HowMuch(Vehicle __instance, ref DamageInfo info) { var t = Of(__instance); if (t == null) return; try { t.Damaged(ref info); } catch (Exception e) { t.Off(e); } }
