@@ -62,7 +62,7 @@ namespace RavenfieldController
         }
         public static readonly VehicleSpec Bradley = new VehicleSpec
         {
-            Id = "bradley", Name = "M2 BRADLEY", Model = "bradley", GunName = "25 mm gun", Carrier = true, Health = 2400f, Crew = 3, Up = 50f, Down = 9f, TurnSpeed = 60f, FrontArmor = .5f, Recoil = .07f, RecoilTime = .12f, Push = 8f,
+            Id = "bradley", Name = "M2 BRADLEY", Model = "bradley", Ceiling = 1.94f, GunName = "25 mm gun", Carrier = true, Health = 2400f, Crew = 3, Up = 50f, Down = 9f, TurnSpeed = 60f, FrontArmor = .5f, Recoil = .07f, RecoilTime = .12f, Push = 8f,
             MainGun = new VehicleGun { Name = "25 mm gun", Blast = 80f, BlastRange = 2.2f, Shots = new GunShots { Damage = 70f, Balance = 300f, Push = 400f, Speed = 700f, Full = 700f, Far = 1400f, Least = .7f, Rpm = 200f, Auto = true, Reach = 900f, Rounds = 30, Spare = -2, Reload = 6f } },
             Missile = new VehicleMissile { Mount = "tow", Name = "TOW 2", Rounds = 2, Reload = 12f, At = new P3(-1.075f, 2.5f, 0f), Muzzle = new P3(-.26f, -.225f, .4f), Swings = 90f },
             Wheels = new[] { 1.795f, 1.035f, .255f, -.625f, -1.37f, -2.115f }, WheelY = .339f, WheelR = .305f, TrackX = 1.22f, TrackW = .53f, IdlerY = .61f, IdlerZ = -2.79f, IdlerR = .265f, SprocketY = .655f, SprocketZ = 2.69f, SprocketR = .285f,
@@ -99,7 +99,7 @@ namespace RavenfieldController
         }
         public static readonly VehicleSpec Bmp2 = new VehicleSpec
         {
-            Id = "bmp2", Name = "BMP-2", Model = "bmp2", GunName = "30 mm gun", Carrier = true, ThinSides = true, TurretFlies = true, Health = 1900f, Crew = 3, Up = 60f, Down = 5f, TurnSpeed = 45f, FrontArmor = .5f, Recoil = .06f, RecoilTime = .11f, Push = 9f, TurnPush = 2.7f,
+            Id = "bmp2", Name = "BMP-2", Model = "bmp2", Ceiling = 1.8f, GunName = "30 mm gun", Carrier = true, ThinSides = true, TurretFlies = true, Health = 1900f, Crew = 3, Up = 60f, Down = 5f, TurnSpeed = 45f, FrontArmor = .5f, Recoil = .06f, RecoilTime = .11f, Push = 9f, TurnPush = 2.7f,
             MainGun = new VehicleGun { Name = "30 mm gun", Blast = 90f, BlastRange = 2.4f, Shots = new GunShots { Damage = 75f, Balance = 300f, Push = 450f, Speed = 650f, Full = 700f, Far = 1400f, Least = .7f, Rpm = 240f, Auto = true, Reach = 800f, Rounds = 25, Spare = -2, Reload = 7f } },
             Missile = new VehicleMissile { Mount = "kornet", Name = "Konkurs", Rounds = 1, Reload = 12f, At = new P3(-.036f, 2.42f, -.02f), Muzzle = new P3(0f, .105f, .7f) },
             Wheels = new[] { 1.56f, .87f, .17f, -.54f, -1.25f, -1.95f }, WheelY = .336f, WheelR = .306f, TrackX = 1.275f, TrackW = .3f, IdlerY = .725f, IdlerZ = -2.7f, IdlerR = .245f, SprocketY = .77f, SprocketZ = 2.29f, SprocketR = .262f,

@@ -58,7 +58,7 @@ namespace RavenfieldController
             Hatch = new P3(-.86f, 1.86f, .82f), Head = new P3(-.56f, 1.99f, .84f), Ring = new P3(0f, 1.83f, -.218f), RoofGun = new P3(0f, 2.19f, .342f), RoofGunner = new P3(0f, .96f, -.228f), RoofGunMount = "m2",
             TurretY = 1.84f, TrackTop = .82f, TrackIn = .88f, Zones = M113Zones(), Boxes = M113Boxes(), Wide = 2.54f, Long = 5.32f, Smoke = new P3(.6f, 1.95f, .9f), AmmoFire = new P3(0f, 1.9f, -.2f), FuelFire = new P3(-1.05f, 1.7f, -2.62f), Rear = new[] { new P3(0f, .5f, -2.145f) }, RearOpens = 103f,
             Windows = new[] { new VehicleWindow(new P3(-.56f, 1.891f, 1.262f), new P3(0f, 0f, 1f)), new VehicleWindow(new P3(-.788f, 1.891f, 1.199f), new P3(-.515f, 0f, .857f)), new VehicleWindow(new P3(-.332f, 1.891f, 1.199f), new P3(.515f, 0f, .857f)) },
-            Seats = Benches(new P3(-.56f, 1.01f, .78f), .64f, .86f, new[] { -.5f, -.95f, -1.4f, -1.85f }), SeatTurn = FacingTurn,
+            Seats = Benches(new P3(-.56f, .8f, .78f), .64f, .86f, new[] { -.5f, -.95f, -1.4f, -1.85f }), SeatTurn = FacingTurn,
         };
 
         // ---------- the enemy's: the MT-LB ----------
