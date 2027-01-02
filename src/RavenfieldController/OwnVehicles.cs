@@ -213,7 +213,7 @@ namespace RavenfieldController
             static void Where(Projectile __instance, Ray ray, RaycastHit hitInfo)
             {
                 if (Live.Count == 0 || hitInfo.collider == null) return; if (hitInfo.collider.gameObject.layer != Layer) { Actor a; var h = Sitting(hitInfo.collider, out a); if (h != null) try { h.Body(__instance, a, hitInfo, ray.direction); } catch (Exception e) { h.Off(e); } return; }
-                var t = Of(hitInfo.collider.GetComponentInParent<Vehicle>()); if (t == null) return;
+                var t = Of(hitInfo.collider.GetComponentInParent<Vehicle>()); if (t == null || EnemyIgla.Spent(__instance.sourceWeapon, t.GetComponent<Vehicle>())) return;
                 try { t.Shot(__instance, hitInfo, ray.direction, KindOf(__instance)); } catch (Exception e) { t.Off(e); }
             }
 
@@ -233,7 +233,7 @@ namespace RavenfieldController
 
             [HarmonyPatch(typeof(Vehicle), nameof(Vehicle.Damage))]
             [HarmonyPrefix]
-            static void HowMuch(Vehicle __instance, ref DamageInfo info) { var t = Of(__instance); if (t == null) return; try { t.Damaged(ref info); } catch (Exception e) { t.Off(e); } }
+            static void HowMuch(Vehicle __instance, ref DamageInfo info) { var t = Of(__instance); if (t == null || EnemyIgla.Spent(info.sourceWeapon, __instance)) return; try { t.Damaged(ref info); } catch (Exception e) { t.Off(e); } }
 
             [HarmonyPatch(typeof(Vehicle), nameof(Vehicle.Repair))]
             [HarmonyPostfix]
