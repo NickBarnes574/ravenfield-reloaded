@@ -100,15 +100,14 @@ namespace RavenfieldController
                     bool thin = (!onTurret || ThinTurret) && (h.Side == VehicleSide.Side || h.Side == VehicleSide.Back || onTurret && h.Side == VehicleSide.Roof) && (onTurret || !OnTrack(p)); h.Times = thin ? 1f : 0f; if (thin && h.Parts.Count == 0) Inside(h, p, d, tp, td, 3f, 1, true); }      // through the side of a light one, and into the first thing behind it
                 return h;
             }
-            if (Radar && p.Y > RadarFrom) { h.Parts.Add(VehiclePart.Radar); h.Times = .25f; return h; }      // all there is up there
+            if (Radar && p.Y > RadarFrom && (!RadarBeside || OnDish(tp, td))) { h.Parts.Add(VehiclePart.Radar); h.Times = .25f; return h; }      // all there is up there
             if (gun) { h.Parts.Add(VehiclePart.Gun); h.Times = .25f; return h; }      // the barrel takes it, the tank hardly notices
             bool small = k == VehicleShot.Cannon; if (small && !Carrier) h.Times = h.Side == VehicleSide.Front ? .1f : h.Side == VehicleSide.Side ? .3f : h.Side == VehicleSide.Roof ? .5f : 1f;      // a tank's armor stops a small shell, except from behind
             if (!onTurret && OnTrack(p)) { h.Parts.Add(p.X < 0f ? VehiclePart.TrackL : VehiclePart.TrackR); return h; }
             if (small && !Carrier && h.Side != VehicleSide.Back) return h;
             Inside(h, p, d, tp, td, Depth(k) - (h.Side == VehicleSide.Front ? FrontArmor : 0f), small ? 1 : 2, false); return h;      // after two things it is spent, a small shell after one
         }
-        const float RadarFrom = 2.56f;                             // over the roof and everything else on it
-        bool OnDish(P3 tp, P3 td) { if (tp.Y < RadarFrom) return false; foreach (var z in Zones) if (z.Part == VehiclePart.Radar) { float at = z.Meets(tp, td); return at >= 0f && at < 1f; } return false; }
+        bool OnDish(P3 tp, P3 td) { if (tp.Y < RadarFrom) return false; foreach (var z in Zones) if (z.Part == VehiclePart.Radar) { float at = z.Meets(tp, td); return at >= 0f && at < (RadarBeside ? .1f : 1f); } return false; }
         bool OnTrack(P3 p) { return Math.Abs(p.X) > TrackIn && p.Y < TrackTop; }
         // What is on its way within `reach`, in order. A bullet doesn't light ammunition and doesn't break the gun.
         void Inside(VehicleHit h, P3 p, P3 d, P3 tp, P3 td, float reach, int most, bool bullet)
@@ -199,7 +198,7 @@ namespace RavenfieldController
             TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
-        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Grad, Stryker, Btr80, Shilka, BlackHawk, Huey, Apache, Cobra, Mi24, LittleBird, Mi17, Titan, A1, Bl680, Socr }); } }      // not a field: the cars' file may be set up after this one
+        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Grad, Stryker, Btr80, Shilka, M163, BlackHawk, Huey, Apache, Cobra, Mi24, LittleBird, Mi17, Titan, A1, Bl680, Socr }); } }      // not a field: the cars' file may be set up after this one
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 

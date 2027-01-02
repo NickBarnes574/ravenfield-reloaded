@@ -11,6 +11,7 @@ namespace RavenfieldController
     {
         public string Name; public GunShots Shots; public float Blast, BlastRange, AimFov = 35f;
         public float Fuse, Ends, Soldiers = 1f;                    // an anti-air shell (VehicleAntiAir.cs): bursts this near to an aircraft, or after this way; its share for people
+        public float Spin;                                         // several barrels that turn as it fires, degrees a second; its sound is then the fast one of the game's helicopter
         public P3[] Muzzles;                                       // more than one barrel: where each ends, from the axis they tip about, in the order they fire
         public bool Shells { get { return Blast > 0f; } }
     }
