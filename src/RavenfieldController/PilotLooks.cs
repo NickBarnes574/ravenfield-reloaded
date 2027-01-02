@@ -52,14 +52,22 @@ namespace RavenfieldController
         public const float AspSize = 1.5f;      // times the real one's: our glass stands closer to the eye, and the grid fills it as it does there
         public const float ArcRange = 1050f, ArcTurn = 105f, ArcStep = 150f, ArcR = 49f, GunNear = 100f, GunFar = 600f, RocketNear = 200f, RocketFar = 800f;
         static float Turn(float metres) { return Top - metres / ArcRange * ArcTurn * (float)Math.PI / 180f; }
+        // It has many lines and moves every frame: the picture is built only when something on it changes, and then only carried to its place.
+        static ScopePicture asp; static float aspMil, aspSoft; static int aspFar; static bool aspRocket, aspReady; static float[] aspC;
         public static void Asp(ScopePicture p, float mil, float x, float y, float range, bool rocket, float ready, float[] c)
+        {
+            int far = (int)Math.Round(range / 5f); bool full = ready >= 0.999f;
+            if (asp == null || Math.Abs(aspMil - mil) > mil * 0.0005f || aspSoft != p.Soft || aspFar != far || aspRocket != rocket || aspReady != full || aspC != c) { asp = new ScopePicture { Soft = p.Soft }; AspLines(asp, mil, 0f, 0f, far * 5f, rocket, ready, c); aspMil = mil; aspSoft = p.Soft; aspFar = far; aspRocket = rocket; aspReady = full; aspC = c; }
+            int n = p.Points.Count; p.Points.Capacity = Math.Max(p.Points.Capacity, n + asp.Points.Count); foreach (var v in asp.Points) { var q = v; q.X += x; q.Y += y; p.Points.Add(q); } if (n == 0) p.Triangles.AddRange(asp.Triangles); else foreach (int i in asp.Triangles) p.Triangles.Add(i + n);
+        }
+        static void AspLines(ScopePicture p, float mil, float x, float y, float range, bool rocket, float ready, float[] c)
         {
             mil *= AspSize; var l = new HudLight(p.Soft) { Glow = 0.014f }; float w = 0.42f * mil, a = ready >= 0.999f ? 1f : 0.45f; bool fine = 10f * mil > p.Soft * 7.5f;      // the short ticks only where they don't run together
             l.Ring(x, y, 40f * mil, w, c); l.Ring(x, y, 15f * mil, w, c);
             for (int q = 0; q < 4; q++)
             {
                 float dx = q == 0 ? mil : q == 1 ? -mil : 0f, dy = q == 2 ? mil : q == 3 ? -mil : 0f, end = q == 2 ? 50f : q == 3 ? 95f : 79f; l.Line(x + dx * 15f, y + dy * 15f, x + dx * end, y + dy * end, w, c); l.Line(x + dx * 4f, y + dy * 4f, x + dx * 15f, y + dy * 15f, w, c, a);
-                for (int t = 2; t * 10f < end; t++) { bool big = t % 4 == 2 || t == 8; if (t == 4 || !big && !fine) continue; float h = big ? 6f : 2.8f; l.Line(x + dx * t * 10f - dy * h, y + dy * t * 10f - dx * h, x + dx * t * 10f + dy * h, y + dy * t * 10f + dx * h, w, c); }
+                for (int t = 2; t * 10f < end; t++) { bool big = t % 4 == 2 || t == 8; if (t == 4 || !fine && (!big || t == 2)) continue; float h = big ? 6f : 2.8f; l.Line(x + dx * t * 10f - dy * h, y + dy * t * 10f - dx * h, x + dx * t * 10f + dy * h, y + dy * t * 10f + dx * h, w, c); }
             }
             l.Dot(x, y, 0.6f * mil, c);
             float far = range > 0f ? Math.Max(60f, Math.Min(ArcRange, range)) : ArcRange, from = rocket ? RocketNear : GunNear, to = Math.Min(far, rocket ? RocketFar : GunFar), r = ArcR * mil; l.Arc(x, y, r, Turn(0f), Turn(far), w, c); if (to > from) l.Arc(x, y, r, Turn(from), Turn(to), Math.Max(w * 3.2f, p.Soft * 1.7f), c);
@@ -77,7 +85,7 @@ namespace RavenfieldController
             var l = new HudLight(p.Soft); float w = 0.0030f;
             foreach (int k in new[] { -1, 1 })
             {
-                var a = at(k * 7f, 0f); var b = at(k * 14f, 0f); var e = at(k * 7f, -1.2f); if (a == null || b == null || e == null || Math.Abs(a[0]) > 1.1f || Math.Abs(a[1]) > 0.62f) continue; l.Path(new[] { e[0], a[0], b[0] }, new[] { e[1], a[1], b[1] }, false, w, c);
+                var a = at(k * 4f, 0f); var b = at(k * 9f, 0f); var e = at(k * 4f, -1f); if (a == null || b == null || e == null || Math.Abs(a[0]) > 1.1f || Math.Abs(a[1]) > 0.62f) continue; l.Path(new[] { e[0], a[0], b[0] }, new[] { e[1], a[1], b[1] }, false, w, c);
             }
             l.Into(p);
         }
@@ -89,10 +97,15 @@ namespace RavenfieldController
         public static ScopePicture Clip(ScopePicture p, float[][] edge)
         {
             var o = new ScopePicture { Soft = p.Soft }; if (edge == null || edge.Length < 3) return o; float area = 0f; for (int i = 0; i < edge.Length; i++) { var a = edge[i]; var b = edge[(i + 1) % edge.Length]; area += a[0] * b[1] - b[0] * a[1]; } if (Math.Abs(area) < 1e-7f) return o; float way = Math.Sign(area);
-            bool all = true; for (int e = 0; e < edge.Length && all; e++) { var a = edge[e]; var b = edge[(e + 1) % edge.Length]; float nx = -(b[1] - a[1]) * way, ny = (b[0] - a[0]) * way; foreach (var q in p.Points) if ((q.X - a[0]) * nx + (q.Y - a[1]) * ny < 0f) { all = false; break; } } if (all) return p;      // nothing to cut: most of the time
+            // Nearly everything lies inside: those points and triangles go over as they are, only the ones on the edge are cut (every frame, so it has to be quick).
+            int n = p.Points.Count, m = edge.Length; var inside = new bool[n]; bool all = true; var ex = new float[m]; var ey = new float[m]; var ek = new float[m];
+            for (int e = 0; e < m; e++) { var a = edge[e]; var b = edge[(e + 1) % m]; ex[e] = -(b[1] - a[1]) * way; ey[e] = (b[0] - a[0]) * way; ek[e] = -a[0] * ex[e] - a[1] * ey[e]; }
+            for (int i = 0; i < n; i++) { var q = p.Points[i]; bool ok = true; for (int e = 0; e < m; e++) if (q.X * ex[e] + q.Y * ey[e] + ek[e] < 0f) { ok = false; break; } inside[i] = ok; all &= ok; }
+            if (all) return p; o.Points.Capacity = n + 256; o.Triangles.Capacity = p.Triangles.Count + 256; for (int i = 0; i < n; i++) { var q = p.Points[i]; if (!inside[i]) { q.X = edge[0][0]; q.Y = edge[0][1]; } o.Points.Add(q); }
             var now = new List<ScopePoint>(); var next = new List<ScopePoint>();
             for (int t = 0; t + 2 < p.Triangles.Count; t += 3)
             {
+                int t0 = p.Triangles[t], t1 = p.Triangles[t + 1], t2 = p.Triangles[t + 2]; if (inside[t0] && inside[t1] && inside[t2]) { o.Triangles.Add(t0); o.Triangles.Add(t1); o.Triangles.Add(t2); continue; }
                 now.Clear(); for (int i = 0; i < 3; i++) now.Add(p.Points[p.Triangles[t + i]]);
                 for (int e = 0; e < edge.Length && now.Count > 0; e++)
                 {

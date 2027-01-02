@@ -23,7 +23,7 @@ namespace RavenfieldController
 
     internal static class VehicleSightScreen
     {
-        static GameObject root; static RectTransform all, glass; static ScopeGraphic worn, marks, lines, band, shade, smoke, dust, drift; static RawImage around; static Text[] steps; static Text gun, state, range, speed, kmh, height, metres, flares, ammo;
+        static GameObject root; static RectTransform all, glass; static ScopeGraphic worn, marks, lines, band, shade, smoke, dust, drift; static RawImage around; static Text[] steps; static Text gun, state, range, speed, kmh, height, metres, flares, ammo, dist;
         static string laid, builtMarks; static float wordsAt; static int wordsOf;
 
         public static void Hide() { words = null; if (root != null && root.activeSelf) root.SetActive(false); }
@@ -43,7 +43,7 @@ namespace RavenfieldController
             all = new GameObject("All", typeof(RectTransform)).GetComponent<RectTransform>(); all.SetParent(root.transform, false); all.sizeDelta = Vector2.zero;
             worn = Layer("Glass"); smoke = Layer("Smoke"); marks = Layer("Marks"); drift = Layer("Drift");
             steps = new Text[5]; for (int i = 0; i < steps.Length; i++) steps[i] = Word();
-            gun = Word(); state = Word(); range = Word(); speed = Word(); kmh = Word(false); height = Word(); metres = Word(false); flares = Word(); ammo = Word();
+            gun = Word(); state = Word(); range = Word(); speed = Word(); kmh = Word(false); height = Word(); metres = Word(false); flares = Word(); ammo = Word(); dist = Word();
             lines = Layer("Lines"); band = Layer("Band");
             var g = new GameObject("Around", typeof(RectTransform)); g.transform.SetParent(all, false); around = g.AddComponent<RawImage>(); around.raycastTarget = false; glass = around.rectTransform;
             shade = Layer("Edge"); dust = Layer("Dust"); smoke.Set(M.Smoke()); dust.Set(M.Dust()); laid = builtMarks = null;
@@ -70,8 +70,8 @@ namespace RavenfieldController
         {
             Build(); if (!root.activeSelf) root.SetActive(true);
             foreach (var g in new Component[] { worn, around, shade, range, gun, state }) Show(g, sight); foreach (var g in new Component[] { lines, band, smoke, dust }) if (!sight) Show(g, false);
-            foreach (var w in new[] { speed, kmh, height, metres, flares, ammo }) { var l = w.GetComponent<GlowText>(); if (l.enabled == sight) { l.enabled = !sight; w.GetComponent<Shadow>().enabled = sight; } }      // the pilots' words shine as their symbols do
-            if (sight) { foreach (var g in new Component[] { speed, kmh, height, metres, flares, ammo }) Show(g, false); Show(drift, false); marks.rectTransform.anchoredPosition = Vector2.zero; }
+            foreach (var w in new[] { speed, kmh, height, metres, flares, ammo, dist }) { var l = w.GetComponent<GlowText>(); if (l.enabled == sight) { l.enabled = !sight; w.GetComponent<Shadow>().enabled = sight; } }      // the pilots' words shine as their symbols do
+            if (sight) { foreach (var g in new Component[] { speed, kmh, height, metres, flares, ammo, dist }) Show(g, false); Show(drift, false); marks.rectTransform.anchoredPosition = Vector2.zero; }
         }
 
         public static void Gunner(GunnerFacts f)
@@ -120,14 +120,14 @@ namespace RavenfieldController
 
         public static void Pilot(PilotFacts f)
         {
-            bool full = f.Look == PilotLook.Full, cobra = f.Look == PilotLook.Cobra && f.Glass != null; Kind(false); Show(speed, full || cobra); Show(height, full || cobra); Show(kmh, full); Show(metres, full || cobra); words = full ? M.PilotWords : string.IsNullOrEmpty(f.Ammo + f.Flares) ? null : M.PlainWords; all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius; var c = PilotLooks.Green;
+            bool full = f.Look == PilotLook.Full, cobra = f.Look == PilotLook.Cobra && f.Glass != null; Kind(false); Show(speed, full || cobra); Show(height, full || cobra); Show(kmh, full); Show(metres, full); Show(dist, cobra); words = full ? M.PilotWords : string.IsNullOrEmpty(f.Ammo + f.Flares) ? null : M.PlainWords; all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius; var c = PilotLooks.Green;
             var p = new ScopePicture { Soft = 1f / u }; bool slow = f.Slow && f.NoseShown && full;
             switch (f.Look)
             {
                 case PilotLook.Full: p = M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); break;
                 case PilotLook.Bare: if (f.Sighted) { p = PilotLooks.Reflex(1f / u, f.Mil, f.Lit); Lens(p, f); } else Mark(p, f); break;
                 case PilotLook.Open: PilotLooks.Level(p, f.At, M.White); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); Mark(p, f); break;
-                case PilotLook.Cobra: if (f.AimShown) PilotLooks.Aim(p, f.Mil, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, c, 0.030f); if (f.PathShown) PilotLooks.Path(p, Mathf.Max(7f * f.Mil, 0.0135f), f.Path.x, f.Path.y, c); p = OnPane(p, f.Glass); break;
+                case PilotLook.Cobra: if (f.AimShown) PilotLooks.Aim(p, f.Mil, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, c, 0.030f); if (f.PathShown) PilotLooks.Path(p, Mathf.Max(8f * f.Mil, 0.0165f), f.Path.x, f.Path.y, c); p = OnPane(p, f.Glass); break;
                 case PilotLook.Hind: if (f.AimShown) PilotLooks.Asp(p, f.Mil, f.Aim.x, f.Aim.y, f.Range, f.Rocket, f.Loaded, PilotLooks.Amber); p = OnPane(p, f.Glass); break;
             }
             marks.Set(p); marks.rectTransform.anchoredPosition = f.Sighted ? f.Aim * u : Vector2.zero;
@@ -137,7 +137,7 @@ namespace RavenfieldController
             if (cobra)
             {
                 // On the real one: heading low on the left, height low on the right, distance high on the right.
-                var r = PilotLooks.Around(f.Glass); float k = (r[2] - r[0]) / 0.42f, h = Mathf.Max(0.052f * k, 0.040f); Say(speed, PilotLooks.Heading(f.Heading), r[0] + 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(height, f.Height.ToString("0"), r[2] - 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(metres, f.Range > 0f ? f.Range.ToString("0") : "----", r[2] - 0.090f * k, r[3] - 0.050f * k, h, 0, g);
+                var r = PilotLooks.Around(f.Glass); float k = (r[2] - r[0]) / 0.42f, h = Mathf.Max(0.052f * k, 0.046f); Say(speed, PilotLooks.Heading(f.Heading), r[0] + 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(height, f.Height.ToString("0"), r[2] - 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(dist, f.Range > 0f ? f.Range.ToString("0") : "----", r[2] - 0.090f * k, r[3] - 0.050f * k, h, 0, g);
             }
             float side = full ? -0.20f : -0.06f;
             Say(flares, f.Flares, full ? -0.64f : 0.70f, full ? side : side - 0.07f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, side, 0.054f, 0, Bright);
@@ -151,7 +151,7 @@ namespace RavenfieldController
         public override void ModifyMesh(VertexHelper vh)
         {
             if (!IsActive()) return; from.Clear(); to.Clear(); vh.GetUIVertexStream(from); float u = ScopeGraphic.Radius; var dark = M.Dark;
-            Around(u * 0.0030f, 8, dark, 0.34f); Around(u * 0.0065f, 8, dark, 0.10f); Around(u * 0.0055f, 8, null, 0.075f); Around(u * 0.0110f, 12, null, 0.035f); to.AddRange(from); vh.Clear(); vh.AddUIVertexTriangleStream(to);
+            Around(u * 0.0110f, 12, null, 0.040f); Around(u * 0.0035f, 8, dark, 0.34f); Around(u * 0.0065f, 8, dark, 0.11f); Around(u * 0.0060f, 8, null, 0.05f); to.AddRange(from); vh.Clear(); vh.AddUIVertexTriangleStream(to);
         }
         static void Around(float r, int n, float[] c, float a)
         {

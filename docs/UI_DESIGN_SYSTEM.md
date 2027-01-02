@@ -211,6 +211,7 @@ Use one outline icon family (roughly 2 px stroke on a 24 px grid, consistent cap
   - Little Bird: white mark, flight path circle, level. Black Hawk: the same without a mark (its pilot fires nothing).
   - SuperCobra and Apache: on the head-up display's glass (`HeliSpec.HudGlass`), cut at the edge: reticle, flight path, heading, height, distance, in `PilotLooks.Green`.
   - Mi-24: on its gun sight's glass, as in Digital Combat Simulator: amber grid (two rings, ticked cross lines), cross with a gap and a distance arc that is thick where the weapon reaches well, `PilotLooks.Amber`. No flight data.
+  - All of them (Nick, 2 Jan 2027: more contrast, a subtle glow on everything, no weak symbols): every line goes through `HudLight` (dark edge, glow, line; never under two pixels at 720 lines), words through `GlowText`, the glass is tinted (`PilotLooks.Glass`), marks have a least size on the screen. New symbols use these, no lines of their own.
   - The real Apache has an eyepiece instead; Nick chose the glass (2 Jan 2027).
   - The game's own helicopters: horizon and ten degree marks, lines at the nose, flight path circle, drift line below 8 m/s, speed, height and climb over the view.
 - LT zooms in every first person seat. Seats whose weapon brings no zoom (helicopter pilots and copilots) get 2X from `SeatZoom`.
