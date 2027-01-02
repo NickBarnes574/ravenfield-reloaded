@@ -16,6 +16,7 @@ Guns on a stand (the M2): [MOUNTED_GUNS.md](MOUNTED_GUNS.md).
 | `LoadoutStand.cs` | the 3D stage for every other weapon, from the model other players see you carry; a weapon without one shows its flat picture |
 | `src/RavenfieldController/OwnPlaces.cs` | adds guns that stand in for none of the game's to its weapon list |
 | `Gadgets.cs`, `GadgetModel.cs` | the C4 and the Claymore (see the end) |
+| `SquadKit.cs`, `SquadKitModel.cs` | M18 smoke, medic bag, ammo can and tool kit (see the end) |
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
@@ -330,7 +331,7 @@ Eleventh of the list, 1 Jan 2027: "a pistol for the enemy, to match your M17" (o
 - `OwnColors`: the brown of the grip is not in the shared list, which is full. So the magazine has no color slot and takes the gun's paint. `StockWord` and `SideWord`: the slots are called Grip and Light.
 - Our choices: the gun it stands in for, the modern parts and every number.
 
-The enemy's sidearm: on our own maps (`EnemyGuns.cs`) an AI soldier of the other team whose second gun is an ordinary pistol (single shots, loud, 5 to 30 rounds, nothing that explodes) gets the Makarov instead. Three of four have the brown grip, one the black. Nobody gets a pistol who had none, and machine pistols and silenced ones stay. The game's soldiers draw it when their rifle is empty. One mesh per distance (`mid_`, `far_`), in the gun's own colors. He opens fire from as far away as before.
+The enemy's sidearm: on our own maps (`EnemyGuns.cs`) an AI soldier of the other team whose second gun is an ordinary pistol (single shots, loud, 5 to 30 rounds, nothing that explodes) gets the Makarov instead. Three of four have the brown grip, one the black. Nobody gets a pistol who had none, and silenced ones stay. A machine pistol (the game's AUTOMATICO) becomes our Skorpion, two in three with the wooden grip: `MachinePistol`, lighter copies in `expsk.py` (UNTESTED IN GAME). The game's soldiers draw it when their rifle is empty. One mesh per distance (`mid_`, `far_`), in the gun's own colors. He opens fire from as far away as before.
 
 Model: `pm.py`, `exppm.py`, then `fixfaces.py`. 5,400 triangles as issued, 7,700 with everything on; the enemy's 1,700 and 130 further away.
 
@@ -640,7 +641,7 @@ From the weapon list of 1 Jan 2027 (suggested by Claude, approved by Nick): an M
 | `EmptyTubes.Toss` | the falling lever, shared with the empty launchers |
 
 - The game's grenade is still underneath: slot, hands, throw, sounds and explosion picture. Its left hand pulls our pin, because the pin hangs on the game's own. In flight there is no pin and no lever.
-- You carry the M67 on every map, whichever side you play. Soldiers get ours on our own maps only, like the enemy's guns: your side the M67, the enemy the RGD-5. Smoke grenades stay the game's.
+- You carry the M67 on every map, whichever side you play. Soldiers get ours on our own maps only, like the enemy's guns: your side the M67, the enemy the RGD-5. Smoke grenades: "The squad kit".
 - Saved choices and presets keep working: the item keeps its real name, the lists say M67.
 - Off with `Game.CustomGuns`, and in co-op, like our guns.
 
@@ -692,3 +693,26 @@ Models: `gadgets.py`, `expgad.py`, then `fixfaces.py`; pictures `picgad.py`, `ic
 To check in the game (`GUNLAB=gadgets`): the charge in the left and the firing device in the right hand, nothing of the game's charge left over, both lying flat where they were put, the mine on its legs with its front away from you, the lamp, the blast (soldier at 12 m in front dead, beside and behind alive), the mine an enemy walks into, color in the sun. By hand: a slope, a floor in a house, a wall right in front, C4 on a tank, a jammer and the radar, RB with charges in the grenade slot, charges still working after you died.
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME.
+
+## The squad kit
+
+Item 2 of the remaining things of 2 Jan 2027 (approved by Nick): our own M18 smoke grenade, medic bag, ammo can and tool kit in place of the game's SMOKE GRENADE, MEDIC BAG, AMMO BAG and WRENCH.
+
+| File | What |
+| --- | --- |
+| `assets/weapons/kit.bin`, `assets/art/kit-*.png` | the models (our own shapes, colors of their own) and the pictures for the lists. Written by `kit.py`, `expkit.py`, then `fixfaces.py`; pictures by `pickit.py` |
+| `SquadKit.cs` | our models on the game's items, in the hand, on soldiers and thrown; how a bag lands and opens; the tool box |
+| `SquadKitModel.cs` | names, who has it, how the models sit, when a bag opens, where the tool box stands (pure, `tests/SquadKitTests.cs`) |
+
+- The game's items are still underneath, with their numbers: smoke, healing, ammo, repair, throw and sounds are unchanged.
+- You have ours on every map. Soldiers of both sides get them on our own maps only, like the guns.
+- M18: the left hand pulls the pin; in flight there is no pin and no lever, and the lever drops. White top and band; the one that calls a vehicle in (`So03Drops`) has yellow ones, like its cloud.
+- A thrown bag stays upright, stands on slopes and opens once it lies still (0.4 s on the ground, 1.5 s on anything else, such as a truck bed).
+- Whoever repairs, you or a mechanic, has an open tool box beside him. It comes along when he moves on more than 3 m and goes 15 s after the last stroke. It has no collider. No flat room beside him: no box.
+- Saved choices and presets keep working: the items keep their real names, the lists say M18, Medic bag, Ammo can, Tool kit.
+- Off with `Game.CustomGuns`, and in co-op, like our guns. If one of the game's items isn't what we expect, all four stay the game's (`[Kit]` in the log).
+- Our choices: a wrench in the hand and the box on the ground, white as the plain smoke, opening bags, the names.
+
+To check in the game (`GUNLAB=kit`): each in the hand, the pin coming out, the lever, the yellow one, bags landing upright and open with the medic bag's pockets to the thrower, the tool box beside a jeep and gone after 15 s, colors in the sun, the four on the loadout screen and in the lists. On one of our maps: soldiers' bags and smoke, and the mechanic's box.
+
+Status: Built, Automated-test verified. Untested in game.

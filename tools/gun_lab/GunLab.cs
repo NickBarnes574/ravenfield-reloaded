@@ -29,7 +29,7 @@ public class GunLab : BaseUnityPlugin
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
-    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Gadgets]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Gadgets]") || t.Contains("[Kit]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
     void Update()
     {
         if (started || Time.frameCount % 30 != 0) return;
@@ -382,6 +382,34 @@ public class GunLab : BaseUnityPlugin
         AccessTools.Method(type, "Dress").Invoke(null, new object[] { his, foe, e, AccessTools.Field(AccessTools.TypeByName("RavenfieldController.GrenadeSpec"), "Rgd5").GetValue(null) }); W("his: " + his.displayName + ", " + his.configuration.projectilePrefab.name); yield return Shot("gr-f-enemy-1"); yield return new WaitForSeconds(.6f); yield return Shot("gr-f-enemy-2");
     }
 
+    // Our squad kit (GUNLAB=kit): each of the four in the hand, thrown and lying there; the yellow M18; the tool box beside a damaged jeep.
+    IEnumerator SquadKit(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- squad kit"); var me = LocalPlayer.actor; var type = AccessTools.TypeByName("RavenfieldController.SquadKit"); var look = Quaternion.Euler(0f, 40f, 0f);
+        var eye = new GameObject("lab eye").AddComponent<Camera>(); eye.enabled = false; eye.fieldOfView = 35f; eye.nearClipPlane = .05f; eye.depth = 50f;
+        foreach (var name in new[] { "Smoke Grenade", "Smoke Grenade yellow", "Medic Bag", "Ammo Bag", "Wrench" })
+        {
+            string id = "kit-" + name.Replace(" ", "-").ToLower(); var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == name.Replace(" yellow", "")); W(name + ", called " + AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Called").Invoke(null, new object[] { e.name }));
+            if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+            yield return new WaitForSeconds(2.5f); var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; } if (name.EndsWith("yellow")) AccessTools.Method(type, "Marker").Invoke(null, new object[] { w });
+            W("  " + w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo); foreach (var f in w.GetComponentsInChildren<MeshFilter>(true)) W("    " + f.name + ": " + (f.sharedMesh != null ? f.sharedMesh.name : "-")); yield return null; yield return Shot(id + "-a-hand");
+            if (name == "Wrench")
+            {
+                var car = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Jeep], me.transform.position + look * new Vector3(0f, .6f, 2.2f), look * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>(); yield return new WaitForSeconds(1.5f); car.health = car.maxHealth * .4f; float had = car.health;
+                for (int i = 0; i < 3; i++) { fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int k = 0; k < 3; k++) { yield return new WaitForSeconds(.25f); if (i == 0) yield return Shot(id + "-b-swing-" + k); } }
+                var box = GameObject.Find("Reloaded tool box"); W("  car " + had.ToString("0") + " to " + car.health.ToString("0") + ", tool box " + (box != null ? Vector3.Distance(box.transform.position, me.Position()).ToString("0.0") + " m from you" : "MISSING"));
+                if (box != null) { var p = box.transform.position; yield return Side(eye, p + Vector3.up * 1.1f - look * Vector3.forward * 1.4f, p, id + "-c-box"); yield return new WaitForSeconds(16f); W("  tool box after 16 s " + (GameObject.Find("Reloaded tool box") != null ? "STILL THERE" : "gone")); } Remove(car); continue;
+            }
+            fire = true; yield return new WaitForSeconds(.1f); fire = false; Projectile thrown = null; float t = 0f; int n = 0;
+            while (t < 1.4f) { yield return new WaitForSeconds(.14f); t += .14f; yield return Shot(id + "-b-throw-" + (++n).ToString("00")); if (thrown == null) thrown = FindObjectsOfType<Projectile>().FirstOrDefault(x => x.name.Contains("Reloaded")); }
+            if (thrown == null) { W("  NOTHING THROWN"); continue; } W("  thrown: " + thrown.name + ", levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name == "Reloaded m18_lever")); yield return new WaitForSeconds(2f); if (thrown == null) { W("  GONE"); continue; }
+            var at = thrown.transform.position; var mesh = thrown.GetComponentsInChildren<MeshFilter>(true).First(x => x.sharedMesh != null).sharedMesh.name; W("  lies " + Vector3.Distance(at, me.Position()).ToString("0.0") + " m away, " + mesh + ", leans " + Vector3.Angle(thrown.transform.up, Vector3.up).ToString("0"));
+            yield return Side(eye, at + Vector3.up * .9f - look * Vector3.forward * 1.5f, at + Vector3.up * .05f, id + "-c-lies"); yield return new WaitForSeconds(3f); yield return Shot(id + "-d-later"); if (thrown != null) Destroy(thrown.gameObject);
+        }
+        Destroy(eye.gameObject);
+    }
+
     // Our C4 and Claymore (GUNLAB=gadgets): in the hand, putting one down, how it lies there, the firing device, the blast on soldiers in front, beside and behind; then a mine an enemy walks into.
     IEnumerator Gadgets(Vector3 from)
     {
@@ -638,6 +666,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("igla")) { guns.Value = true; yield return Igla(from); }
         if (only != null && only.Split(',').Contains("igla-heli")) { guns.Value = true; yield return IglaHeli(from); }
+        if (only != null && only.Split(',').Contains("kit")) { guns.Value = true; yield return SquadKit(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {
