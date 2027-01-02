@@ -129,10 +129,10 @@ namespace RavenfieldController
 
         void Awake()
         {
-            Start_(); int n = State.Wheel.Length; springs = new CarWheel[n]; wheels = new GameObject[n]; foreach (var w in GetComponentsInChildren<CarWheel>(true)) for (int i = 0; i < n; i++) { var t = Mounts.Find(w.transform, "Reloaded wheel" + i); if (t != null) { springs[i] = w; wheels[i] = t.gameObject; } }
+            Start_(); int n = State.Wheel.Length; var over = body.Find("Reloaded " + VehicleSpec.Periscopes); scopes = over != null ? over.GetComponent<Renderer>() : null; springs = new CarWheel[n]; wheels = new GameObject[n]; foreach (var w in GetComponentsInChildren<CarWheel>(true)) for (int i = 0; i < n; i++) { var t = Mounts.Find(w.transform, "Reloaded wheel" + i); if (t != null) { springs[i] = w; wheels[i] = t.gameObject; } }
             var x = body.Find("Reloaded spare"); spare = x != null ? x.gameObject : null; x = transform.Find("Windshield Shatter Effect"); shatter = x != null ? x.gameObject : null; FindRear(); if (s.Manned) turn = ((MountedStabilizedTurret)v.seats[1].weapons[0]).bearingTransform; if (turn != null) gunOut = v.seats[1].exitOffset;
         }
-        Vector3 gunOut;
+        Vector3 gunOut; Renderer scopes;
         // Every second truck drives without its canvas.
         void Start()
         {
@@ -211,6 +211,7 @@ namespace RavenfieldController
             if (dead || Time.deltaTime <= 0f) return;
             try
             {
+                if (scopes != null) { var me = LocalPlayer.actor; bool inside = !v.dead && me != null && !me.dead && me.seat == v.seats[0] && LocalPlayer.controller != null && !LocalPlayer.controller.UseThirdPersonVehicleCamera(); if (scopes.enabled == inside) scopes.enabled = !inside; }
                 if (v.dead) { if (!wreck) Wreck(); return; } float now = Time.time; Tend(v.HasDriver(), now - MechanicAt < 3f, Stands, now); if (v.dead) return;
                 float go = State.Drives(now) ? State.Pace : 0f; bool steers = !State.Wheel[0] && !State.Wheel[s.Axles.Length]; Drive(go, steers ? 1f : .5f); Smoke(); if (rear.Length > 0) Doors(now); if (turn != null) { var g = v.seats[1]; g.exitOffset = Quaternion.Inverse(g.transform.rotation) * body.rotation * gunOut; }      // he gets out beside the car wherever the gun points
             }

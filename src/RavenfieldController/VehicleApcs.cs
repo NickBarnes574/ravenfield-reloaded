@@ -27,6 +27,7 @@ namespace RavenfieldController
         public float Tires = VehicleState.WheelHolds, Mass = 1f, Steady;      // what a wheel stands (rifle bullets); weight, as times the game's jeep; how much lower its weight lies, metres
         // Somebody at a gun has the second seat.
         public bool Manned { get { return RoofGunMount != null || Car && MainGun != null; } }
+        public const string Periscopes = "periscopes";      // a piece over the driver that is hidden in his own view: he looks out through the front, and they would hang in the sky
         public VehicleDoor DoorOf(int seat) { if (Doors != null) foreach (var d in Doors) if (d.Takes(seat)) return d; return null; }
         // Which of Seats the game's seat with this number is; -1 = the gunner's.
         public int PlaceOf(int seat) { return !Manned || seat == 0 ? seat : seat == 1 ? -1 : seat - 1; }
@@ -66,7 +67,7 @@ namespace RavenfieldController
         }
         public static readonly VehicleSpec Stryker = new VehicleSpec
         {
-            Id = "stryker", Name = "STRYKER", Model = "stryker", Car = true, Under = .734f, Health = 2200f, FireHurts = 60f, Cabin = true, Plates = true, StopsHeavy = true, Crew = 11, Tires = 16f, Mass = 4f, Steady = .35f, Pull = .8f, Turning = .9f,
+            Id = "stryker", Name = "STRYKER", Model = "stryker", Car = true, Extras = new[] { Periscopes }, Under = .734f, Health = 2200f, FireHurts = 60f, Cabin = true, Plates = true, StopsHeavy = true, Crew = 11, Tires = 16f, Mass = 4f, Steady = .35f, Pull = .8f, Turning = .9f,
             WheelX = 1.14f, WheelY = .56f, Axles = StrykerAxles, Steered = 2, WheelR = .56f, HubR = .19f, Windows = new VehicleWindow[0], Steering = new P3(-.64f, 1.33f, 1.83f),
             Seats = new[] { new P3(-.64f, .98f, 1.33f), new P3(-.7f, 1.02f, -.42f), new P3(-.7f, 1.02f, -.94f), new P3(-.7f, 1.02f, -1.46f), new P3(-.7f, 1.02f, -1.98f), new P3(-.7f, 1.02f, -2.5f), new P3(.7f, 1.02f, -.88f), new P3(.7f, 1.02f, -1.4f), new P3(.7f, 1.02f, -1.92f), new P3(.7f, 1.02f, -2.44f) },
             SeatTurn = new[] { 0f, 90f, 90f, 90f, 90f, 90f, -90f, -90f, -90f, -90f },
