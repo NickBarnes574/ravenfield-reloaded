@@ -161,7 +161,7 @@ static class MountTests
     static void Crews()
     {
         T(MountCrew.Useful(100f, 30f) && !MountCrew.Useful(100f, 120f) && !MountCrew.Useful(900f, 0f) && !MountCrew.Useful(5f, 0f), "only somebody it can turn to");
-        T(MountCrew.Pick(new[] { 20f, 8f, 12f }, new[] { true, false, true }) == 2, "the nearest alert one"); T(MountCrew.Pick(new[] { 40f }, new[] { true }) == -1, "not from far away"); T(MountCrew.Pick(new float[0], new bool[0]) == -1, "nobody there");
+        T(MountCrew.Pick(new[] { 20f, 8f, 12f }, new[] { true, false, true }) == 2, "the nearest alert one"); T(MountCrew.Pick(new[] { 40f }, new[] { true }) == -1, "not from far away"); T(MountCrew.Pick(new[] { 40f }, new[] { true }, MountCrew.Reach(MountSpec.All.First(m => m.Flak != null))) == 0 && MountCrew.Reach(MountSpec.All.First(m => m.Flak == null)) == MountCrew.Near, "further to an anti-air gun"); T(MountCrew.Pick(new float[0], new bool[0]) == -1, "nobody there");
         T(MountCrew.Stays(5f) && !MountCrew.Stays(30f), "leaves when it is quiet");
         var tow = MountSpec.Tow; T(MountCrew.Useful(tow, 300f, 170f, true) && !MountCrew.Useful(tow, 300f, 0f, false) && !MountCrew.Useful(tow, 10f, 0f, true) && !MountCrew.Useful(tow, 900f, 0f, true), "a missile only for what drives, all round");
         T(MountCrew.Useful(MountSpec.M2, 100f, 30f, false) && MountCrew.Useful(null, 100f, 30f, false) && !MountCrew.Useful(MountSpec.M2, 100f, 120f, true), "guns as before");

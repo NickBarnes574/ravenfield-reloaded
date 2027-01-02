@@ -253,15 +253,15 @@ namespace RavenfieldController
                     continue;
                 }
                 if (Time.time < p.Next || p.Gun.burning || p.Gun.ownerTeam >= 0 && p.Gun.ownerTeam != team || p.Gun.seats[0].IsOccupied() || p.Gun.AllSeatsReserved()) continue;
-                var near = new List<AiActorController>();
+                var near = new List<AiActorController>(); float reach = MountCrew.Reach(p.M);
                 foreach (var a in ActorManager.instance.actors)
                 {
                     if (a == null || a.dead || a.team != team || !a.aiControlled || a.IsSeated() || a.fallenOver || posts.Any(x => x.Ai != null && x.Ai.actor == a)) continue;
-                    var ai = a.controller as AiActorController; if (ai != null && !ai.HasTargetVehicle() && (a.Position() - p.Gun.transform.position).sqrMagnitude < MountCrew.Near * MountCrew.Near) near.Add(ai);
+                    var ai = a.controller as AiActorController; if (ai != null && !ai.HasTargetVehicle() && (a.Position() - p.Gun.transform.position).sqrMagnitude < reach * reach) near.Add(ai);
                 }
-                int i = MountCrew.Pick(near.Select(x => Vector3.Distance(x.actor.Position(), p.Gun.transform.position)).ToList(), near.Select(x => x.IsAlert()).ToList());
+                int i = MountCrew.Pick(near.Select(x => Vector3.Distance(x.actor.Position(), p.Gun.transform.position)).ToList(), near.Select(x => x.IsAlert()).ToList(), reach);
                 if (!useful) { if (i >= 0) Tell(p, "stays empty, an alert guard is beside it but there is nobody it is for" + (p.M != null && p.M.Flak != null ? " (aircraft to " + MountCrew.FlakFarthest + " m, ground vehicles to " + MountCrew.Farthest + " m, nobody on foot)" : p.M != null && p.M.Tube != null ? " (ground vehicles to " + (p.M.Side == MountSide.Theirs ? MountCrew.TubeTheirs : MountCrew.TubeFarthest) + " m, nobody on foot)" : " within its turn and " + MountCrew.Farthest + " m")); continue; }
-                if (i < 0) { Tell(p, "stays empty: " + p.For + ", but of " + near.Count + " guards within " + MountCrew.Near + " m none is alert"); continue; }
+                if (i < 0) { Tell(p, "stays empty: " + p.For + ", but of " + near.Count + " guards within " + reach + " m none is alert"); continue; }
                 p.Ai = near[i]; p.Sat = false; p.Sent = Time.time; p.Ai.GotoAndEnterVehicle(p.Gun); p.Told = null; Plugin.Log.LogInfo("[Mounts] " + p.Ai.actor.name + " sent to the " + p.Gun.name + ": " + p.For);
             }
         }

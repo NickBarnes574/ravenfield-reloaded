@@ -240,11 +240,14 @@ namespace RavenfieldController
             if (m != null && m.Flak != null) return metres >= Closest && (flying && metres <= FlakFarthest || driving && metres <= Farthest);
             return m == null || m.Tube == null ? Useful(metres, angle) : driving && metres >= TubeClosest && metres <= (m.Side == MountSide.Theirs ? TubeTheirs : TubeFarthest);
         }
+        // How far away the guards are who go to it. An anti-air gun often stands apart, and one on Mountain Base had nobody within 30 m (run of .525).
+        public const float FlakNear = 45f;
+        public static float Reach(MountSpec m) { return m != null && m.Flak != null ? FlakNear : Near; }
         // Which guard goes: the nearest alert one in reach, -1 = nobody.
-        public static int Pick(IList<float> metres, IList<bool> alert)
+        public static int Pick(IList<float> metres, IList<bool> alert, float reach = Near)
         {
             int best = -1;
-            for (int i = 0; i < metres.Count; i++) if (alert[i] && metres[i] <= Near && (best < 0 || metres[i] < metres[best])) best = i;
+            for (int i = 0; i < metres.Count; i++) if (alert[i] && metres[i] <= reach && (best < 0 || metres[i] < metres[best])) best = i;
             return best;
         }
         // He stays while there was something to shoot at a short while ago.
