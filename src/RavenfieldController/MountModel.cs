@@ -237,7 +237,7 @@ namespace RavenfieldController
     // Cover up, empty can away, full one in, belt over, cover shut, handle back once. Shares of the whole time, so a slower gun only needs its own seconds.
     internal class MountReload
     {
-        public float CoverAngle = 82f, CanDrop = .45f, CanAside = .12f, Draw = .19f;      // degrees, metres
+        public float CoverAngle = 82f, CanDrop = .36f, CanAside = .12f, Draw = .19f;      // degrees, metres
 
         static float Ramp(float t, float a, float b) { float x = Math.Max(0f, Math.Min(1f, (t - a) / (b - a))); return x * x * (3f - 2f * x); }
         static float Bump(float t, float a, float b, float c, float d) { return Ramp(t, a, b) * (1f - Ramp(t, c, d)); }
