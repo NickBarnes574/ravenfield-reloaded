@@ -34,6 +34,8 @@ namespace RavenfieldController
         }
         // For the lists: those of ours that your side can get for this one of the game's; null = none, the game's stays.
         internal static VehicleSpec[] Instead(GameObject prefab) { VehicleSpawner.VehicleSpawnType type; if (!Here || !KindOf(prefab, out type)) return null; var of = VehicleLooks.For(type.ToString(), true, Snow); return of.Length > 0 ? of : null; }
+        // The same for the menus, before a map is chosen: what that side meets on our maps. Snowmobiles are left out, only a map with snow has them.
+        internal static VehicleSpec[] Meets(GameObject prefab, bool yours) { VehicleSpawner.VehicleSpawnType type; if (!GunKit.On || !KindOf(prefab, out type)) return null; var of = VehicleLooks.For(type.ToString(), yours, false); return of.Length > 0 ? of : null; }
         // Which of ours a prefab or a vehicle is; null = none of ours.
         internal static VehicleSpec SpecOf(GameObject go) { var t = go != null ? go.GetComponent<OwnParts>() : null; return t != null ? VehicleSpec.Of(t.Id) : null; }
         internal static VehicleSpec SpecOf(Vehicle v) { return v != null ? SpecOf(v.gameObject) : null; }
@@ -49,6 +51,16 @@ namespace RavenfieldController
             try { return made[s.Id] = Make(s); }
             catch (Exception e) { failed.Add(s.Id); Plugin.Log.LogWarning("[Vehicles] " + s.Name + " stays the game's: " + e); return null; }
         }
+
+        // Those the vehicle spawner lists, made one at a time while the pause menu is open: its first opening took half a second (2 Jan 2027).
+        static VehicleSpec[] listed;
+        internal static void Warm()
+        {
+            if (Time.frameCount % 3 != 0 || !Here || IngameMenuUi.instance == null || !IngameMenuUi.IsOpen()) return;
+            bool snow = Snow; if (listed == null || listedSnow != snow) { listedSnow = snow; listed = Enum.GetNames(typeof(VehicleSpawner.VehicleSpawnType)).SelectMany(k => VehicleLooks.For(k, true, snow)).Concat(new[] { VehicleSpec.Lmtv }).Distinct().ToArray(); }
+            foreach (var s in listed) { GameObject go; if (failed.Contains(s.Id) || made.TryGetValue(s.Id, out go) && go != null) continue; Prefab(s); return; }
+        }
+        static bool listedSnow;
 
         // ---------- pieces ----------
         internal static Mesh Piece(VehicleSpec s, string name)
@@ -100,7 +112,7 @@ namespace RavenfieldController
             var body = Empty("body", root, new Vector3(0f, -Ground, 0f)); var near = new List<Renderer>(); var far = new List<Renderer>(); Transform turn = null, top = null, gun = null, launcher = null;
             if (small)
             {
-                Benches(s, v, at); OnTracks(s, v); main = s.MainGun != null ? SmallTurret(s, v, v.seats[0], at, near, far) : null; if (main != null) { turn = main.bearingTransform; top = turn.Find("Reloaded turret"); gun = main.pitchTransform.Find("Reloaded gun"); launcher = top.Find("Reloaded launcher"); }
+                Benches(s, v, at); OnTracks(s, v); main = s.MainGun != null ? SmallTurret(s, v, v.seats[0], at, near, far) : null; if (main != null) { turn = main.bearingTransform; top = turn.Find("Reloaded turret"); gun = main.pitchTransform.Find("Reloaded gun"); launcher = top.Find("Reloaded launcher"); if (s.OpenTurret) InTurret(s, v, turn, at); }
             }
             else
             {
@@ -266,6 +278,14 @@ namespace RavenfieldController
             [HarmonyPostfix]
             static void NextFree(ref Seat ___useRayHoverSeat) { if (Live.Count == 0 || ___useRayHoverSeat == null || !___useRayHoverSeat.IsOccupied()) return; var t = Of(___useRayHoverSeat.vehicle); if (t != null) ___useRayHoverSeat = Free(t.State.Spec, ___useRayHoverSeat); }
 
+            // What the radar holds stays the gunner's target, and he sees it (OwnTank.Watch).
+            [HarmonyPatch(typeof(ActorManager), nameof(ActorManager.GetNextTargetOfActor))]
+            [HarmonyPostfix]
+            static void ByRadar(Actor __0, ref Actor __result) { var x = OwnTank.Held(__0); if (x != null) __result = x; }
+            [HarmonyPatch(typeof(AiActorController), "CanSeeActor")]
+            [HarmonyPostfix]
+            static void OnRadar(AiActorController __instance, Actor __0, ref bool __result) { if (!__result && __0 != null && ReferenceEquals(OwnTank.Held(__instance.actor), __0)) __result = true; }
+
             [HarmonyPatch(typeof(MountedWeapon), nameof(MountedWeapon.CanFire))]
             [HarmonyPostfix]
             static void Silent(MountedWeapon __instance, ref bool __result) { if (!__result || Live.Count == 0 || __instance.seat == null) return; var t = Of(__instance.seat.vehicle); if (t != null && t.Silent(__instance)) __result = false; }
@@ -313,7 +333,7 @@ namespace RavenfieldController
             if (lost && s.Car) { v.Die(lit); return; }
             if ((someone || mechanic) && !lost)
             {
-                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat);
+                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat, s.Jets);
                 if (done == VehiclePart.Ammo) { ownFire = false; float h = v.health; for (int i = 0; i < 3 && v.burning; i++) v.Repair(0f); v.health = h; v.burnTime = burn; } else if (done != VehiclePart.None) Mended(done);
                 if (ready != null) Say(ready);
             }
@@ -340,7 +360,7 @@ namespace RavenfieldController
     {
         MountedStabilizedTurret main, missile;
         Transform top, hatch, head, barrel; MeshFilter[] tracks; Transform[][] wheels; GameObject[] glass, skirts; Mesh[] links; Transform launcher; float raised; ParticleSystem ammoFire; readonly GameObject[] lying = new GameObject[2]; readonly float[] run = new float[2]; readonly int[] shown = { 0, 0 };
-        Renderer[] roofGun = new Renderer[0]; bool roofHidden; float open, alertAt = -100f, recoil, ammoOut; int had; Actor roofMan; AiActorController ai;
+        Renderer[] roofGun = new Renderer[0]; bool roofHidden; float open, alertAt = -100f, recoil, ammoOut; int had; Actor roofMan, gunMan; float spin, turned, firedAt = -9f; AiActorController ai;
 
         void Awake()
         {
@@ -352,7 +372,7 @@ namespace RavenfieldController
             if (main != null && s.RoofGunMount != null && v.seats[1].weapons.Length > 0) { var w = v.seats[1].weapons[0] as MountedStabilizedTurret; if (w != null) roofGun = w.bearingTransform.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Reloaded") && (r.transform.IsChildOf(w.pitchTransform) || r.name == "Reloaded head")).ToArray(); }
             had = main != null ? main.configuration.ammo : 0; if (s.Radar) FindRadar();
         }
-        void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
+        void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); Lost(); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
 
         float Yaw { get { var t = main != null ? main.bearingTransform : s.Cupola && top != null ? top.parent : null; return t != null ? Mathf.DeltaAngle(0f, t.localEulerAngles.y) : 0f; } }
         string Yours_ { get { return s.Carrier ? "Your carrier: " : "Your tank: "; } }
@@ -403,6 +423,7 @@ namespace RavenfieldController
                 case VehiclePart.Fuel: FireAt(s.FuelFire); Light(info); break;
                 case VehiclePart.Ammo: if (s.TurretFlies) { v.Die(info); return; } Blow(); break;
                 case VehiclePart.Window: glass[window].GetComponent<MeshFilter>().sharedMesh = OwnVehicles.Piece(s, "glass" + window + "x"); break;
+                case VehiclePart.Gunner: if (s.OpenTurret && v.seats[0].IsOccupied()) { gunMan = null; Kill(v.seats[0], info); } break;      // he is really there
                 case VehiclePart.Commander: if (s.RoofGunMount != null && v.seats[1].IsOccupied()) { roofMan = null; Kill(v.seats[1], info); } break;
             }
             if (State.Men == 0) { roofMan = null; for (int i = 0; i < v.seats.Count; i++) if (v.seats[i].IsOccupied() && (!s.Carrier || i == 0 || i == 1 && s.RoofGunMount != null)) Kill(v.seats[i], info); }      // the soldiers in a carrier's back are not its crew
@@ -437,6 +458,12 @@ namespace RavenfieldController
         {
             float now = Time.time; bool stands = Stands, mechanic = now - MechanicAt < 3f;
             if (v.HasDriver()) State.Taken(); var d = v.HasDriver() ? v.Driver() : null; if (ai == null || d == null || ai.actor != d) ai = d != null ? d.controller as AiActorController : null;
+            // Who sits in an open turret is the gunner: shot over its wall, the next one needs a moment. And he gets out beside the hull, wherever the turret points.
+            if (s.OpenTurret)
+            {
+                var x = v.seats[0]; if (gunMan != null && !x.IsOccupied() && gunMan.dead) { string say = State.Break(VehiclePart.Gunner, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " in the open turret"); } if (x.occupant != null && gunMan == null && State.Men == 1) State.Men = 2; gunMan = x.occupant;      // whoever gets in is its next gunner
+                x.exitOffset = Quaternion.Inverse(Quaternion.Euler(0f, Yaw, 0f)) * new Vector3(-(s.Wide / 2f + .7f), .9f - s.Seats[0].Y, 0f);
+            }
             // Whoever stands at the gun on the roof is the commander.
             var man = s.RoofGunMount != null ? v.seats[1].occupant : null; if (roofMan != null && man == null && roofMan.dead) { string say = State.Break(VehiclePart.Commander, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " at the gun on the roof"); } roofMan = man;
 
@@ -461,20 +488,34 @@ namespace RavenfieldController
         Transform dish, farDish, gaze; bool blind; float nextLook, lean; Vehicle seen; static readonly MethodInfo setTarget = AccessTools.Method(typeof(AiActorController), "SetTarget");
         void FindRadar() { dish = top.Find("Reloaded " + OwnVehicles.RadarPiece); farDish = top.Find("Reloaded " + OwnVehicles.FarRadar); gaze = Mounts.Find(transform, "Reloaded " + OwnVehicles.Gaze); }
         // The game's soldiers only see what is before them, a vehicle within 300 m, and a calm guard takes his time. Its dish sees an aircraft all around and farther, unless it stays low or behind a hill, and wakes its crew.
+        // The game takes a soldier's target away again in the next frame if its own search for targets didn't find it, and he fires only at what that search saw. So what the dish sees is held here, and the two answers below (Held) say so.
         void Watch(Actor d, float now)
         {
-            if (blind != State.Radar) { blind = State.Radar; seen = null; main.configuration.projectilePrefab = OwnVehicles.AirRound(s.MainGun, blind); }
-            if (now < nextLook) return; nextLook = now + AntiAirRadar.Every; if (blind || ai == null || d == null || d.dead || !State.Aims(now)) { seen = null; return; }
-            var t = ai.HasTarget() ? ai.target : null; if (t != null && !t.dead && t.IsSeated() && t.seat.vehicle != null && t.seat.vehicle.IsAircraft() && ai.HasSpottedTarget()) return;
-            Vehicle best = null; float near = float.MaxValue; var from = dish != null ? dish.position : transform.position + Vector3.up * 3f;
+            if (blind != State.Radar) { blind = State.Radar; Lost(); main.configuration.projectilePrefab = OwnVehicles.AirRound(s.MainGun, blind); }
+            if (now < nextLook) return; nextLook = now + AntiAirRadar.Every; if (blind || ai == null || d == null || d.dead || Flashbang.Dazed(d) || !State.Aims(now)) { Lost(); return; }
+            Vehicle best = null; float near = float.MaxValue, metres = 0f; var from = dish != null ? dish.position : transform.position + Vector3.up * 3f;
             foreach (var x in ActorManager.instance.vehicles)
             {
-                if (x == null || x.dead || !x.IsAircraft() || x.ownerTeam == d.team || !x.AnySeatsTaken()) continue; var at = x.transform.position; float far = Vector3.Distance(from, at); if (far >= near) continue;
-                RaycastHit h; float high = Physics.Raycast(at, Vector3.down, out h, 300f, 1) ? h.distance : 300f; if (!AntiAirRadar.Finds(far, high) || Physics.Linecast(from, at, out h, Walls)) continue; near = far; best = x;
+                if (x == null || x.dead || !x.IsAircraft() || x.ownerTeam == d.team || !x.AnySeatsTaken()) continue; var at = x.transform.position; float far = Vector3.Distance(from, at), counts = AntiAirRadar.Counts(far, x == seen); if (counts >= near) continue;
+                RaycastHit h; float high = Physics.Raycast(at, Vector3.down, out h, 300f, 1) ? h.distance : 300f; if (!AntiAirRadar.Finds(far, high) || Physics.Linecast(from, at, out h, Walls)) continue; near = counts; metres = far; best = x;
             }
-            if (best == null) { seen = null; return; } var who = best.HasDriver() ? best.Driver() : best.seats.Where(q => q.IsOccupied()).Select(q => q.occupant).FirstOrDefault(); if (who == null || who.dead || who.isIgnored) return;
-            if (ai.squad != null && (ai.slowTargetDetection || !ai.IsAlert())) ai.squad.SetAlert(); setTarget.Invoke(ai, new object[] { who });
-            if (seen != best) { seen = best; Plugin.Log.LogInfo("[Vehicles] " + v.name + "'s radar finds " + best.name + " at " + near.ToString("0") + " m, target " + ai.HasSpottedTarget()); }
+            var who = best == null ? null : best.HasDriver() ? best.Driver() : best.seats.Where(q => q.IsOccupied()).Select(q => q.occupant).FirstOrDefault(); if (who == null || who.dead || who.isIgnored) { Lost(); return; }
+            if (ai.squad != null && (ai.slowTargetDetection || !ai.IsAlert())) ai.squad.SetAlert(); if (!ReferenceEquals(holder, d)) Lost(); holder = d; held[d] = new KeyValuePair<Actor, float>(who, now + AntiAirRadar.Lasts); setTarget.Invoke(ai, new object[] { who });
+            if (seen != best) { seen = best; Plugin.Log.LogInfo("[Vehicles] " + v.name + "'s radar finds " + best.name + " at " + metres.ToString("0") + " m, target " + ai.HasSpottedTarget()); }
+        }
+        static readonly Dictionary<Actor, KeyValuePair<Actor, float>> held = new Dictionary<Actor, KeyValuePair<Actor, float>>(); Actor holder;
+        void Lost() { seen = null; if (!ReferenceEquals(holder, null)) { held.Remove(holder); holder = null; } }
+        // Whom the radar holds for this man at the guns; null = nobody, or he no longer sits there.
+        internal static Actor Held(Actor a)
+        {
+            KeyValuePair<Actor, float> x; if (held.Count == 0 || ReferenceEquals(a, null) || !held.TryGetValue(a, out x)) return null;
+            if (Time.time > x.Value) { held.Remove(a); return null; } return !a.dead && a.IsSeated() && !Flashbang.Dazed(a) && x.Key != null && !x.Key.dead && x.Key.IsSeated() ? x.Key : null;
+        }
+        // For its own sight: how far the aircraft is that the dish is pointed at, and how it moves; 0 = none there, or the radar is broken.
+        internal float Ranged(Vector3 from, Vector3 way, out Vector3 moves)
+        {
+            moves = Vector3.zero; if (!s.Radar || State.Radar) return 0f; float best = LeadSight.Within, far = 0f; RaycastHit h;
+            foreach (var x in ActorManager.instance.vehicles) { if (x == null || x == v || x.dead || !x.IsAircraft()) continue; var to = x.transform.position - from; float off = Vector3.Angle(way, to); if (off >= best || to.magnitude > AntiAirRadar.Reach || Physics.Linecast(from, x.transform.position, out h, Walls)) continue; best = off; far = to.magnitude; moves = x.Velocity(); } return far;
         }
         const int Walls = 8388609;      // what the game's soldiers can't see through
         // After the game has turned the guns: the gunner's eye looks where they point, from its place on the roof, and the dish follows them up.
@@ -501,7 +542,10 @@ namespace RavenfieldController
                 foreach (var w in wheels[i]) if (w != null) w.Rotate(speed * dt / (w == wheels[i][wheels[i].Length - 1] ? s.SprocketR : w == wheels[i][wheels[i].Length - 2] ? s.IdlerR : s.WheelR) * Mathf.Rad2Deg, 0f, 0f, Space.Self);
                 int k = (int)Mathf.Repeat(-run[i] / s.Pitch * s.Phases, s.Phases); if (k != shown[i]) { shown[i] = k; tracks[i].sharedMesh = links[k]; }
             }
-            if (main != null) { if (main.ammo < had) recoil = 1f; had = main.ammo; } recoil = Mathf.MoveTowards(recoil, 0f, dt / s.RecoilTime); if (barrel != null) barrel.localPosition = new Vector3(0f, 0f, -s.Recoil * recoil * recoil);
+            if (main != null) { if (main.ammo < had) { recoil = 1f; firedAt = now; } had = main.ammo; } recoil = Mathf.MoveTowards(recoil, 0f, dt / s.RecoilTime); if (barrel != null) barrel.localPosition = new Vector3(0f, 0f, -s.Recoil * recoil * recoil);
+
+            // Six barrels that turn: up to speed at once, slowly to a stop (as MountedFlak).
+            if (barrel != null && s.MainGun != null && s.MainGun.Spin > 0f) { bool fires = now - firedAt < .15f; spin = Mathf.MoveTowards(spin, fires ? s.MainGun.Spin : 0f, dt * s.MainGun.Spin * (fires ? 4f : .8f)); if (spin > 0f) { turned = Mathf.Repeat(turned + spin * dt, 360f); barrel.localRotation = Quaternion.Euler(0f, 0f, turned); } }
 
             // While nothing is going on the driver looks out of his hatch. In your own tank, and once anybody is alert, it is shut.
             bool calm = ai != null && now - alertAt > 25f && !ai.IsAlert() && !ai.HasTarget() && State.Men > 0 && now >= State.DriverAt && !Mine; float want = calm ? 1f : 0f;

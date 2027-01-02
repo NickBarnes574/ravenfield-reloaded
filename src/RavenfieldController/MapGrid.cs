@@ -204,7 +204,7 @@ namespace RavenfieldController
         {
             Sprite s = null;
             try { s = m.GetOrLoadImage(); } catch { }
-            Kit.SetPicture(pic, s);
+            Kit.SetPicture(pic, s); Kit.FillFrame(pic, OwnMaps.Is(m));
             bool own = false;
             try { own = m.IsOfficial() || OwnMaps.Is(m) || System.IO.File.Exists(m.sceneName + ".png"); } catch { }
             var box = pic.transform.parent;

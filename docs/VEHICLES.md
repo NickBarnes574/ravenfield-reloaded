@@ -14,6 +14,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `VehicleCarriers.cs` | pure: what the troop carriers and every small turret have (`VehicleGun`, `VehicleMissile`), and the numbers of the Bradley and the BMP-2 |
 | `VehicleTroops.cs` | pure: the numbers of the M113 and the MT-LB, and helpers for walls and benches |
 | `VehicleAntiAir.cs` | pure: the Shilka's numbers, and the rules of a radar on a turret (`AntiAirRadar`): what it finds, what breaks it, how the dish leans |
+| `VehicleVulcan.cs` | pure: the M163's numbers, and what an open turret needs (`OpenTurret`, `SightAxis`, `Grips`); its sight's rules are `LeadSight` in `VehicleSightModel.cs` |
 | `SmallTurrets.cs` | `OwnVehicles.SmallTurret`: a small turret with a fast gun and maybe a missile, for any of our vehicles. The carriers' seats and tracks |
 | `VehicleOutline.cs` | the small drawing beside the vehicle panel, and the line that says what holds you up |
 | `assets/weapons/abrams.bin` | the model. `expabrams.py` from `abramsgame.py` and `abrams.py` (project files, docs/vehicles/source), then `fixfaces.py` |
@@ -23,12 +24,14 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/bradley.bin`, `bmp2.bin` | `expifv.py bradley` or `bmp2` from `bradley.py`, `bmp2.py` on `run.py`, same folder, then `fixfaces.py` |
 | `assets/weapons/m113.bin`, `mtlb.bin` | `expap.py m113` or `mtlb` from `m113.py`, `mtlb.py` on `carrier.py`, same folder, then `fixap.py` |
 | `assets/weapons/shilka.bin` | `expsh.py` from `shilka.py` on `carrier.py`, folder `shilka` in the same place, then `fixap.py`, then `roofsh.py` (the turret roof's underside 4 mm lower, or the list picture shows it black) |
+| `assets/weapons/m163.bin` | `expm163.py` from `m163.py` on `m113.py` and `m167.py`, folder `m163` in the same place, then `fixap.py` |
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
 | `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
 | `VehicleBoats.cs` | pure: what boats have and nothing else does (chambers, how deep it sits), and the numbers of the BL-680 |
 | `OwnBoats.cs` | `MakeBoat`: our look, seats and gun on the game's small boat (MARLIN). `OwnBoat`, on each of them: floating, flat chambers, speed, sinking |
 | `assets/weapons/bl680.bin` | `expbl680.py <file>` from `bl680.py`, same folder, then `fixcar.py`, `gunarm.py <file> 1428 250` and `insideout.py`. `binlookbl.py` shows the file. Its gun is the PKB (`pkb.bin`, docs/MOUNTED_GUNS.md) |
+| `assets/weapons/socr.bin` | `expsocr.py <file>` from `socr.py`, same folder, then `fixcar.py` and `insideout.py`. Its M2 is the mounted one (`m2.bin`) |
 | `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
 | `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
 | `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
@@ -44,7 +47,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/apache_in.bin`, `cobra_in.bin` | `inside.py apache` or `supercobra`, same folder (no `fixcar.py`): the detailed cockpits (`rich.py`: lettering, dials, screens; `more.py`: what each one has of its own) |
 | `assets/weapons/mi24_in.bin` | `inside.py hind_in` in source/mi24-ah6 (no `fixcar.py`): the Mi-24's detailed cockpits for pilot and gunner (`hind_in.py`), after stills of the Mi-24P in Digital Combat Simulator. `binseat.py` shows what a seat sees from both files. The plain cockpit others see is the piece `cabin` in `mi24.bin` |
 | `assets/weapons/mi17.bin`, `mi17_in.bin` | source/mi17: `expmi17.py` then `fixcar.py`; `inside.py mi17_in` (no `fixcar.py`). `out17.py` and `binseat17.py` show the files from outside and from each seat. The cockpit follows stills of the Mi-8MTV2 in Digital Combat Simulator |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-shilka`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird`, `-mi17`, `-bl680` (on a map with a lake) (`vehicle-<Id>` for the next ones); `plane-an26`, `plane-a10` |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-shilka`, `-m163`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird`, `-mi17`, `-bl680`, `-socr` (on a map with a lake) (`vehicle-<Id>` for the next ones); `plane-an26`, `plane-a10` |
 
 ## Where it appears
 
@@ -59,6 +62,8 @@ The LMTV has no place of its own either: no army's list has a truck. It brings y
 The Bradley or the M113 (your side) and the BMP-2 or the MT-LB (the enemy's), picked at random each time, take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
 
 The enemy's ZSU-23-4 Shilka stands only where a map asks for it with `OwnVehicles.Named("shilka")`. Mountain Base keeps a place for it south of the helicopter pads, empty until the game has this id.
+
+Your M163 too: `OwnVehicles.Named("m163")`. Mountain Base keeps a place for it just inside the gate of the forward base (map plugin 0.17.17 or later), parked and empty.
 
 On your side the Black Hawk takes the place of the game's transport helicopter and the armed Huey, the Apache, the SuperCobra or the AH-6 Little Bird (any of them) that of its attack helicopter, also when your squad is flown in and when you call one. The enemy's attack helicopter is the Mi-24; its transport helicopter stays the game's.
 
@@ -107,13 +112,23 @@ Made from the game's armored carrier, so they swim, throw smoke and carry a driv
 
 ## The Shilka (enemy, anti-air)
 
-**Status: Implemented, Built, Automated-test verified (rules, model file, sight). Untested in game. Nick has seen its pictures and has not answered yet, so it should not be placed in an installed map before that.** All numbers are our choices.
+**Status: Implemented, Built, Automated-test verified (rules, model file, sight). Untested in game.** Look approved by Nick, 2 Jan 2027. All numbers are our choices.
 
 - **Guns:** four 23 mm guns fire one after the other, 1,000 rounds a minute, 200 rounds, 8 s to load. The shells are the game's anti-air round, as on our ZU-23-2: they burst within 6 m of an aircraft. They go up to 85 degrees. One seat: the driver is also the gunner, as in all of ours with a gun.
-- **Radar:** the game's soldiers see only what is in front of them, a vehicle within 300 m, and a calm guard hesitates. So by themselves they would rarely fire at a helicopter. `OwnTank.Watch` looks twice a second for an aircraft of the other side with somebody in it, all around, within 600 m, at least 6 m over the ground and not behind a hill. It alerts the squad and gives the man at the guns that target. Flying low or behind a hill keeps you hidden.
+- **Radar:** the game's soldiers see only what is in front of them, a vehicle within 300 m, and a calm guard hesitates. So by themselves they would rarely fire at a helicopter. `OwnTank.Watch` looks twice a second for an aircraft of the other side with somebody in it, all around, within 600 m, at least 6 m over the ground and not behind a hill. It alerts the squad and gives the man at the guns that target. The game drops a target its own search didn't find in the very next frame, and fires only at what that search saw, so `OwnTank.Held` keeps it for up to 1.5 s after the last look and answers both questions (`GetNextTargetOfActor`, `CanSeeActor`). It stays with one aircraft until another is nearer by a third. Flying low or behind a hill keeps you hidden.
 - **Breaking the radar:** 12 rifle bullets, three rounds of a .50 or one small shell or rocket on the dish. It then hangs down, nobody is found all around any more, and the shells have to hit. The crew repairs it last, after track, engine and guns. A hit on the dish does little or nothing to the vehicle itself.
 - **Weak spots:** thin all around, the turret too (`ThinTurret`): a .50 goes through the sides and the back of hull and turret and through the roof. Engine and fuel lie side by side behind, the belts in both cheeks of the turret. Its front stops a .50.
 - **Sight:** a round one of its own with three rings to lead by (`SightStyle.Lead`, an aircraft crossing at 25, 50 and 75 m/s), 2X and 5X. The eye sits on the roof and looks where the guns point.
+
+## The M163 (yours, anti-air)
+
+**Status: Implemented, Built, Automated-test verified (rules, model file, sight). Untested in game. Look approved by Nick, 2 Jan 2027.** Our M113 with floats on its sides and our M167's gun in an open turret. All numbers are our choices.
+
+- **Gun:** the M167's shells and its 1,200 rounds a minute, but 400 rounds; 9 s to load. Six barrels that turn (`VehicleGun.Spin`), with the sound of the M167. Up 80 degrees, down 5, 75 degrees a second.
+- **One seat, in the open** (`OpenTurret`): whoever drives also fires and sits in the turret, seen, turning with it. The wall covers him to the shoulders: over it a rifle hits him like anybody else, a .50 or a shell goes through it. Shot there, the next one at the gun needs ten seconds. The driver in the hull is only drawn, as in the other tanks.
+- **Sight** (`SightStyle.Open`): no eyepiece, a glass in front of his eye that tips with the gun. Its amber mark leads by itself: the radar says how far an aircraft is and how it moves, and with the mark on the aircraft the barrels point where it will be. The ring of six diamonds fits an aircraft of 14 m and lights up one by one while loading. 1X and 2X. The lead comes from how the aircraft moves and not, as in the real one, from how fast the gun turns: that mark runs away from whoever follows it.
+- **Radar:** the dish beside the turret, same rules as the Shilka's (`AntiAirRadar`): a soldier of yours at the gun finds aircraft all around within 600 m. Broken: no lead, no distance, no shells that burst beside an aircraft. Other things are as high as the dish (`RadarBeside`), so only hits on the dish itself count.
+- **Weak spots:** as the M113, and its fuel is inside at the left behind; the drum beside the gunner and more rounds behind him in the hull.
 
 ## Cars
 
@@ -208,18 +223,31 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 
 The Russian BL-680 (the enemy, 6.8 m, dark gray collar) with a PKB on a post in the bow. Numbers and rules in `VehicleBoats.cs`, the vehicle in `OwnBoats.cs`. Shape measured from photos; all numbers of damage are our choices. Never run in the game yet.
 
-- **Where:** in place of the game's small boat (MARLIN, slot `Rhib`) on the enemy's side, so at Mountain Base's lake dock, where the two boats are one of your ways out. No map change is needed. Your own side keeps the game's boat. `OwnVehicles.Named("bl680")` gives one anywhere on our maps.
+- **Where:** in place of the game's small boat (MARLIN, slot `Rhib`) on the enemy's side, so at Mountain Base's lake dock, where the two boats are one of your ways out. No map change is needed. Your own side has the SOC-R. `OwnVehicles.Named("bl680")` gives one anywhere on our maps.
 - **Built on the game's boat:** its floating, driving and engine sound. The gun's seat is a copy from the game's jeep.
 - **Eight people:** the driver behind the windshield, one beside him, five along the two sides of the engine cover, looking out, who use their own guns, and the gunner in the bow. All in the open: the collar stops no rifle.
 - **Collar:** five chambers, 8 rifle bullets each. A flat one costs 14 % of the speed and 10 % of the steering, and that corner sits lower. With all five flat it still crawls on, because the hull floats by itself. Uneven ones pull to their side.
 - **Engine, under the cover at the back:** hit from behind or through the collar. **Tank, low in the middle.** Fire, repairs and messages as on the cars ("Collar flat").
 - Health 900. About 46 km/h, the real one's 25 knots. At full speed the bow comes up about 2 degrees (worked out in `floatsim.py`, not measured in the game).
 
+## River boat: SOC-R
+
+The fast aluminum boat of the US Navy's river crews (your side, 10 m, woodland camouflage), with five guns. Numbers and rules in `VehicleSocr.cs`, the vehicle in `OwnBoats.cs`. Shape from photos and published measures; all numbers of damage are our choices. Never run in the game yet.
+
+- **Where:** in place of the game's small boat (slot `Rhib`) on your side, and at Mountain Base's lake shore below the landing zone (map 0.17.19 asks for `OwnVehicles.Named("socr")`). Nobody at the helm: it is held against drifting.
+- **Eleven people:** the helmsman, two miniguns in the bow, two M240s amidships, one beside the helmsman, two on the bench before the engines, two at the foredeck, and the M2 in the stern, which looks back. The side gunners stand and turn with their gun. The seats at the foredeck get out over the bow.
+- **`SideGuns`:** guns beside the first one, each a `HeliGun` with a `Mount` piece that only turns. They are copies of the game's transport helicopter's door gun. `RoofTurn = 180` turns the usual roof gun to face the stern; its places and boxes are still given as if it looked ahead.
+- **`Jets`:** its two "chambers" are waterjets under the platform at the stern, 24 rifle bullets each. One broken halves the speed and pulls to its side; with both broken it lies there. The hull itself floats whatever happens.
+- **Armor** round the engines, at the helm and on the guns stops a rifle, not a .50. The rest is thin aluminum.
+- Health 1,800. About 74 km/h, the real one's 40 knots, bow 1.7 degrees up (worked out in `floatsocr.py`, not measured in the game). `PlaneFront` to `PlaneFromRear` say where and how hard the water lifts it.
+
 ## Pictures, icons and names in lists
 - `assets/art/vehicles/<id>.png`, 768 x 512 on nothing, all from the same side and in the same light: `tools/pictures/make.sh <id>` renders it from the model, with every part where the game puts it. The test run fails for a vehicle without one.
 - `VehicleLooks.cs`: which of ours a side gets for one of the game's kinds, its icon (Bradley and BMP-2 as infantry fighting vehicles, LMTV and Ural as trucks) and its shape on the map. The vehicle decides, not the spawner it came from.
 - The vehicle spawner in a match on our maps lists ours in place of the game's they stand in for, so what you pick is what comes. Armies and the drops keep the game's entry, because they are saved with it; the drop wheel names what arrives.
-- Status: Implemented, Built, Automated-test verified, not seen in the game yet. To check: the time the spawner takes to open the first time (it makes the prefabs of our side then; see "[Vehicles] ... ready" and the line "vehicle spawner" in the log), the pictures in list, details and confirmation, a favorite, the icon over a Bradley and a truck, an Abrams from the spawner on the map.
+- The pause menu makes the spawner's prefabs one at a time while it is open (`OwnVehicles.Warm`), because the first opening took 461 ms with 0.85.20.601.
+- The menus have no map yet, so the team editor and the list for the drops show what comes on our maps (`VehicleCatalog.Ours`, by side; more than one = "M2 BRADLEY + 2 more", the details name them all) and say what the game's maps have. Only the look: the army and its file still hold the game's vehicle.
+- Seen in the game with 0.85.20.601: the spawner's list and pictures. To check since then: the team editor's vehicles for both sides and after switching sides, the drops' list, the time of the line "vehicle spawner" in the log after a second in the pause menu, and that the pause menu itself moves smoothly.
 
 ## A new tank
 
@@ -294,6 +322,7 @@ The An-26 (the enemy's paratroopers, `So06Support`) and the A-10 (your laser-gui
 - The troop carriers: they stand level on six springs, turn on the spot, swim; the fast gun's sound keeps its pace; the launcher swings up beside the turret and the missile leaves it cleanly; six soldiers sit on their benches and get out behind it; soldiers use the missile on tanks; the thrown turret of the BMP-2; you can change to the missile and back with the controller.
 - The M113: the man at the M2 stands in the turning ring and his plates turn with him, driving without a gun, the ramp reaches the ground. The MT-LB: what the driver sees over the PKT, its sound (a loop of the tank's machine gun), the turret right of the middle. Both: eight men on the benches inside the walls, and the lab's .50 through the side hits the man, the fuel and the engine.
 - The Shilka: the lab's four hunts (helicopter in front, behind, too far, radar broken); the dish leans with the guns and hangs when broken; four muzzle flashes in the right places; the eye on the roof doesn't look through the dish or the turret when the guns are raised; frame time while it fires; whether it is too deadly for a helicopter at 300 m.
+- The M163: the lab follows a helicopter that flies across with the mark on it (most shells should burst there), then the hunts as the Shilka's, with an enemy helicopter; the man in the open turret: hands on the grips, feet not through the floor, head over the wall, his body not in his own view; getting out beside the hull with the turret turned; barrels turn and stop; whether he dies too easily.
 - Frame time with three of them in sight.
 - Cars: they stand on their wheels (the lab says 0.73 m), steer, don't tip over; hands on the steering wheel; nobody sticks through roof, doors or the steering wheel; the gunner's feet on the deck, his view over the gun and through the thick glass; clear glass from inside; a missing wheel sinks that corner; the soldiers drive on with three wheels.
 - The Willys: its wheels stand 1.25 m apart and the game's 1.9 m, so watch whether it leans or tips over in turns (the lab says how far); four people in the plain one, the two in the back with their knees clear of the front seats; the M2 clears the folded windshield.
@@ -303,6 +332,7 @@ The An-26 (the enemy's paratroopers, `So06Support`) and the A-10 (your laser-gui
 - The eight-wheelers: level on eight wheels and not tipping over in turns (they weigh more than the jeep they are made from); the second axle steers; every seat from the ground, the taken ones behind a shared door too; getting out behind the ramp and beside the doors, not in the air; the ramp opens and closes, and a round goes in while it is down; the Stryker's gunner turns only the gun, his view through its sight; the BTR-80's gunner turns with the turret and gets out beside it wherever it points; the driver sees out through the windshield; the gun's rate and sound; nobody sticks through roof or walls.
 - The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size.
 - The patrol boat: it floats level with the floor dry, and sits right at the dock; the bow lifts at speed without hopping; spray and wake in the right places; every seat from the dock and from the water, and getting out into the water; the gunner's hands, his view over the bow and his feet while the gun turns; the squad's knees and guns at the sides; a flat chamber lowers its corner; how the burning one sinks; the sound of the PKB keeps its pace; driving off over the lake with the squad ends the mission.
+- The river boat: it floats level (.56 m of water over the keel), lies still at the lake's east shore with nobody in it and is free once somebody steers; 74 km/h, the bow a little up, no hopping; every seat from the shore, the two at the foredeck over the bow; each of the five guns: hands, feet on the floor, the view over its shield, its arc, no rounds into its own boat; the M2 looks back and its crosshair agrees with where it hits; soldiers use the guns; a broken jet pulls to its side and mends; frame time with a full crew and all guns firing.
 - The snowmobiles: they stand level (the lab says 0.85 m), skis on the snow and not in it; they steer without tipping over; the track's links run the right way and the track lies well behind when torn off; both hands on the handlebar while it turns; the passenger's feet and hands, his view past the driver, shooting ahead and to the sides; boarding each place from the side; a lost ski pulls to its side without spinning it; soldiers drive them and shoot from the back; speed on snow and over bumps; the wreck.
 - The detailed cockpits of the Apache and the SuperCobra: there from the first moment in each seat, also after changing seats and after aiming; gone in third person, from a drone and in a wreck; the lettering is readable and doesn't shimmer; no holes when looking all around; the head-up glass is clear.
 - The attack helicopters: the gunner's view out of the cockpit turns with the gun and doesn't shake; aiming shows the nose sight and letting go the cockpit again, and neither happens in third person; nothing of the helicopter in the sight's picture at either end of its turn; the gun's sound keeps its pace; rounds land on the crosshair; missiles leave the racks cleanly, hit what is in the sight and disappear from the rack one by one; changing to them and back with the controller; clear glass from inside (the SuperCobra's sight glass in front of the pilot too); soldiers use gun, missiles and rockets and get out on their side; the gunner takes over when the pilot is hit.

@@ -726,7 +726,14 @@ namespace RavenfieldController
         // ---------- knives and kicks (their native ray doesn't see layer 1) ----------
         static void Struck(Actor by, Vector3 eye, Vector3 dir, float range, float damage)
         {
-            if (!active || broken || by == null || dogs.Count == 0) return;
+            var best = Nearest(by, eye, dir, range); if (best != null) Hurt(best, damage, by, DamageInfo.DamageSourceType.Melee);
+        }
+        // The Ka-Bar (Knife.cs).
+        internal static bool InReach(Actor by, Vector3 eye, Vector3 dir, float range) { return by != null && so != null && by.team == so.attackingTeam && Nearest(by, eye, dir, range) != null; }
+        internal static void Stabbed(Actor by, Vector3 eye, Vector3 dir, float range, float damage) { Struck(by, eye, dir, range, damage); }
+        static Dog Nearest(Actor by, Vector3 eye, Vector3 dir, float range)
+        {
+            if (!active || broken || by == null || dogs.Count == 0) return null;
             Dog best = null; float bd = range + 0.6f;
             foreach (var d in dogs)
             {
@@ -734,7 +741,7 @@ namespace RavenfieldController
                 var v = d.Pos + Vector3.up * 0.55f - eye; float dist = v.magnitude;
                 if (dist < bd && Vector3.Angle(v, dir) < 40f && !Physics.Linecast(eye, d.Pos + Vector3.up * 0.55f, Level)) { best = d; bd = dist; }
             }
-            if (best != null) Hurt(best, damage, by, DamageInfo.DamageSourceType.Melee);
+            return best;
         }
 
         [HarmonyPatch]
@@ -751,7 +758,7 @@ namespace RavenfieldController
             [HarmonyPostfix]
             static void Kick(FpsActorController __instance)
             {
-                try { if (dogs.Count > 0) Struck(__instance.actor, __instance.fpCamera.transform.position, __instance.fpCamera.transform.forward, 2.4f, 30f); } catch { }
+                try { if (dogs.Count > 0 && !RavenfieldController.Knife.Busy) Struck(__instance.actor, __instance.fpCamera.transform.position, __instance.fpCamera.transform.forward, 2.4f, 30f); } catch { }
             }
         }
     }

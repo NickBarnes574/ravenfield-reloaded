@@ -32,6 +32,7 @@ namespace RavenfieldController
         public List<KeyValuePair<string, string>> CustomFacts;
         public int? Seats; public float? Health;
         public string Key;
+        public object Look;                               // whose picture it shows, if not Ref's
     }
 
     // Weapons cycle Default..Reload (NextSort); vehicles cycle their own list (NextSort(s, cycle)).

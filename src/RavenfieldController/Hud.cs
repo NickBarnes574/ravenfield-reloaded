@@ -845,6 +845,7 @@ namespace RavenfieldController
                     ReadInteract(interact);
                     label = Revive.Prompt ?? Beacon.Prompt ?? RadarSabotage.Prompt ?? DroneJammers.Prompt ?? SquadMortar.Prompt ?? InteractModel.Label(interact);
                     if (label != null) spec = GamePrompt.Spec(GamePromptKind.Single, "Use", null, KeyFor(SteelInput.KeyBinds.Use));
+                    else if ((label = Knife.Prompt) != null) spec = GamePrompt.Spec(GamePromptKind.Single, "Kick", null, KeyFor(SteelInput.KeyBinds.Kick));
                 }
             }
             bool on = label != null;

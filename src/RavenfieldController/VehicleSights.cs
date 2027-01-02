@@ -42,11 +42,12 @@ namespace RavenfieldController
             if (s.vehicle is Helicopter && s.IsDriverSeat()) return c == s.camera ? View.Pilot : View.None;
             if (w == null || !SeatCaps.IsWeapon(w) || !(w is MountedStabilizedTurret || w is MountedTurret || w is TankTurret) || c != w.aimCamera && c != w.overrideCamera && c != s.camera) return View.None;
             bool mounted = Mounts.SpecOf(w) != null && !Remote(s), looks = c == w.aimCamera || c == w.overrideCamera;
-            if (!mounted && looks && (s.enclosed || ScreenHud(s))) return View.Gunner;
+            if (!mounted && looks && (s.enclosed || ScreenHud(s) || InOpenTurret(s))) return View.Gunner;
             return s.enclosed && OwnNose.On(s) == null ? View.None : View.Open;      // a gunner under glass with a gun at the nose looks out past it: his crosshair, as at an open gun
         }
         // One of our mounted guns, but on the roof over a gunner who sits inside (Stryker): a sight, not an open gun.
         static bool Remote(Seat s) { if (!s.enclosed) return false; var own = s.vehicle.GetComponent<OwnParts>(); var spec = own != null ? VehicleSpec.Of(own.Id) : null; return spec != null && spec.Below; }
+        static bool InOpenTurret(Seat s) { var spec = OwnVehicles.SpecOf(s.vehicle); return spec != null && spec.OpenTurret && s.IsDriverSeat(); }
         static bool ScreenHud(Seat s) { if (s.hud == null) return false; foreach (var q in s.hud.GetComponentsInChildren<Canvas>(true)) if (q.renderMode != RenderMode.WorldSpace) return true; return false; }
 
         // Every frame after the game's cameras and Extras (Plugin.LateUpdate).
@@ -73,7 +74,7 @@ namespace RavenfieldController
 
         static void Enter()
         {
-            nextRange = 0f; raised = 0f;
+            nextRange = 0f; raised = 0f; g.Lead = Vector2.zero;
             if (view == View.Gunner)
             {
                 var own = seat.vehicle.GetComponent<OwnParts>(); style = SightStyle.Of(own != null ? own.Id : null); normal = (float)baseFov.GetValue(gun); if (normal < 1f) normal = 60f; int i = Chosen; zoom = new ScopeZoom(new[] { style.Zoom(i) });
@@ -149,14 +150,22 @@ namespace RavenfieldController
             var v = seat.vehicle; Weapon w = gun.GetActiveSubWeapon() ?? gun; var kind = Reticles.KindOf(gun, v); var facts = Reticles.FactsOf(gun); var muzzle = gun.CurrentMuzzle() ?? gun.transform;
             g.Style = style; g.Raised = raised; g.Fov = cam.fieldOfView; g.Speed = facts != null && facts.Speed > 1f ? facts.Speed : 400f; g.Gravity = facts != null ? facts.Gravity : 1f; g.Straight = kind == VehicleWeaponKind.Rocket || kind == VehicleWeaponKind.Missile || g.Gravity <= 0f;
             g.Loaded = Reticles.ReadyFraction(gun); float cool = w.configuration.cooldown; bool big = cool >= M.BigGun && kind != VehicleWeaponKind.Missile; g.Since = big ? Reticles.SinceShot(w) : 99f; g.Screen = tube.Value; g.Lit = raised > 0.5f ? i + 1 : 0;
-            if (Time.time >= nextRange) { nextRange = Time.time + 0.1f; Extras.HitPoint(v, new Ray(muzzle.position, muzzle.forward), 400f, out range); if (range >= 2000f) range = 0f; }
-            g.Range = range;
+            if (Time.time >= nextRange) { nextRange = Time.time + 0.1f; Extras.HitPoint(v, new Ray(muzzle.position, muzzle.forward), 400f, out range); if (range >= 2000f) range = 0f; if (style.Open) { var own = v.GetComponent<OwnTank>(); range = own != null ? own.Ranged(muzzle.position, muzzle.forward, out flies) : 0f; } }
+            g.Range = range; if (style.Open) Leads();
             g.Land = null; if (!g.Straight && range > 60f) { float u = ScopeGraphic.Radius; var at = cam.WorldToScreenPoint(muzzle.position + muzzle.forward * range + Vector3.down * (M.Drop(range, g.Speed, g.Gravity) * 0.001f * range)); if (at.z > 0f) g.Land = new[] { (at.x - Screen.width / 2f) / u, (at.y - Screen.height / 2f) / u }; }
             // The barrel may not point exactly where the camera looks: the marks go with the barrel.
             var d = cam.transform.InverseTransformDirection(muzzle.forward); float half = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * ScopeModel.LensHeight; g.Off = d.z > 0.1f ? new Vector2(d.x / d.z, d.y / d.z) / half : Vector2.zero; if (g.Off.magnitude < 0.004f || g.Off.magnitude > 0.55f) g.Off = Vector2.zero;
             g.Hud = Hud.VehicleHudShown; g.Plates = !g.Hud; if (g.Plates) { bool loading = g.Loaded < 0.999f; g.Gun = Reticles.NameOf(w, gun); g.State = M.State(loading, big, w.configuration.ammo > 0 ? w.ammo : -1); }
             g.Hull = !(v is Helicopter); g.Turret = Vector3.SignedAngle(Vector3.ProjectOnPlane(v.transform.forward, v.transform.up), Vector3.ProjectOnPlane(muzzle.forward, v.transform.up), v.transform.up);
             if (MenuNav.MenuMode) VehicleSightScreen.Hide(); else VehicleSightScreen.Gunner(g);
+        }
+
+        // Where the mark of a sight that leads by itself stands beside the barrels, from how the aircraft really moves: from how fast the gun turns, as the real one has it, the mark would run away from whoever follows it. Without an aircraft it stays on the barrels.
+        static Vector3 flies;
+        static void Leads()
+        {
+            float x = 0f, y = 0f; if (g.Range > 0f) { var t = cam.transform; float k = 1000f / g.Range; LeadSight.Mark(Vector3.Dot(flies, t.right) * k, Vector3.Dot(flies, t.up) * k, g.Range, g.Speed, g.Gravity, out x, out y); }
+            g.Lead = Vector2.Lerp(g.Lead, new Vector2(x, y), 1f - Mathf.Exp(-Time.deltaTime / LeadSight.Settles));
         }
 
         // The game turns its turrets by the camera's angle right after it has set it, so it must already be ours.

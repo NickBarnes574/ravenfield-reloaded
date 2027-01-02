@@ -10,6 +10,8 @@ namespace RavenfieldController
         public static bool Is(MapEntryData m) { try { return m != null && m.sourceMod != null && !m.IsOfficial() && m.sourceMod.title == MapQuery.OwnSource; } catch { return false; } }
         public static bool Is(string scene) => !string.IsNullOrEmpty(scene) && Is(Lookup.Map(scene));
 
+        public static bool Any() { foreach (var m in Lookup.Maps()) if (Is(m)) return true; return false; }
+
         // Snow: both sides wear winter uniforms there (SoldierKit). The map's plugin says so once, when it makes its map entry.
         static readonly System.Collections.Generic.HashSet<string> winter = new System.Collections.Generic.HashSet<string>();
         public static void SetWinter(string scene, bool on) { if (string.IsNullOrEmpty(scene)) return; if (on) winter.Add(scene); else winter.Remove(scene); }

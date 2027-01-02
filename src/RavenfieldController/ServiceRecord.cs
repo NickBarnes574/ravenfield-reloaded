@@ -82,8 +82,8 @@ namespace RavenfieldController
                 try
                 {
                     var w = info.sourceWeaponEntry;
-                    if (w == null || string.IsNullOrEmpty(w.name)) return;
-                    int n; weapons.TryGetValue(w.name, out n); weapons[w.name] = n + 1;
+                    string name = Knife.Killing ? KnifeModel.Name : w != null ? w.name : null; if (string.IsNullOrEmpty(name)) return;
+                    int n; weapons.TryGetValue(name, out n); weapons[name] = n + 1;
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[Record] kill: " + e.Message); }
             }
@@ -97,7 +97,7 @@ namespace RavenfieldController
 
         internal static Sprite WeaponArt(string name)
         {
-            if (string.IsNullOrEmpty(name)) return null;
+            if (string.IsNullOrEmpty(name)) return null; if (name == KnifeModel.Name) return Knife.Picture;
             try { return WeaponPicker.SpriteOf(WeaponManager.instance.allWeapons.FirstOrDefault(w => w != null && w.name == name)); } catch { return null; }
         }
 

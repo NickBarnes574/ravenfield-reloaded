@@ -407,7 +407,7 @@ namespace RavenfieldController
                 if (ai == null || ai.squad == null || Theirs(ai.squad) || told.Contains(ai.squad)) continue;
                 float last; if (mourned.TryGetValue(ai.squad, out last) && t - last < 20f) continue;
                 var eye = w.CenterPosition() + Vector3.up * 0.5f; var to = body - eye;
-                if (!M.Witness(to.magnitude, Vector3.Dot(to.normalized, ai.FacingDirection()), !Physics.Linecast(eye, body + Vector3.up * 0.3f, SightMask), night)) continue;
+                if (!M.Witness(to.magnitude, Vector3.Dot(to.normalized, ai.FacingDirection()), !Physics.Linecast(eye, body + Vector3.up * 0.3f, SightMask), night, Knife.Quietly(a))) continue;
                 told.Add(ai.squad);
                 fallen.Add(new Fallen { Witness = ai, Squad = ai.squad, Body = body, Spot = body + dir * M.LookToward, At = t + Rand(M.ReactMin, M.ReactMax) });
                 if (dir != Vector3.zero) suspected[ai.squad] = dir;
@@ -424,6 +424,7 @@ namespace RavenfieldController
                 if (f.Stage == 0)
                 {
                     if (f.Witness == null || f.Witness.actor == null || f.Witness.actor.dead) { fallen.RemoveAt(i); continue; }   // he told nobody
+                    if (Flashbang.Dazed(f.Witness.actor)) { f.At = t + 0.5f; continue; }                                            // not before he is himself again
                     mourned[f.Squad] = t;
                     bool knew = f.Squad.isAlert;
                     if (!knew) { alarms++; f.Witness.SetAlert(); Log("squad " + f.Squad.number + " saw a man go down and raises the alarm"); }
@@ -450,7 +451,7 @@ namespace RavenfieldController
         {
             foreach (var a in ActorManager.instance.actors)
             {
-                if (a == null || a.dead || a.team != so.defendingTeam || !a.aiControlled || !a.IsSeated() || a.seat.vehicle == null || !a.seat.vehicle.isTurret) continue;
+                if (a == null || a.dead || a.team != so.defendingTeam || !a.aiControlled || !a.IsSeated() || a.seat.vehicle == null || !a.seat.vehicle.isTurret || Flashbang.Dazed(a)) continue;      // deaf for now
                 var ai = a.controller as AiActorController;
                 if (ai == null) continue;
                 Actor who = null; float near = 999f, sum = 0f; bool sure = false;

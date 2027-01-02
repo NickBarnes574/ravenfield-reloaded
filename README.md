@@ -120,7 +120,7 @@ These are the default buttons, with Xbox names. In a match, **Pause > Controls**
 | Button | On foot | In vehicles |
 |---|---|---|
 | Left stick | Move, click to sprint | Drive. Aircraft: throttle and rudder |
-| Right stick | Look, click to kick | Aim. Aircraft: pitch and roll. Click for 1st or 3rd person |
+| Right stick | Look, click for the knife (an enemy right in front of you) or a kick | Aim. Aircraft: pitch and roll. Click for 1st or 3rd person |
 | RT / LT | Fire / aim | Fire / zoom |
 | A / B | Jump / crouch (hold: prone) | B: flares or countermeasures |
 | X | Reload (hold: use or get in) | Reload (hold: get out) |

@@ -10,10 +10,13 @@ namespace RavenfieldController
     internal static class AntiAirRadar
     {
         public const float Reach = 600f, Low = 6f, Every = .5f;      // how far it finds an aircraft, how high that has to fly, and how often it looks
+        public const float Lasts = 1.5f, Stays = .7f;                // how long it holds on to what it last saw, and how much nearer another one has to be to draw it off
         public const float Holds = 12f;                              // a rifle's bullets until it breaks; a .50 counts for four
         public const float BlindFuse = .5f;                          // with it broken a shell has to hit
         public const float Tips = .9f, Droops = 35f;                 // the dish goes up with the guns, a little less; broken it hangs down, degrees
         public static bool Finds(float metres, float high) { return metres <= Reach && high >= Low; }
+        // Which aircraft it takes: the nearest, but it doesn't swing back and forth between two.
+        public static float Counts(float metres, bool same) { return same ? metres * Stays : metres; }
         // How far the dish leans back, degrees, by the guns' elevation.
         public static float Lean(float guns, bool broken) { return broken ? -Droops : guns * Tips; }
         // Where on the sight a shell and an aircraft that crosses at this speed meet: the lead in thousandths, as the shell's own speed has it.

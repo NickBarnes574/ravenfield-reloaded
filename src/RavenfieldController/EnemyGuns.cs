@@ -1,6 +1,6 @@
 // On our own maps the enemy carries our guns instead of the game's rifles (Nick, 1 Jan 2027: "an AK for the enemy, so they stop carrying
 // the game's own rifles"; his marksmen the Dragunov, Nick the same day). A mix of the AK-74M, the wooden one and the AKS-74U, and of three
-// Dragunovs, and the Makarov as his second gun, the Skorpion for those with a machine pistol; machine gunners and one rifleman in ten carry the PKM, those with a silenced automatic the AS Val, those with a shotgun and another rifleman in ten the Saiga-12; who gets one and which: EnemyGunModel in GunKitModel.cs. Rocket soldiers keep theirs.
+// Dragunovs, and the Makarov as his second gun, the Skorpion for those with a machine pistol; machine gunners and one rifleman in ten carry the PKM, those with a silenced automatic the AS Val, those with a shotgun and another rifleman in ten the Saiga-12; who gets one and which: EnemyGunModel in GunKitModel.cs. Rocket soldiers keep theirs, but for one Igla (Stinger.cs) and one Shmel (EnemyShmel.cs) in eight.
 // Called from GunKit's patches on Actor.SpawnWeapon. Single player.
 using System;
 using UnityEngine;
@@ -28,6 +28,7 @@ namespace RavenfieldController
         {
             if (e == null || e.prefab == null || !Carries(a) ) return null;
             var w = e.prefab.GetComponent<Weapon>(); if (w == null || w.configuration == null) return null; var c = w.configuration;
+            if (e.type == Entry.LoadoutType.AntiArmor && !Stinger.Is(e)) { Fresh(); if (EnemyGunModel.Wrecker(launchers) && GunKit.EntryOf(GunSpec.SHMEL) != null) { launchers++; return GunSpec.SHMEL; } }      // counted with the Igla's (AntiAir)
             bool primary = e.slot == WeaponManager.WeaponSlot.Primary, normal = e.type == Entry.LoadoutType.Normal, far = e.distance == Entry.Distance.Far || e.mainRole == Weapon.WeaponRole.Sniper;
             bool blast = c.projectilePrefab == null || c.projectilePrefab.GetComponent<ExplodingProjectile>() != null;
             if (GunKit.EntryOf(GunSpec.AK) != null && EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud, blast)) return EnemyGunModel.Close(given + gunners + close) && GunKit.EntryOf(GunSpec.SAIGA) != null ? GunSpec.SAIGA : EnemyGunModel.Belt(given + gunners + close) && GunKit.EntryOf(GunSpec.PKM) != null ? GunSpec.PKM : GunSpec.AK;
@@ -49,6 +50,7 @@ namespace RavenfieldController
             bool far = gun == GunSpec.SVD, belt = gun == GunSpec.PKM, hush = gun == GunSpec.VAL, shells = gun == GunSpec.SAIGA;
             try
             {
+                if (gun == GunSpec.SHMEL) { GunKit.DressEnemy(w, GunBuild.Parse(EnemyGunModel.WreckerBuild)); w.weaponEntry = GunKit.EntryOf(gun); EnemyShmel.Add(w, a); Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": Shmel for the " + had.name); return; }
                 if (gun == GunSpec.PM || gun == GunSpec.Skorpion) { var p = gun == GunSpec.PM ? EnemyGunModel.PickSidearm(sidearms) : EnemyGunModel.PickMachinePistol(sidearms); GunKit.DressEnemy(w, p); if (sidearms++ < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + p + " for the " + had.name); return; }
                 var b = far ? EnemyGunModel.PickMarksman(marksmen) : belt ? EnemyGunModel.PickGunner(gunners) : hush ? EnemyGunModel.PickQuiet(quiets) : shells ? EnemyGunModel.PickShotgun(close) : EnemyGunModel.Pick(given); GunKit.DressEnemy(w, b); if (far || belt || hush || shells) Uses(w, gun, had);
                 if ((far ? marksmen++ : belt ? gunners++ : hush ? quiets++ : shells ? close++ : given++) < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + b + (far || belt || hush || shells ? " for the " + had.name + ", fires from " + w.configuration.effectiveRange.ToString("0") + " m, a shot every " + w.configuration.cooldown.ToString("0.00") + " s" : ""));

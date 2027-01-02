@@ -31,7 +31,7 @@ namespace RavenfieldController
             switch (ctx)
             {
                 case Ctx.OnFoot:
-                    d["LS"] = "Move"; d["L3"] = "Sprint"; d["RS"] = "Look"; d["R3"] = "Kick";
+                    d["LS"] = "Move"; d["L3"] = "Sprint"; d["RS"] = "Look"; d["R3"] = "Knife / kick";
                     d["LT"] = "Aim"; d["RT"] = "Fire";
                     d["A"] = "Jump"; d["B"] = "Crouch (hold: prone)";
                     d["X"] = "Reload (hold: use / get in)"; d["Y"] = "Next weapon (hold: wheel)";
