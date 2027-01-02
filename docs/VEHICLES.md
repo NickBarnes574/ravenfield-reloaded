@@ -104,7 +104,7 @@ Made from the game's armored carrier, so they swim, throw smoke and carry a driv
 
 ## The Shilka (enemy, anti-air)
 
-**Status: Implemented, Built, Automated-test verified (rules, model file, sight). Untested in game. Nick has seen its pictures and has not answered yet, so it should not be placed in an installed map before that.** All numbers are our choices.
+**Status: Implemented, Built, Automated-test verified (rules, model file, sight). Untested in game.** Look approved by Nick, 2 Jan 2027. All numbers are our choices.
 
 - **Guns:** four 23 mm guns fire one after the other, 1,000 rounds a minute, 200 rounds, 8 s to load. The shells are the game's anti-air round, as on our ZU-23-2: they burst within 6 m of an aircraft. They go up to 85 degrees. One seat: the driver is also the gunner, as in all of ours with a gun.
 - **Radar:** the game's soldiers see only what is in front of them, a vehicle within 300 m, and a calm guard hesitates. So by themselves they would rarely fire at a helicopter. `OwnTank.Watch` looks twice a second for an aircraft of the other side with somebody in it, all around, within 600 m, at least 6 m over the ground and not behind a hill. It alerts the squad and gives the man at the guns that target. Flying low or behind a hill keeps you hidden.
