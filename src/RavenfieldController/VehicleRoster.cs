@@ -490,7 +490,7 @@ namespace RavenfieldController
             view.ImpactIsGood = it => { var p = PlanFor(it); return p != null && p.Ok; };
             SpawnContextLine();
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var items = VehicleCatalog.SpawnItems();
+            var items = VehicleCatalog.SpawnItems(true);
             double itemsMs = sw.Elapsed.TotalMilliseconds;
             view.Load(items, VehicleCatalog.TagOrder(), startTag);
             view.LogOpen("vehicle spawner", itemsMs);
