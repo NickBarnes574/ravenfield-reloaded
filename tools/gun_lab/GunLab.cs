@@ -177,17 +177,23 @@ public class GunLab : BaseUnityPlugin
         if (seat.occupant == mate) W("hands off the grips: " + Hands(mate, seat)); else W("HE IS NOT ON THE GUN: dead " + mate.dead + ", seated " + mate.IsSeated() + ", fallen " + mate.fallenOver);
         if (seat.occupant == mate && seat.handTargetL != null && seat.handTargetR != null)
         {
-            yield return Close(o, w, seat.handTargetL, new Vector3(-.5f, .3f, .15f), id + "-n-hand-left"); yield return Close(o, w, seat.handTargetR, new Vector3(.5f, .3f, .15f), id + "-o-hand-right"); yield return Close(o, w, seat.handTargetR, new Vector3(.25f, .5f, -.05f), id + "-p-hand-above");
-            for (float q = 0f; q < 12f && w.reloading; q += Time.deltaTime) yield return null;
-            w.ammo = w.configuration.ammo > 1 ? 1 : 0; w.Reload(true); float began = Time.time; if (!w.reloading) W("the soldier's reload didn't start: ammo " + w.ammo + "/" + w.spareAmmo);
-            else foreach (float share in new[] { .11f, .47f, .85f })      // at the cover, at the can, at the handle
-            {
-                while (w.reloading && seat.occupant == mate && Time.time - began < share * w.configuration.reloadTime) yield return null; if (!w.reloading || seat.occupant != mate) { W("the soldier's reload ended early, before " + share); break; }
-                string n = id + "-q-soldier-reload-" + (share * 100f).ToString("00"); yield return Side(o, w.pitchTransform.position + w.pitchTransform.rotation * new Vector3(-1.1f, .7f, .7f), w.pitchTransform.position - w.pitchTransform.forward * .2f, n + "-left"); yield return Side(o, w.pitchTransform.position + w.pitchTransform.rotation * new Vector3(1.1f, .7f, .7f), w.pitchTransform.position - w.pitchTransform.forward * .2f, n + "-right");
-                W("reload at " + share + ", hands off their places: " + Hands(mate, seat));
-            }
+            yield return Close(o, w, seat.handTargetL, new Vector3(-.5f, .3f, .15f), id + "-n-hand-left"); yield return Close(o, w, seat.handTargetR, new Vector3(.5f, .3f, .15f), id + "-o-hand-right"); yield return Close(o, w, seat.handTargetR, new Vector3(.25f, .5f, -.05f), id + "-p-hand-above"); yield return Close(o, w, seat.handTargetR, new Vector3(.5f, -.12f, .35f), id + "-r-hand-right-front");      // past his helmet
+            yield return Loads(id, mate, seat, w, o);
         }
         if (ai != null) ai.ReleaseDefaultMovementOverride(); if (mate.IsSeated()) mate.LeaveSeat(false); mate.isInvulnerable = safe; if (!mate.dead) mate.KillSilently(); yield return new WaitForSeconds(.5f);
+    }
+    // A soldier's reload at a mounted gun, from both sides.
+    IEnumerator Loads(string id, Actor mate, Seat seat, MountedStabilizedTurret w, Camera o)
+    {
+        for (float q = 0f; q < 12f && w.reloading; q += Time.deltaTime) yield return null;
+        w.ammo = w.configuration.ammo > 1 ? 1 : 0; w.Reload(true); float began = Time.time; if (!w.reloading) W("the soldier's reload didn't start: ammo " + w.ammo + "/" + w.spareAmmo);
+        else foreach (float share in new[] { .11f, .47f, .85f })      // at the cover, at the can, at the handle
+        {
+            while (w.reloading && seat.occupant == mate && Time.time - began < share * w.configuration.reloadTime) yield return null; if (!w.reloading || seat.occupant != mate) { W("the soldier's reload ended early, before " + share); break; }
+            string n = id + "-q-soldier-reload-" + (share * 100f).ToString("00"); yield return Side(o, w.pitchTransform.position + w.pitchTransform.rotation * new Vector3(-1.1f, .7f, .7f), w.pitchTransform.position - w.pitchTransform.forward * .2f, n + "-left"); yield return Side(o, w.pitchTransform.position + w.pitchTransform.rotation * new Vector3(1.1f, .7f, .7f), w.pitchTransform.position - w.pitchTransform.forward * .2f, n + "-right");
+            W("reload at " + share + ", hands off their places: " + Hands(mate, seat));
+        }
+        for (float q = 0f; q < 12f && w.reloading; q += Time.deltaTime) yield return null;
     }
     // One hand from near by. by: from the hand, along the gun as it points now.
     IEnumerator Close(Camera o, MountedStabilizedTurret w, Transform hand, Vector3 by, string n) { var at = hand.position + w.pitchTransform.forward * .08f; return Side(o, at + w.pitchTransform.rotation * by, at, n); }
@@ -289,6 +295,7 @@ public class GunLab : BaseUnityPlugin
             var v = Instantiate(own, at + Vector3.up * 1.3f, look).GetComponent<Vehicle>(); v.gameObject.SetActive(true); var eye = at + Vector3.up * 4f; var hangs = at + look * Quaternion.Euler(0f, t.Way, 0f) * new Vector3(0f, 90f, t.Meters);
             Func<bool> hidden = () => Physics.CheckSphere(hangs, 12f, 8388609) || new[] { -6f, 0f, 6f }.Any(x => Physics.Linecast(eye, hangs + Vector3.up * x, 8388609)); foreach (float more in new[] { 0f, 15f, -15f, 30f, -30f, 45f, -45f, 60f, -60f, 75f, -75f }) foreach (float high in new[] { 90f, 120f, 150f }) if (hidden()) hangs = at + look * Quaternion.Euler(0f, t.Way + more, 0f) * new Vector3(0f, high, t.Meters);      // the first place with a free line: hills stand about
             var heli = Instantiate(prefab, hangs, look * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>(); heli.gameObject.SetActive(true); heli.GetComponent<Rigidbody>().isKinematic = true; yield return new WaitForSeconds(1f);
+            W("  before anybody gets in: moved " + Vector3.Distance(v.transform.position, at + Vector3.up * .96f).ToString("0.0") + " m, tipped " + Vector3.Angle(v.transform.up, Vector3.up).ToString("0") + ", touches " + Touches(v) + ", you are " + Vector3.Distance(me.Position(), at).ToString("0.0") + " m away");      // tilted here already: the place; only later: the man in it
             var pilot = ActorManager.instance.CreateAIActor(ours ? 1 - me.team : me.team); pilot.SpawnAt(at + look * new Vector3(-9f, .3f, -9f), look); var him = ActorManager.instance.CreateAIActor(ours ? me.team : 1 - me.team); him.SpawnAt(at + look * new Vector3(-6f, .3f, -5f), look); var ai = (AiActorController)him.controller;
             foreach (var x in new[] { pilot, him }) if (((AiActorController)x.controller).squad == null) new Squad(new List<Actor> { x }, null, null, null, 0f) { allowRequestNewOrders = false, autoAssignNewOrders = false, allowAutoLeaveVehicle = false };      // the game's own routines fail on a soldier without a squad: the search for targets, and a helicopter's pilot
             bool up = pilot.EnterSeat(heli.seats[0], true), sits = him.EnterSeat(v.seats[0], true); ai.CancelPath(true); ai.OverrideDefaultMovement(); ai.squad.SetNotAlert(false); var state = AccessTools.Field(parts, "State").GetValue(v.GetComponent(parts)); if (t.Blind) AccessTools.Field(state.GetType(), "Radar").SetValue(state, true);
@@ -395,7 +402,7 @@ public class GunLab : BaseUnityPlugin
         if (!armed) tests = tests.Where(t => t.Name != "gunner" && (t.Rifle || lender != null)).ToArray();
         foreach (var t in tests)
         {
-            car = fresh(); yield return new WaitForSeconds(1.5f); var gun = t.Rifle ? rifle : (armed ? car : lender).seats[1].weapons[0]; if (me.IsSeated()) me.LeaveSeat(false); foreach (var x in car.seats) if (x.IsOccupied()) x.occupant.LeaveSeat(false); yield return Crew(car); var men = crew; var got = men.Select((x, i) => x.EnterSeat(car.seats[i], true)).ToList(); yield return new WaitForSeconds(1f); W(t.Name + ": in the car " + string.Join(" ", men.Select((x, i) => i + (got[i] && x.IsSeated() && x.seat == car.seats[i] ? "+" : "-" )).ToArray()) + " of " + car.seats.Count); if (t == tests[0]) { yield return side(new Vector3(-3.5f, 1.8f, 3.2f), new Vector3(0f, .5f, 0f), "-h-soldiers"); yield return side(new Vector3(2.6f, 2.6f, -3f), new Vector3(0f, .8f, -.3f), "-h-soldiers-behind"); W("hands off the grips: " + (armed && !eight && men.Count > 1 ? Hands(men[1], car.seats[1]) : "nobody")); }
+            car = fresh(); yield return new WaitForSeconds(1.5f); var gun = t.Rifle ? rifle : (armed ? car : lender).seats[1].weapons[0]; if (me.IsSeated()) me.LeaveSeat(false); foreach (var x in car.seats) if (x.IsOccupied()) x.occupant.LeaveSeat(false); yield return Crew(car); var men = crew; var got = men.Select((x, i) => x.EnterSeat(car.seats[i], true)).ToList(); yield return new WaitForSeconds(1f); W(t.Name + ": in the car " + string.Join(" ", men.Select((x, i) => i + (got[i] && x.IsSeated() && x.seat == car.seats[i] ? "+" : "-" )).ToArray()) + " of " + car.seats.Count); if (t == tests[0]) { yield return side(new Vector3(-3.5f, 1.8f, 3.2f), new Vector3(0f, .5f, 0f), "-h-soldiers"); yield return side(new Vector3(2.6f, 2.6f, -3f), new Vector3(0f, .8f, -.3f), "-h-soldiers-behind"); W("hands off the grips: " + (armed && !eight && men.Count > 1 ? Hands(men[1], car.seats[1]) : "nobody")); { var roof = car.seats[1].activeWeapon as MountedStabilizedTurret; if (armed && !eight && men.Count > 1 && roof != null && car.seats[1].occupant == men[1] && car.seats[1].handTargetL != null) yield return Loads(id + "-roof", men[1], car.seats[1], roof, o); } }
             float health = car.health; var fx = car.GetComponent(parts);
             for (int i = 0; i < t.Rounds && car != null && !car.dead; i++) { Vector3 p = car.transform.TransformPoint(t.From - Vector3.up * under), q = car.transform.TransformPoint(t.To - Vector3.up * under); if (t.Name.StartsWith("rockets")) { var tip = ((MountedStabilizedTurret)car.seats[1].weapons[0]).pitchTransform; q = tip.TransformPoint(new Vector3(0f, .4f, .8f)); p = q - tip.right * 9f; if (i == 0) W("  launcher at " + Mathf.DeltaAngle(0f, tip.parent.localEulerAngles.y).ToString("0.0") + ", up " + (-Mathf.DeltaAngle(0f, tip.localEulerAngles.x)).ToString("0.0")); } int sits = t.Name.StartsWith("door") || t.Name == "window" || t.Name == "windshield" ? 0 : t.Name.StartsWith("gunner") ? (river ? 2 : 1) : -1; var body_ = sits >= 0 && sits < men.Count ? men[sits].GetComponentsInChildren<Hitbox>().OrderBy(x => x.multiplier).Select(x => x.GetComponent<Collider>()).FirstOrDefault(x => x != null && x.enabled) : null; if (body_ != null) { var to = body_.bounds.center; to.y = q.y; if (sits == 0 && t.Name != "windshield") p += Vector3.Project(to - q, car.transform.forward); q = to; } var way = Physics.RaycastAll(p, q - p, 20f, -29755909, QueryTriggerInteraction.Ignore).OrderBy(x => x.distance).ToArray(); bool free = way.Length > 0 && way[0].collider.transform.IsChildOf(car.transform); if (i == 0) W(t.Name + ": on the way " + (way.Length == 0 ? "nothing" : string.Join(", ", way.Take(8).Select(x => x.collider.name + " " + x.distance.ToString("0.00")).ToArray())) + (free ? "" : "  (NOT THE CAR FIRST: from 3 m instead)")); if (!free) p = q + (p - q).normalized * 3f; var shot = (Projectile)spawn.Invoke(gun, new object[] { (q - p).normalized, p, false }); shot.killCredit = null; yield return new WaitForSeconds(.25f); }
             if (car == null) { W(t.Name + ": gone"); continue; } W(t.Name + ": health " + health.ToString("0") + " to " + car.health.ToString("0") + ", dead " + car.dead + ", burning " + car.burning + ", soldiers dead " + string.Join(" ", men.Select((x, i) => i + (x.dead ? "+" : "-")).ToArray()) + ", tipped " + Vector3.Angle(car.transform.up, Vector3.up).ToString("0.0") + ", says: " + line.GetValue(fx, null));
@@ -518,7 +525,7 @@ public class GunLab : BaseUnityPlugin
         for (; t < 3f && !heli.dead; t += Time.deltaTime) { point(); yield return null; sum += Time.unscaledDeltaTime; frames++; } fire = aim = false; W("helicopter " + had + " to " + heli.health + " after " + (first - w.ammo) + " rounds, dead " + heli.dead + (frames > 0 ? ", frame " + (sum / frames * 1000f).ToString("0.0") + " ms" : "")); Remove(heli);
     }
     IEnumerator Side(Camera o, Vector3 p, Vector3 to, string n) { o.transform.position = p; o.transform.LookAt(to); o.enabled = true; yield return null; yield return Shot(n); o.enabled = false; }
-    static string Hands(Actor a, Seat s) { var an = a.animator; if (an == null || !an.isHuman) return "unknown"; if (s.handTargetL == null || s.handTargetR == null) return "the seat has no places for hands"; return Vector3.Distance(an.GetBoneTransform(HumanBodyBones.LeftHand).position, s.handTargetL.position).ToString("0.00") + " and " + Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightHand).position, s.handTargetR.position).ToString("0.00") + " m, wrists bent " + Wrist(an, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand) + " and " + Wrist(an, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand) + " degrees"; }
+    static string Hands(Actor a, Seat s) { var an = a.animator; if (an == null || !an.isHuman) return "unknown"; if (s.handTargetL == null || s.handTargetR == null) return "the seat has no places for hands"; return Vector3.Distance(an.GetBoneTransform(HumanBodyBones.LeftHand).position, s.handTargetL.position).ToString("0.00") + " and " + Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightHand).position, s.handTargetR.position).ToString("0.00") + " m, wrists bent " + Wrist(an, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand) + " and " + Wrist(an, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand) + " degrees; " + AccessTools.Method(AccessTools.TypeByName("RavenfieldController.Gunners"), "Last").Invoke(null, null); }
     static string Wrist(Animator an, HumanBodyBones arm, HumanBodyBones hand) { var h = an.GetBoneTransform(hand); return Vector3.Angle(h.position - an.GetBoneTransform(arm).position, -h.right).ToString("0"); }      // the game's bones lie along their own -x
     // Our hand grenades (GUNLAB=grenades): in the hand, the throw picture by picture, the flight, the blast on a soldier 5 and one 9 m from it, the next one. Then the enemy's in a soldier's hand.
     IEnumerator Grenades(Vector3 from)
@@ -548,23 +555,46 @@ public class GunLab : BaseUnityPlugin
     }
 
     // Our Ka-Bar (GUNLAB=knife): an enemy with his back to you, one who is alert and faces you (two stabs), a quiet kill with a second man 4 m away whose back is turned, then the kick with nobody there. The button is the game's own Kick.
+    // The first run (0.85.20.620) stabbed nobody, and no picture had him in view: nothing kept him where he was put. So they are held now, and every line says where he is from your eye.
+    readonly Dictionary<Actor, Quaternion> held = new Dictionary<Actor, Quaternion>(); readonly HashSet<Actor> unaware = new HashSet<Actor>();
+    IEnumerator Hold()
+    {
+        var turned = AccessTools.Field(typeof(AiActorController), "lookRotation");
+        while (true) { foreach (var p in held) { var a = p.Key; if (a == null || a.dead || a.fallenOver) continue; var ai = (AiActorController)a.controller; ai.CancelPath(true); ai.OverrideDefaultMovement(); turned.SetValue(ai, p.Value); if (unaware.Contains(a)) ai.SetNotAlert(false); } yield return null; }
+    }
+    void Put(Actor a, Vector3 at, Quaternion look, bool knows)
+    {
+        if (!a.dead) a.KillSilently(); a.SpawnAt(at, look); var ai = (AiActorController)a.controller; ai.CancelPath(true); ai.OverrideDefaultMovement(); held[a] = look; if (knows) ai.SetAlert(); else { ai.SetNotAlert(false); unaware.Add(a); }
+    }
+    static string Where(FpsActorController c, Actor a, Type type)
+    {
+        var eye = c.fpCamera.transform; var to = a.CenterPosition() - eye.position; float up = to.y; to.y = 0f; var look = eye.forward; look.y = 0f; var ai = (AiActorController)a.controller; var his = ai.FacingDirection(); his.y = 0f; RaycastHit h; bool shut = Physics.Linecast(eye.position, a.CenterPosition(), out h, 4194305, QueryTriggerInteraction.Ignore);
+        var who = (Actor)AccessTools.Method(type, "Target").Invoke(null, new object[] { c });
+        return "he is " + to.magnitude.ToString("0.00") + " m away, " + up.ToString("0.00") + " m up, " + Vector3.Angle(to, look).ToString("0") + " deg beside, feet " + Vector3.Distance(a.Position(), c.actor.Position()).ToString("0.00") + " m, his back " + Vector3.Dot(to.normalized, his.normalized).ToString("0.00") + ", alert " + ai.IsAlert() + ", spotted " + ai.HasSpottedTarget() + ", speed " + a.Velocity().magnitude.ToString("0.0") + ", dead " + a.dead + ", down " + a.fallenOver + (shut ? ", BEHIND " + h.collider.name : "")
+            + "; you look " + eye.forward + ", knife on " + AccessTools.Property(type, "On").GetValue(null, null) + ", ready " + AccessTools.Method(type, "Ready").Invoke(null, new object[] { c, true }) + ", reaches " + (who == null ? "nobody" : who == a ? "him" : who.name);
+    }
     IEnumerator Knife(Vector3 from)
     {
         aim = fire = prone = false; W("--- knife"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Knife"); var kick = AccessTools.Method(typeof(FpsActorController), "Kick"); Pick(from); from = stand; var look = facing;
         if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } Face(ctrl, look); yield return new WaitForSeconds(2.5f);
-        var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(2).ToArray(); if (foes.Length < 2) { W("NOBODY TO STAB"); yield break; }
+        var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.aiControlled && x.team >= 0 && x.team != me.team).Take(2).ToArray(); if (foes.Length < 2) { W("NOBODY TO STAB"); yield break; }
+        bool safe = me.isInvulnerable; me.isInvulnerable = true; var hold = StartCoroutine(Hold());
         foreach (var how in new[] { "back", "faces", "two", "nobody" })
         {
-            foreach (var a in ActorManager.AliveActorsInRange(from, 60f).ToArray()) if (a != me) a.KillSilently(); yield return new WaitForSeconds(1.2f); ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); var foe = foes[0]; var other = foes[1];
-            if (how != "nobody") foe.SpawnAt(from + look * Vector3.forward * 1.5f + Vector3.up * .3f, how == "faces" ? look * Quaternion.Euler(0f, 180f, 0f) : look); if (how == "two") other.SpawnAt(from + look * new Vector3(1.5f, .3f, 5f), look); yield return new WaitForSeconds(.3f);
-            if (how != "nobody") { var ai = (AiActorController)foe.controller; if (how == "faces") ai.SetAlert(); else ai.SetNotAlert(false); } yield return new WaitForSeconds(.15f); W(how + ": prompt " + (AccessTools.Property(type, "Prompt").GetValue(null, null) ?? "none")); yield return Shot("kn-" + how + "-a-before");
+            held.Clear(); unaware.Clear(); foreach (var a in ActorManager.AliveActorsInRange(from, 60f).ToArray()) if (a != me) a.KillSilently(); yield return new WaitForSeconds(1.2f);
+            ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); yield return new WaitForSeconds(.5f); var foe = foes[0]; var other = foes[1];      // you stand and look first, then he is put in front of your eye
+            var ahead = ctrl.fpCamera.transform.forward; ahead.y = 0f; var way = Quaternion.LookRotation(ahead); var feet = me.Position(); W(how + ": you look " + Quaternion.Angle(way, look).ToString("0") + " deg off the way picked, " + Vector3.Distance(feet, from).ToString("0.00") + " m from the spot");
+            if (how != "nobody") Put(foe, feet + way * Vector3.forward * 1.5f + Vector3.up * .05f, how == "faces" ? way * Quaternion.Euler(0f, 180f, 0f) : way, how == "faces"); if (how == "two") Put(other, feet + way * new Vector3(1.5f, .05f, 5f), way, false); yield return new WaitForSeconds(.6f);
+            object prompt = AccessTools.Property(type, "Prompt").GetValue(null, null); W("  prompt " + (prompt ?? "none") + (how == "nobody" ? "" : ", " + Where(ctrl, foe, type))); yield return Shot("kn-" + how + "-a-before");
             for (int n = 0; n < (how == "faces" ? 2 : 1); n++)
             {
-                ctrl.StartCoroutine((IEnumerator)kick.Invoke(ctrl, null)); float t = 0f; int k = 0; while (t < .75f) { yield return null; t += Time.deltaTime; if (t > k * .09f && k < 7) yield return Shot("kn-" + how + "-" + (n + 1) + "-" + (++k)); }
-                W("  stab " + (n + 1) + ": " + (how == "nobody" ? "knife out " + AccessTools.Property(type, "Busy").GetValue(null, null) : foe.dead ? "dead" : "health " + foe.health.ToString("0") + ", down " + foe.fallenOver)); yield return new WaitForSeconds(.5f);
+                unaware.Clear(); if (how != "nobody") W("  press " + (n + 1) + ": " + Where(ctrl, foe, type)); ctrl.StartCoroutine((IEnumerator)kick.Invoke(ctrl, null)); W("  the knife took the button: " + AccessTools.Property(type, "Busy").GetValue(null, null)); float t = 0f; int k = 0; bool said = false;
+                while (t < .75f) { yield return null; t += Time.deltaTime; if (!said && t >= .17f) { said = true; if (how != "nobody") W("  at the stab, " + t.ToString("0.00") + " s: health " + foe.health.ToString("0") + ", " + Where(ctrl, foe, type)); } if (t > k * .09f && k < 7) yield return Shot("kn-" + how + "-" + (n + 1) + "-" + (++k)); }
+                W("  stab " + (n + 1) + ": " + (how == "nobody" ? "nobody there" : foe.dead ? "dead" : "health " + foe.health.ToString("0") + ", down " + foe.fallenOver)); yield return new WaitForSeconds(.5f);
             }
             if (how == "two") W("  the other man alert " + ((AiActorController)other.controller).IsAlert()); yield return Shot("kn-" + how + "-z-after"); W("  gun hidden after it: " + (me.activeWeapon != null && me.activeWeapon.GetComponentsInChildren<MeshRenderer>().All(r => r.forceRenderingOff)));
         }
+        StopCoroutine(hold); foreach (var a in foes) if (a != null) ((AiActorController)a.controller).ReleaseDefaultMovementOverride(); held.Clear(); me.isInvulnerable = safe;
     }
 
     // Our squad kit (GUNLAB=kit): each of the four in the hand, thrown and lying there; the yellow M18; the tool box beside a damaged jeep.
@@ -595,6 +625,8 @@ public class GunLab : BaseUnityPlugin
         Destroy(eye.gameObject);
     }
 
+    IEnumerator Until(GameObject o, float since) { while (o != null) yield return null; W("the first M84's body went by itself " + (Time.time - since).ToString("0.0") + " s after it was thrown"); }
+
     // Our M84 (GUNLAB=flash): in the hand and thrown; then one among four soldiers (facing it, turned away, behind a wall, one of yours); then one in your own face.
     IEnumerator Flash(Vector3 from)
     {
@@ -608,10 +640,10 @@ public class GunLab : BaseUnityPlugin
         for (int k = 0; k < 3; k++)
         {
             for (float wait = 0f; wait < 8f && !w.CanFire(); wait += Time.deltaTime) yield return null; me.SetHealth(100f); ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); yield return new WaitForSeconds(.5f);
-            Func<GrenadeProjectile> flying = () => FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(x => x.name.StartsWith("Reloaded M84") && x.enabled && x.gameObject != first);
+            Func<GrenadeProjectile> flying = () => FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(x => x.name.Contains("(Reloaded M84)") && x.enabled && x.gameObject != first);
             GrenadeProjectile p = null; fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 20 && p == null; q++) { yield return new WaitForSeconds(.08f); if (k == 0) yield return Shot("fl-b-throw-" + q.ToString("00")); p = flying(); }
-            if (p == null) { W("NOTHING THROWN: " + Ready(me, w)); continue; } float left = Time.time; W("throw " + k + ": levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name == "Reloaded m84_lever")); if (k == 0) { first = p.gameObject; firstAt = left; }
-            yield return new WaitForSeconds(1.3f); var at = p.transform.position; var who = new List<Actor>(); GameObject wall = null; string[] names = { "facing it", "turned away", "behind a wall", "yours" };
+            if (p == null) { W("NOTHING THROWN: " + Ready(me, w)); continue; } float left = (float)AccessTools.Field(typeof(GrenadeProjectile), "detonationTime").GetValue(p) - p.configuration.lifetime; W("throw " + k + ", found " + (Time.time - left).ToString("0.00") + " s after it left the hand, levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name == "Reloaded m84_lever")); if (k == 0) { first = p.gameObject; firstAt = left; StartCoroutine(Until(first, left)); }
+            while (p != null && Time.time < left + 1.3f) yield return null; if (p == null) { W("GONE before its time"); continue; } var at = p.transform.position; var who = new List<Actor>(); GameObject wall = null; string[] names = { "facing it", "turned away", "behind a wall", "yours" };
             if (k == 1)
             {
                 var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(3).ToList(); foes.AddRange(ActorManager.instance.actors.Where(x => x != null && x != me && x.team == me.team).Take(1)); var spots = new[] { new Vector3(0f, 0f, 5f), new Vector3(3.5f, 0f, 3.5f), new Vector3(-5f, 0f, 0f), new Vector3(4f, 0f, -3f) };
@@ -629,7 +661,7 @@ public class GunLab : BaseUnityPlugin
             }
             W("  your health " + me.health.ToString("0") + ", " + Ready(me, w)); if (wall != null) Destroy(wall);
         }
-        while (first != null && Time.time < firstAt + 30f) yield return null; W(first != null ? "the first one is STILL THERE after 30 s" : "the first one gone after " + (Time.time - firstAt).ToString("0") + " s"); Destroy(eye.gameObject);
+        if (firstAt == 0f) W("no first one to watch"); else { while (first != null && Time.time < firstAt + 30f) yield return null; W(first != null ? "the first one is STILL THERE after " + (Time.time - firstAt).ToString("0") + " s" : "the first one is gone, see above"); } Destroy(eye.gameObject);
     }
 
     // Our C4 and Claymore (GUNLAB=gadgets): in the hand, putting one down, how it lies there, the firing device, the blast on soldiers in front, beside and behind; then a mine an enemy walks into.

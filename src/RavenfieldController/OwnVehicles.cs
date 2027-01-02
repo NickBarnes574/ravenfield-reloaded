@@ -463,7 +463,7 @@ namespace RavenfieldController
             if (s.OpenTurret)
             {
                 var x = v.seats[0]; if (gunMan != null && !x.IsOccupied() && gunMan.dead) { string say = State.Break(VehiclePart.Gunner, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " in the open turret"); } if (x.occupant != null && gunMan == null && State.Men == 1) State.Men = 2; gunMan = x.occupant;      // whoever gets in is its next gunner
-                x.exitOffset = Quaternion.Inverse(Quaternion.Euler(0f, Yaw, 0f)) * new Vector3(-(s.Wide / 2f + .7f), .9f - s.Seats[0].Y, 0f);
+                x.exitOffset = Quaternion.Inverse(Quaternion.Euler(0f, Yaw, 0f)) * new Vector3(-(s.Wide / 2f + 1f), .9f - s.Seats[0].Y, 0f);      // his seat goes round with the turret, up to .3 m nearer: never so near that he pushes the hull
             }
             // Whoever stands at the gun on the roof is the commander.
             var man = s.RoofGunMount != null ? v.seats[1].occupant : null; if (roofMan != null && man == null && roofMan.dead) { string say = State.Break(VehiclePart.Commander, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " at the gun on the roof"); } roofMan = man;
