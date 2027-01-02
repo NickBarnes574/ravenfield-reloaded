@@ -267,7 +267,7 @@ namespace RavenfieldController
         }
         // ---- the paint of a vehicle from the workbench (VehicleKitModel.cs): its metal and canvas in another color, everything else as the model comes. The woodland one lies over the whole vehicle, so its pieces need places in the picture (VehiclePiece).
         const float ClothZ = -4f, ClothY = -.5f, ClothW = 8f, ClothH = 5f, Patch = .42f;      // metres of the vehicle that picture covers, and how big a patch is
-        static readonly string[] Sheet = { "hullc", "hull2", "hull3", "tarp", "tarp2" }; static readonly float[] Shade = { 1f, .8f, 1.12f, 1.05f, .9f };
+        static readonly string[] Sheet = { "hullc", "hull2", "hull3", "tarp", "tarp2", "od", "od2", "od3" }; static readonly float[] Shade = { 1f, .8f, 1.12f, 1.05f, .9f, 1f, .8f, .9f };
         static uint[] VehicleShades(string id) { switch (id) { case "tan": return new uint[] { 0x8C7A5C }; case "woodland": return PaintOf("woodland"); case "winter": return new uint[] { 0xC4C9CC }; default: return null; } }
         public static Color[] VehicleColors(string id) { return (VehicleShades(id) ?? new uint[] { 0x39402A }).Select(x => Theme.Hex((int)x)).ToArray(); }
         internal static Material VehiclePaint(string file, string id)

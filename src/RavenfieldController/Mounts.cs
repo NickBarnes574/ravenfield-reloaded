@@ -100,7 +100,7 @@ namespace RavenfieldController
             // The gunner: hands on our grips, and everything of his as much further back as our grips lie.
             Action<Transform, float> take = (t, s) =>
             {
-                if (t == null) return; t.position = hold.TransformPoint(new Vector3(s * (m.GripX + (m.Flat ? 0f : MountSpec.WristOut)), m.GripY + (m.Flat ? MountSpec.WristOut : 0f), m.GripZ - MountSpec.WristBack));
+                if (t == null) return; t.position = hold.TransformPoint(m.Hands != null ? OwnVehicles.V(m.Hands[s < 0f ? 0 : 1]) : new Vector3(s * (m.GripX + (m.Flat ? 0f : MountSpec.WristOut)), m.GripY + (m.Flat ? MountSpec.WristOut : 0f), m.GripZ - MountSpec.WristBack));
                 if (m.Flat) t.rotation = Quaternion.AngleAxis(s * 90f, hold.forward) * t.rotation;      // round a grip that lies sideways
             };
             take(seat.handTargetL, -1f); take(seat.handTargetR, 1f);

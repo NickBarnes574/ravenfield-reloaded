@@ -33,7 +33,7 @@ namespace RavenfieldController
         // The crew, engine and ammunition where this one has them.
         static void PlaceOutline(VehicleSpec s)
         {
-            if (drawn == s) return; drawn = s; var whole = (RectTransform)outlineTurret.parent; bool heli = s.Heli != null; whole.localScale = Vector3.one * (heli ? HeliShare : s.Saddle ? SledShare : s.Jets ? JetShare : 1f); whole.anchoredPosition = new Vector2(OutlineW / 2f, heli ? HeliBack * OutlineM * HeliShare : 0f);
+            if (drawn == s) return; drawn = s; var whole = (RectTransform)outlineTurret.parent; bool heli = s.Heli != null; whole.localScale = Vector3.one * (heli ? HeliShare : s.Bike != null && !s.Bike.Leans ? 1.1f : s.Saddle ? SledShare : s.Jets ? JetShare : 1f); whole.anchoredPosition = new Vector2(OutlineW / 2f, heli ? HeliBack * OutlineM * HeliShare : 0f);
             oAmmo.transform.SetParent(outlineTurret, false); oAmmo.transform.SetSiblingIndex(2); Active(oGun.gameObject, true); ((RectTransform)oAmmo.transform).sizeDelta = new Vector2(2.3f, .75f) * OutlineM; if (heli) { ShapeHeli(s); return; } Shape(s); oGunner.transform.SetParent(s.Below ? outlineTurret.parent : outlineTurret, false); outlineTurret.anchoredPosition = new Vector2(s.Ring.X, s.Ring.Z) * OutlineM;
             var parts = new[] { VehiclePart.Driver, VehiclePart.Engine, VehiclePart.Gunner, VehiclePart.Commander, VehiclePart.Loader, VehiclePart.Ammo }; var on = new[] { oDriver, oEngine, oGunner, oCommander, oLoader, oAmmo };
             for (int i = 0; i < parts.Length; i++) { float x, z; if (s.Middle(parts[i], out x, out z)) ((RectTransform)on[i].transform).anchoredPosition = new Vector2(x, z) * OutlineM; Active(on[i].gameObject, s.Middle(parts[i], out x, out z)); }

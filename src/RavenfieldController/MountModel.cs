@@ -15,6 +15,7 @@ namespace RavenfieldController
         public float Bore = .09f;                                  // the bore over the axis
         public float Muzzle;                                       // z of the end of the barrel
         public float GripX, GripY, GripZ;                          // middle of the right grip, the left one mirrors it
+        public P3[] Hands;                                         // where his wrists go instead, left and right: a gun held by its stock and pistol grip. null = the grips
         public bool Flat;                                          // the grips lie sideways instead of standing: thumbs towards the trigger between them
         public bool Mirror;                                        // fed from the right: the can goes off that way and the hands change their work. LatchX and KnobX are then given for the other side
         public float SightX;                                       // a sight beside the gun

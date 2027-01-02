@@ -12,6 +12,11 @@ namespace RavenfieldController
         public P3 Peg, PegRear;                      // the right foot of the driver and of whoever sits behind, sole on the peg
         public int Side; public float SideX;         // a sidecar on a fixed frame: -1 on the left, +1 on the right, its wheel that far out; 0 = none
         public string[] Pieces = new string[0]; public string FarSide;      // more of the model that is always there, and the sidecar from far away
+        public string Third = "";                    // before the names of the sidecar's wheel and hub: "+" = they are the kit's
+        public P3 GunnerFeet; public float Follows = .4f, Twists = .3f, Sways = .5f;      // the right foot of the man at the sidecar's gun, and how much of his gun's turn he takes along in his seat, in his back, and leans over to where its grips swing (the gun is VehicleSpec.RoofGunMount, its axis Ring and RoofGun, his seat RoofGunner)
+        public float FallHurts = 1f;                 // a fall's damage to whoever sits on it, as a share
+        public string Wheel(int i, bool bare = false) { return (i == 2 ? Third : "") + (bare ? "hub" : "wheel") + "FRS"[i]; }
+        public BikeSpec Copy() { return (BikeSpec)MemberwiseClone(); }
         public bool Leans { get { return Side == 0; } }      // on two wheels it leans and can fall; with a sidecar it does neither, whoever drives
         // Where the game's four springs stand, to the side: close together under a bike alone, which OwnBike keeps upright; with a sidecar one pair under the bike and the other under its wheel.
         public float SpringAt(bool left) { if (Leans) return left ? -.17f : .17f; bool under = left == (Side > 0); return under ? -.12f * Side : Side * (SideX - .05f); }

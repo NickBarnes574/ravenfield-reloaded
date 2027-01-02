@@ -201,7 +201,9 @@ The Christini AWD 450 Military Edition in olive green, your side's. Looks, contr
 - **Underneath** it is the game's quad, whose body stays upright on four springs close together; only what one sees and what shots meet leans (`Reloaded body`). So soldiers drive it as they drive a car, and lean as the turn asks. They fall only when a wheel is shot off.
 - **Damage:** health 450. Five rifle bullets take a wheel, and without one it doesn't drive until it is repaired (20 s). Engine 8 bullets, tank 7. The bodies stop no rifle.
 - **Another motorcycle:** a `VehicleSpec` with `Bike` filled in, pieces `hull`, `grilles`, `grilles_burnt`, `bars` (fork and handlebar, already tilted, zero at `Bars`), `wheelF`, `wheelR`, `hubF`, `hubR`, `far_hull`. **With a sidecar:** `Side` -1 (left) or +1 (right), `SideX`, a third place in `At`, pieces `wheelS`, `hubS` and `FarSide`. It then neither leans nor falls, for you or for soldiers, and drives with the normal car controls. Its zones and boxes need `Wheel2` and `wheel box2`.
-- **Test:** `GUNLAB=vehicle-dirtbike` rides it with both sticks first, then shoots at every part.
+- **The man in a sidecar:** set `RoofGunMount`, `RoofGun`, `Ring` (the gun's axis), `RoofGunner` (his seat), `Aside`, and `Bike.GunnerFeet`. He sits, and takes his gun's turn along in seat and back (`Follows`, `Twists`, `Sways`). A gun held by stock and pistol grip gives his wrists in `MountSpec.Hands`. `tests/BikeTests.cs` checks that both hands stay on it as far as it turns.
+- **Parts** (vehicle workbench, `dirtbike_kit.bin`, written by `expdb.py <file> kit`; built and rules tested, UNTESTED IN GAME): sidecar with an M240B and its gunner (50 degrees each way, 90 km/h) or with a stretcher that heals the squad while it stands; a rack with ammunition in the passenger's place; a quiet exhaust (in Spec Ops, enemies who don't know about you notice you from half as far, `SquadStealth`); hand guards and crash bars (half the damage in a fall); tool bags (first wheel back in 8 s); an AT4 that the first soldier with a spent rocket takes; four paints.
+- **Test:** `GUNLAB=vehicle-dirtbike` rides it with both sticks first, then shoots at every part. `GUNLAB='kit-dirtbike:sidecar=gun;rack=ammo;front=guard'` tries the sidecar.
 
 ## Helicopters: Black Hawk and Huey
 
@@ -267,7 +269,7 @@ The fast aluminum boat of the US Navy's river crews (your side, 10 m, woodland c
 
 ## Parts you choose: the vehicle workbench
 
-Nick, 2 Jan 2027: a vehicle edit screen like the weapon edit screen, the Humvee and the LMTV first. Status: built, rules tested, not seen in the game yet.
+Nick, 2 Jan 2027: a vehicle edit screen like the weapon edit screen, the Humvee and the LMTV first, then the dirt bike. Status: built, rules tested, not seen in the game yet.
 
 - **Ways in:** pause menu > YOUR VEHICLES, the squad page (View or V), and `VehicleListScreen.Show(tabs, tabTo)` for the armory in the main menu. The screens need no match.
 - **Files:** `VehicleKitModel.cs` (places, parts, numbers, what goes with what, the list; no Unity), `OwnVehicleKits.cs` (the parts on the real vehicle and what they do, and the figure for the screens), `VehicleListScreen.cs`, `VehicleBenchScreen.cs` (with `VehicleStage`), `tests/VehicleKitTests.cs`.
