@@ -126,14 +126,20 @@ namespace RavenfieldController
         }
     }
 
-    // A helicopter's zero is 1.9 m above its wheels, and whoever puts one on the ground may not know: Mountain Base parked the Mi-24 more than a meter deep in its airfield, and there it was stuck (0.85.20.565, Nick, 2 Jan 2027).
+    // A helicopter's zero is 1.9 m above its wheels, and whoever puts one on the ground may not know: Mountain Base parked the Mi-24 some 40 cm deep in its airfield, and Nick could not lift off (0.85.20.565, Nick, 2 Jan 2027).
     // So every helicopter on our maps looks where its lowest parts are when it appears, and again when somebody takes the stick, and gets on its wheels.
     internal class OnItsWheels : MonoBehaviour
     {
         const int Ground = 4194305; const float Above = 2.5f, Deepest = 4f;      // the game's own mask; from how high over its zero it looks down; deeper than that it isn't ours to fix
         Helicopter v; bool manned;
         void Start() { v = GetComponent<Helicopter>(); Lift(.05f); }
-        void FixedUpdate() { if (v == null || v.dead) return; bool now = v.HasDriver(); if (now && !manned) Lift(.25f); manned = now; }
+        void FixedUpdate() { if (v == null || v.dead) return; bool now = v.HasDriver(); if (now && !manned) { Lift(.25f); Say(); } manned = now; }
+        // for the log: how high the zero is over the ground when a pilot sits down (1.9 on its wheels)
+        void Say()
+        {
+            float low = float.MaxValue; foreach (var hit in Physics.RaycastAll(transform.position + Vector3.up * Above, Vector3.down, 30f, Ground, QueryTriggerInteraction.Ignore)) if (hit.collider.GetComponentInParent<Vehicle>() == null) low = Mathf.Min(low, hit.distance - Above);
+            Plugin.Log.LogInfo("[Vehicles] pilot in " + v.name + ": zero " + (low > 100f ? "over 27" : low.ToString("0.00")) + " m above the ground");
+        }
         void Lift(float least)
         {
             if (v == null || v.rigidbody == null || v.rigidbody.velocity.sqrMagnitude > 4f) return; Physics.SyncTransforms(); float from = transform.position.y + Above, deep = 0f;
