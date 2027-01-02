@@ -278,6 +278,14 @@ namespace RavenfieldController
             [HarmonyPostfix]
             static void NextFree(ref Seat ___useRayHoverSeat) { if (Live.Count == 0 || ___useRayHoverSeat == null || !___useRayHoverSeat.IsOccupied()) return; var t = Of(___useRayHoverSeat.vehicle); if (t != null) ___useRayHoverSeat = Free(t.State.Spec, ___useRayHoverSeat); }
 
+            // What the radar holds stays the gunner's target, and he sees it (OwnTank.Watch).
+            [HarmonyPatch(typeof(ActorManager), nameof(ActorManager.GetNextTargetOfActor))]
+            [HarmonyPostfix]
+            static void ByRadar(Actor __0, ref Actor __result) { var x = OwnTank.Held(__0); if (x != null) __result = x; }
+            [HarmonyPatch(typeof(AiActorController), "CanSeeActor")]
+            [HarmonyPostfix]
+            static void OnRadar(AiActorController __instance, Actor __0, ref bool __result) { if (!__result && __0 != null && ReferenceEquals(OwnTank.Held(__instance.actor), __0)) __result = true; }
+
             [HarmonyPatch(typeof(MountedWeapon), nameof(MountedWeapon.CanFire))]
             [HarmonyPostfix]
             static void Silent(MountedWeapon __instance, ref bool __result) { if (!__result || Live.Count == 0 || __instance.seat == null) return; var t = Of(__instance.seat.vehicle); if (t != null && t.Silent(__instance)) __result = false; }
@@ -364,7 +372,7 @@ namespace RavenfieldController
             if (main != null && s.RoofGunMount != null && v.seats[1].weapons.Length > 0) { var w = v.seats[1].weapons[0] as MountedStabilizedTurret; if (w != null) roofGun = w.bearingTransform.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Reloaded") && (r.transform.IsChildOf(w.pitchTransform) || r.name == "Reloaded head")).ToArray(); }
             had = main != null ? main.configuration.ammo : 0; if (s.Radar) FindRadar();
         }
-        void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
+        void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); Lost(); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
 
         float Yaw { get { var t = main != null ? main.bearingTransform : s.Cupola && top != null ? top.parent : null; return t != null ? Mathf.DeltaAngle(0f, t.localEulerAngles.y) : 0f; } }
         string Yours_ { get { return s.Carrier ? "Your carrier: " : "Your tank: "; } }
@@ -480,20 +488,28 @@ namespace RavenfieldController
         Transform dish, farDish, gaze; bool blind; float nextLook, lean; Vehicle seen; static readonly MethodInfo setTarget = AccessTools.Method(typeof(AiActorController), "SetTarget");
         void FindRadar() { dish = top.Find("Reloaded " + OwnVehicles.RadarPiece); farDish = top.Find("Reloaded " + OwnVehicles.FarRadar); gaze = Mounts.Find(transform, "Reloaded " + OwnVehicles.Gaze); }
         // The game's soldiers only see what is before them, a vehicle within 300 m, and a calm guard takes his time. Its dish sees an aircraft all around and farther, unless it stays low or behind a hill, and wakes its crew.
+        // The game takes a soldier's target away again in the next frame if its own search for targets didn't find it, and he fires only at what that search saw. So what the dish sees is held here, and the two answers below (Held) say so.
         void Watch(Actor d, float now)
         {
-            if (blind != State.Radar) { blind = State.Radar; seen = null; main.configuration.projectilePrefab = OwnVehicles.AirRound(s.MainGun, blind); }
-            if (now < nextLook) return; nextLook = now + AntiAirRadar.Every; if (blind || ai == null || d == null || d.dead || !State.Aims(now)) { seen = null; return; }
-            var t = ai.HasTarget() ? ai.target : null; if (t != null && !t.dead && t.IsSeated() && t.seat.vehicle != null && t.seat.vehicle.IsAircraft() && ai.HasSpottedTarget()) return;
-            Vehicle best = null; float near = float.MaxValue; var from = dish != null ? dish.position : transform.position + Vector3.up * 3f;
+            if (blind != State.Radar) { blind = State.Radar; Lost(); main.configuration.projectilePrefab = OwnVehicles.AirRound(s.MainGun, blind); }
+            if (now < nextLook) return; nextLook = now + AntiAirRadar.Every; if (blind || ai == null || d == null || d.dead || Flashbang.Dazed(d) || !State.Aims(now)) { Lost(); return; }
+            Vehicle best = null; float near = float.MaxValue, metres = 0f; var from = dish != null ? dish.position : transform.position + Vector3.up * 3f;
             foreach (var x in ActorManager.instance.vehicles)
             {
-                if (x == null || x.dead || !x.IsAircraft() || x.ownerTeam == d.team || !x.AnySeatsTaken()) continue; var at = x.transform.position; float far = Vector3.Distance(from, at); if (far >= near) continue;
-                RaycastHit h; float high = Physics.Raycast(at, Vector3.down, out h, 300f, 1) ? h.distance : 300f; if (!AntiAirRadar.Finds(far, high) || Physics.Linecast(from, at, out h, Walls)) continue; near = far; best = x;
+                if (x == null || x.dead || !x.IsAircraft() || x.ownerTeam == d.team || !x.AnySeatsTaken()) continue; var at = x.transform.position; float far = Vector3.Distance(from, at), counts = AntiAirRadar.Counts(far, x == seen); if (counts >= near) continue;
+                RaycastHit h; float high = Physics.Raycast(at, Vector3.down, out h, 300f, 1) ? h.distance : 300f; if (!AntiAirRadar.Finds(far, high) || Physics.Linecast(from, at, out h, Walls)) continue; near = counts; metres = far; best = x;
             }
-            if (best == null) { seen = null; return; } var who = best.HasDriver() ? best.Driver() : best.seats.Where(q => q.IsOccupied()).Select(q => q.occupant).FirstOrDefault(); if (who == null || who.dead || who.isIgnored) return;
-            if (ai.squad != null && (ai.slowTargetDetection || !ai.IsAlert())) ai.squad.SetAlert(); setTarget.Invoke(ai, new object[] { who });
-            if (seen != best) { seen = best; Plugin.Log.LogInfo("[Vehicles] " + v.name + "'s radar finds " + best.name + " at " + near.ToString("0") + " m, target " + ai.HasSpottedTarget()); }
+            var who = best == null ? null : best.HasDriver() ? best.Driver() : best.seats.Where(q => q.IsOccupied()).Select(q => q.occupant).FirstOrDefault(); if (who == null || who.dead || who.isIgnored) { Lost(); return; }
+            if (ai.squad != null && (ai.slowTargetDetection || !ai.IsAlert())) ai.squad.SetAlert(); if (!ReferenceEquals(holder, d)) Lost(); holder = d; held[d] = new KeyValuePair<Actor, float>(who, now + AntiAirRadar.Lasts); setTarget.Invoke(ai, new object[] { who });
+            if (seen != best) { seen = best; Plugin.Log.LogInfo("[Vehicles] " + v.name + "'s radar finds " + best.name + " at " + metres.ToString("0") + " m, target " + ai.HasSpottedTarget()); }
+        }
+        static readonly Dictionary<Actor, KeyValuePair<Actor, float>> held = new Dictionary<Actor, KeyValuePair<Actor, float>>(); Actor holder;
+        void Lost() { seen = null; if (!ReferenceEquals(holder, null)) { held.Remove(holder); holder = null; } }
+        // Whom the radar holds for this man at the guns; null = nobody, or he no longer sits there.
+        internal static Actor Held(Actor a)
+        {
+            KeyValuePair<Actor, float> x; if (held.Count == 0 || ReferenceEquals(a, null) || !held.TryGetValue(a, out x)) return null;
+            if (Time.time > x.Value) { held.Remove(a); return null; } return !a.dead && a.IsSeated() && !Flashbang.Dazed(a) && x.Key != null && !x.Key.dead && x.Key.IsSeated() ? x.Key : null;
         }
         // For its own sight: how far the aircraft is that the dish is pointed at, and how it moves; 0 = none there, or the radar is broken.
         internal float Ranged(Vector3 from, Vector3 way, out Vector3 moves)
