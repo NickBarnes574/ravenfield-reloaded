@@ -112,7 +112,7 @@ namespace RavenfieldController
 
         static bool Official(VehicleInfo vi) => vi.sourceMod == null || vi.sourceMod.isOfficialContent;
 
-        public static string Source(VehicleInfo vi) => Official(vi) ? "Official" : (string.IsNullOrEmpty(vi.sourceMod.title) ? "Mod" : vi.sourceMod.title);
+        public static string Source(VehicleInfo vi) => OwnVehicles.SpecOf(vi.prefab) != null ? "Reloaded" : Official(vi) ? "Official" : (string.IsNullOrEmpty(vi.sourceMod.title) ? "Mod" : vi.sourceMod.title);
 
         // D4: source-aware identity (Steamworks is not a build reference: read the id through Traverse).
         public static string Key(VehicleInfo vi)
@@ -209,11 +209,7 @@ namespace RavenfieldController
             var fav = VehicleStore.Favorites; var recent = VehicleStore.Recent;
             var items = new List<EquipItem>();
             var all = All();
-            if (own) foreach (var id in OwnVehicles.Snow ? new[] { "lmtv", "titan" } : new[] { "lmtv" })
-            {
-                var prefab = OwnVehicles.Named(id); if (prefab == null) continue; var slot = SlotFor(false, (int)VehicleSpawner.VehicleSpawnType.Jeep);
-                all.Add(new Installed { Info = new VehicleInfo(prefab, null) { name = VehicleSpec.Of(id).Name }, MadeFor = slot, Types = new List<VehicleSlotDef> { slot }, Order = all.Count });
-            }
+            if (own) all = WithOurs(all);
             foreach (var x in all)
             {
                 var vi = x.Info; string key = Key(vi);
@@ -230,6 +226,24 @@ namespace RavenfieldController
             foreach (var g in items.GroupBy(i => i.Name).Where(g => g.Count() > 1))
                 foreach (var it in g) { var vi = it.Ref as VehicleInfo; if (vi != null && vi.prefab != null && vi.prefab.name != it.Name) it.Name += " (" + vi.prefab.name + ")"; }
             return items;
+        }
+
+        // On our own maps: each of the game's that ours stand in for makes room for those, so that what you pick is what comes. Then the truck, which no kind of the game's leads to.
+        static List<Installed> WithOurs(List<Installed> all)
+        {
+            var list = new List<Installed>(); var had = new HashSet<VehicleSpec>();
+            foreach (var x in all)
+            {
+                var of = x.MadeFor.Turret ? null : OwnVehicles.Instead(x.Info.prefab); int n = 0;
+                if (of != null) foreach (var s in of) if (had.Contains(s) || AddOurs(list, s, x.MadeFor)) { had.Add(s); n++; }
+                if (n == 0) { x.Order = list.Count; list.Add(x); }
+            }
+            AddOurs(list, VehicleSpec.Lmtv, SlotFor(false, (int)VehicleSpawner.VehicleSpawnType.Jeep)); return list;
+        }
+        static bool AddOurs(List<Installed> list, VehicleSpec s, VehicleSlotDef slot)
+        {
+            var prefab = OwnVehicles.Named(s.Id); if (prefab == null) return false;
+            list.Add(new Installed { Info = new VehicleInfo(prefab, null) { name = s.Name }, MadeFor = slot, Types = new List<VehicleSlotDef> { slot }, Order = list.Count }); return true;
         }
 
         public static List<string> TagOrder() => Slots.Select(s => s.Name).ToList();
@@ -308,6 +322,7 @@ namespace RavenfieldController
                     return;
                 }
                 if (queue.Count == 0) return;
+                var next = queue[queue.Count - 1]; if (Ours(next.Key, next.Value)) { queue.RemoveAt(queue.Count - 1); Ready?.Invoke(next.Key); return; }
                 if (GamePreview.instance == null || GamePreview.instance.vehiclePreviewCamera == null)
                 {
                     // UX-V01c: in a match the menu's preview rig is gone; Reloaded's own rig renders a stripped copy.
@@ -341,6 +356,30 @@ namespace RavenfieldController
                 pending = kv.Key; pendingDetail = kv.Value; pendingFrame = Time.frameCount;
             }
             catch (Exception e) { Plugin.Log.LogWarning("[VehArt] render: " + e.Message); pending = null; queue.Clear(); }
+        }
+
+        // Our own vehicles have finished pictures, all from the same side and in the same light: put on the lists' background, the small one whole across a square.
+        static bool Ours(GameObject prefab, bool detail)
+        {
+            var s = OwnVehicles.SpecOf(prefab); var from = s != null ? Glyphs.Once(VehicleLooks.Picture(s)) : null; if (from == null) return false;
+            try
+            {
+                if (from.width != DetailW || from.height != DetailH) return false;
+                var px = from.GetPixels32(); Color32 back = Theme.Thumbnail; int w = detail ? DetailW : ThumbSize, h = detail ? DetailH : ThumbSize, step = detail ? 1 : DetailW / ThumbSize, low = detail ? 0 : (ThumbSize * step - DetailH) / 2; var to = new Color32[w * h];
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                {
+                    int r = 0, g = 0, b = 0, n = step * step * 255;
+                    for (int j = 0; j < step; j++) for (int i = 0; i < step; i++)
+                    {
+                        int fy = y * step + j - low, a = 0; var p = back; if (fy >= 0 && fy < DetailH) { p = px[fy * DetailW + x * step + i]; a = p.a; }
+                        r += p.r * a + back.r * (255 - a); g += p.g * a + back.g * (255 - a); b += p.b * a + back.b * (255 - a);
+                    }
+                    var c = back; c.r = (byte)(r / n); c.g = (byte)(g / n); c.b = (byte)(b / n); c.a = 255; to[y * w + x] = c;
+                }
+                var tex = new Texture2D(w, h, TextureFormat.ARGB32, false, false) { name = "Reloaded picture " + s.Id, wrapMode = TextureWrapMode.Clamp }; tex.SetPixels32(to); tex.Apply(false, true);
+                var d = detail ? details : thumbs; d[prefab] = new Art { Tex = tex, Sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f)), Used = Time.unscaledTime, Bytes = (long)w * h * 4 }; Trim(d, detail ? DetailCap : ThumbCap); return true;
+            }
+            finally { UnityEngine.Object.Destroy(from); }
         }
 
         // 0.85.0.99 (Nick's shots): the preview camera sits at a fixed distance, so very large vehicles (Stratocrane,

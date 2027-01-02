@@ -88,6 +88,7 @@ namespace RavenfieldController
         internal static string VehicleName(Vehicle v)
         {
             if (v == null) return "";
+            var own = OwnVehicles.SpecOf(v); if (own != null) return own.Name;      // its object is called "Reloaded ..."
             string n = v.gameObject.name.Replace("(Clone)", "").Trim();
             return n.Length > 18 ? n.Substring(0, 18) : n;
         }

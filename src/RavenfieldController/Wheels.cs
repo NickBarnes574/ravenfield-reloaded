@@ -295,6 +295,7 @@ namespace RavenfieldController
         static string VehicleName(Vehicle v)
         {
             if (v == null) return "";
+            var own = OwnVehicles.SpecOf(v); if (own != null) return own.Name;
             string n = Clean(v.gameObject.name);
             return n.Length > 18 ? n.Substring(0, 18) : n;
         }

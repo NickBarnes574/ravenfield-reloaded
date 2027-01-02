@@ -167,6 +167,9 @@ namespace RavenfieldController
 
         static bool Coop { get { try { return CoopBridge.Present && CoopBridge.Active && CoopBridge.Phase != "Lobby"; } catch { return false; } } }
 
+        // On our own maps ours comes instead: its name, or what it is where any of several may come. null = the game's.
+        static string Arrives(VehicleInfo vi) { var of = vi != null ? OwnVehicles.Instead(vi.prefab) : null; return of == null ? null : of.Length == 1 ? of[0].Name : TacticalIcons.Word(Category(vi)); }
+
         static List<Slot> MakeSlots(List<string> keys, IList<bool> used)
         {
             var l = new List<Slot>();
@@ -174,7 +177,7 @@ namespace RavenfieldController
             {
                 string k = i < keys.Count ? keys[i] : "";
                 var vi = Find(k);
-                l.Add(new Slot { Key = k, Info = vi, Name = k.Length > 0 ? NameOf(k) : "", Kind = KindOf(vi), Used = used != null && i < used.Count && used[i] });
+                l.Add(new Slot { Key = k, Info = vi, Name = k.Length > 0 ? Arrives(vi) ?? NameOf(k) : "", Kind = KindOf(vi), Used = used != null && i < used.Count && used[i] });
             }
             return l;
         }

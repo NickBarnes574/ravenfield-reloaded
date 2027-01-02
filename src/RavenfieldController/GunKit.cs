@@ -304,8 +304,8 @@ namespace RavenfieldController
         static float pictureFailed = -99f;
         public static Sprite Picture(Entry e0)
         {
-            if (Time.unscaledTime - pictureFailed < 10f) return null;
-            try { return GunStage.Picture(BuildOf(e0)); } catch (Exception e) { pictureFailed = Time.unscaledTime; Plugin.Log.LogWarning("[Guns] picture: " + e.Message); return null; }
+            var g = SpecOf(e0); if (g == null) return null; if (Time.unscaledTime - pictureFailed < 10f) return GunStage.Ready(g.Id);
+            try { return GunStage.Picture(BuildOf(e0)); } catch (Exception e) { pictureFailed = Time.unscaledTime; Plugin.Log.LogWarning("[Guns] picture: " + e.Message); return GunStage.Ready(g.Id); }
         }
 
         // ================================================================ dressing the game's rifle
