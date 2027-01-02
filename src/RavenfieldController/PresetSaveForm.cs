@@ -175,7 +175,7 @@ namespace RavenfieldController
                 saved++;
                 r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2, ExtraSlots.Three) + (s.Unavailable ? "  ·  " + s.Reason : "");
                 r.slot.color = s.State == PresetSlotState.Missing ? Theme.Danger : s.Unavailable ? Theme.Warning : Theme.TextSecondary;
-                r.name.text = it == null ? "Nothing" : it.Name;
+                r.name.text = it == null ? "Nothing" : GunKit.Called(it.Name);
                 PresetsScreen.SetState(r.state, s.Unavailable ? s.State : it == null ? PresetSlotState.Empty : PresetSlotState.Ok);
                 var e = s.Weapon != null ? s.Weapon.Ref as Entry : null;
                 Kit.SetPicture(r.pic, e != null ? WeaponPicker.SpriteOf(e) : it == null ? WeaponPicker.NothingSprite : null);

@@ -18,7 +18,7 @@ namespace RavenfieldController
                 case "TransportHelicopter": return yours ? new[] { VehicleSpec.BlackHawk } : new[] { VehicleSpec.Mi17 };
                 case "AttackHelicopter": return yours ? new[] { VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird } : new[] { VehicleSpec.Mi24 };
                 case "Quad": return !snow ? none : yours ? new[] { VehicleSpec.Titan } : new[] { VehicleSpec.A1 };
-                case "Rhib": return yours ? none : new[] { VehicleSpec.Bl680 };
+                case "Rhib": return yours ? new[] { VehicleSpec.Socr } : new[] { VehicleSpec.Bl680 };
                 default: return none;
             }
         }
@@ -34,7 +34,7 @@ namespace RavenfieldController
                 case "titan": case "a1": return "Quad";
                 case "blackhawk": case "mi17": return "TransportHelicopter";
                 case "huey": case "apache": case "cobra": case "littlebird": case "mi24": return "AttackHelicopter";
-                case "bl680": return "Rhib";
+                case "bl680": case "socr": return "Rhib";
                 default: return "Jeep";
             }
         }
@@ -60,6 +60,10 @@ namespace RavenfieldController
                 default: return "vehicle-jeep";
             }
         }
+
+        // For a list that shows one of the game's vehicles by what comes in its place: short for a card, whole for the details.
+        public static string Called(VehicleSpec[] of) { return of.Length == 1 ? of[0].Name : of[0].Name + " + " + (of.Length - 1) + " more"; }
+        public static string Listed(VehicleSpec[] of) { string s = of[0].Name; for (int i = 1; i < of.Length; i++) s += (i < of.Length - 1 ? ", " : " or ") + of[i].Name; return s; }
 
         public static string Picture(VehicleSpec s) { return "art.vehicles." + s.Id + ".png"; }
     }

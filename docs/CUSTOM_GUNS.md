@@ -35,6 +35,8 @@ Second weapon (launcher): two quick taps of D-pad up, or Launcher on the gun whe
 ## Pictures in lists
 In a match `GunStage.Picture` draws your gun as you built it. In the menus there is no stage, so they show `assets/art/guns/<id>.png` (768 x 384, the usual build, same view): `tools/pictures/make.sh <id>`. The test run fails for a gun without one.
 
+The weapons that are still the game's are drawn in white on a black sheet. `WeaponPicker.SpriteOf` takes the sheet off (`PictureCut`), so they lie on the panels like ours. Lists show `EquipItem.Shown`, never `Name`: that one is the game's and what favorites are saved by.
+
 ## Rails: one set of attachments for every gun
 
 Nick, 29 Dec: the attachments are Picatinny, so they should fit other weapons too, without custom versions per gun.
@@ -716,6 +718,30 @@ The real one throws its fan over 60 degrees, best at 50 m, and is dangerous to 1
 Models: `gadgets.py`, `expgad.py`, then `fixfaces.py`; pictures `picgad.py`, `icgad.py`, `sheetgad.py`, in the game's hands `fpgad.py` (poses from `c4clips.py`, `c4pose.py`).
 
 To check in the game (`GUNLAB=gadgets`): the charge in the left and the firing device in the right hand, nothing of the game's charge left over, both lying flat where they were put, the mine on its legs with its front away from you, the lamp, the blast (soldier at 12 m in front dead, beside and behind alive), the mine an enemy walks into, color in the sun. By hand: a slope, a floor in a house, a wall right in front, C4 on a tank, a jammer and the radar, RB with charges in the grenade slot, charges still working after you died.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME.
+
+## The M84 stun grenade
+
+Item 11 of the remaining things of 2 Jan 2027 (approved by Nick): a flashbang for your side, to clear bunkers and rooms.
+
+| File | What |
+| --- | --- |
+| `assets/weapons/flash.bin`, `assets/art/m84.png` | the model (body, lever, pin; our own shape) and the picture for the lists. Written by `flash.py`, `expflash.py`, then `fixfaces.py`; picture by `picflash.py ic` |
+| `Flashbang.cs` | in the hand, thrown, the flash, who is hit, your white picture and ringing ears |
+| `FlashModel.cs` | every number: light and bang by distance, view, wall and room, and how long each lasts (pure, `tests/FlashTests.cs`) |
+| `FxModel.cs` (`BlastKind.Flash`), `SoldierMotionModel.cs` (`Dazed`), `AiTactics.cs` | the look of the flash, the blinded soldier's pose, and that a dazed soldier neither hears nor raises the alarm until he is over it |
+
+- A place of its own in the lists (`OwnPlaces.cs`), gear or grenade slot, 1 + 2 carried. The game's smoke grenade is underneath (hands, throw, flight); it never smokes. Its own M18 is unchanged.
+- Fuse 2 s (the real one 1 to 2.3). No damage. The empty body lies there for 20 s.
+- Light: full up to 5 m, gone at 18 m, in a room (something overhead within 6 m) at 24 m. Looking away helps, less so in a room. A wall stops the light; about a third of the bang still gets through.
+- Enemies: up to 6 s without a target, not shooting, stumbling at 30 % speed with an arm over their eyes; from the bang alone up to 3.5 s. Your side the same for half the time. Inside a closed vehicle: nothing.
+- You: white for about a second, then fading, 4.3 s in all; muffled hearing and ringing for up to 6 s.
+- It is loud: like any explosion it alarms everybody within 50 m.
+- Only you carry it, soldiers never throw one. Every map, single player, off with `Game.CustomGuns`. After an error it is gone from the lists until the game restarts (`[Flash]` in the log). Dogs and drones don't react to it.
+- All of these rules are our choices, not Nick's.
+
+To check in the game (`GUNLAB=flash`): the grenade in the hand, pin and lever, no smoke, the flash; of four soldiers the one facing it and the one turned away dazed and without a target, the one behind a wall hardly or not, one of yours for half as long, nobody hurt; your white picture and how it fades; the body gone after about 23 s. By hand: a bunker on Mountain Base, the sound and the ringing, the menu opened while you see white, an M18 still smoking (`GUNLAB=kit`).
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME.
 

@@ -178,7 +178,7 @@ namespace RavenfieldController
             var m = has ? Lookup.Map(Map()) : null;
             Sprite art = null;
             try { art = m != null ? m.GetOrLoadImage() : null; } catch { }
-            Kit.SetPicture(mapPic, art);
+            Kit.SetPicture(mapPic, art); Kit.FillFrame(mapPic, OwnMaps.Is(m));
             KitBackdrop.Show(art);
             fallback.SetActive(art == null);
             if (!has)

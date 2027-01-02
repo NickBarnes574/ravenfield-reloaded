@@ -82,6 +82,6 @@ namespace RavenfieldController
         // How much of its steering is left: a car without a front wheel half; a snowmobile without one ski half, without both hardly any.
         public float Steers { get { if (Spec.Boat) return BoatSteers; if (!Spec.Sled) return !Wheel[0] && !Wheel[Spec.Axles.Length] ? 1f : .5f; int n = WheelsOff; return n == 0 ? 1f : n == 1 ? .5f : .12f; } }
         // How hard what is left of it drags, a second: no track = it stops at once and stays; a bare ski leg plows the snow; no engine = it rolls out.
-        public float Drags(float speed) { if (Spec.Boat) return .06f * WheelsOff; if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
+        public float Drags(float speed) { if (Spec.Jets) return .03f * WheelsOff; if (Spec.Boat) return .06f * WheelsOff; if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
     }
 }
