@@ -1343,6 +1343,8 @@ namespace RavenfieldController
         // A machine gun, by its belt. No army brings the game's HMG by itself, so one in ten of those who would get the AK gets the PKM too.
         public static bool Gunner(bool primary, bool normal, bool auto, int pellets, int rounds, bool loud) { return primary && normal && auto && loud && pellets <= 1 && rounds > 60; }
         public static bool Belt(int rifles) { return rifles % 10 == 4; }
+        // One in eight of his launchers is for aircraft, about four in a mission (our choice).
+        public static bool AntiAir(int launchers) { return launchers % 8 == 2; }
         // His machine gun fires no faster than the gun he had.
         public static float Pace(float ours, float his) { return Math.Max(ours, his); }
         // Out of five: three in wood, a black one and a Pecheneg with a Kobra (lighter copies: docs/weapons/source/exppkm.py).
