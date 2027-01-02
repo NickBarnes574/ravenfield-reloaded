@@ -18,7 +18,7 @@ namespace RavenfieldController
                 case "TransportHelicopter": return yours ? new[] { VehicleSpec.BlackHawk } : new[] { VehicleSpec.Mi17 };
                 case "AttackHelicopter": return yours ? new[] { VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird } : new[] { VehicleSpec.Mi24 };
                 case "Quad": return !snow ? none : yours ? new[] { VehicleSpec.Titan } : new[] { VehicleSpec.A1 };
-                case "Rhib": return yours ? none : new[] { VehicleSpec.Bl680 };
+                case "Rhib": return yours ? new[] { VehicleSpec.Socr } : new[] { VehicleSpec.Bl680 };
                 default: return none;
             }
         }
@@ -34,7 +34,7 @@ namespace RavenfieldController
                 case "titan": case "a1": return "Quad";
                 case "blackhawk": case "mi17": return "TransportHelicopter";
                 case "huey": case "apache": case "cobra": case "littlebird": case "mi24": return "AttackHelicopter";
-                case "bl680": return "Rhib";
+                case "bl680": case "socr": return "Rhib";
                 default: return "Jeep";
             }
         }
