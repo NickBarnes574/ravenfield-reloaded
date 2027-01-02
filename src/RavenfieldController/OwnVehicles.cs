@@ -74,7 +74,7 @@ namespace RavenfieldController
         // ---------- the prefab ----------
         static GameObject Make(VehicleSpec s)
         {
-            if (s.Car) return MakeCar(s); if (s.Heli != null) return MakeHeli(s);
+            if (s.Sled) return MakeSled(s); if (s.Car) return MakeCar(s); if (s.Heli != null) return MakeHeli(s);
             var from = s.Carrier ? GameApc() : ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Tank]; if (!s.Carrier && !Theirs(from)) throw new Exception("another kind of tank: " + (from != null ? from.name : "none"));
             var go = GunKit.CopyRound(from, s.Name); go.name = "Reloaded " + s.Name; go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity;      // kept switched off; at zero, so that places in the world are places on the tank
             try { Dress(s, go); return go; } catch { UnityEngine.Object.DestroyImmediate(go); throw; }
@@ -280,7 +280,7 @@ namespace RavenfieldController
             if (lost && s.Car) { v.Die(lit); return; }
             if ((someone || mechanic) && !lost)
             {
-                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done);
+                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled);
                 if (done == VehiclePart.Ammo) { ownFire = false; float h = v.health; for (int i = 0; i < 3 && v.burning; i++) v.Repair(0f); v.health = h; v.burnTime = burn; } else if (done != VehiclePart.None) Mended(done);
                 if (ready != null) Say(ready);
             }
