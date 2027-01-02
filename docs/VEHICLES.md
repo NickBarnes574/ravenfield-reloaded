@@ -26,6 +26,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
 | `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
 | `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
+| `assets/weapons/blackhawk_in.bin`, `huey_in.bin` | `expin.py blackhawk` or `huey`, same folder (no `fixcar.py`): the detailed insides, built by `insides.py` for every seat (`EYES`), the cabin included. `filepics.py` shows the files as each seat sees them |
 | `VehicleHelisHind.cs` | The Mi-24 and the Little Bird: numbers only |
 | `assets/weapons/mi24.bin`, `littlebird.bin` | `expmi.py hind` or `bird` in source/mi24-ah6, then `fixcar.py`. `binlookmi.py` shows the file, also from the seats |
 | `VehicleHelisAttack.cs` | pure: `HeliNose` (a gun under the nose) and `HeliMissiles`, and the numbers of the Apache and the SuperCobra |
