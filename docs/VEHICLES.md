@@ -26,7 +26,10 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
 | `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
 | `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey` (`vehicle-<Id>` for the next ones) |
+| `VehicleHelisAttack.cs` | pure: `HeliNose` (a gun under the nose) and `HeliMissiles`, and the numbers of the Apache and the SuperCobra |
+| `OwnHelisNose.cs` | the gunner of an attack helicopter: the gun from the game's attack helicopter, the guided missiles, cockpit and sight (`OwnNose`) |
+| `assets/weapons/apache.bin`, `cobra.bin` | `expatk.py apache` or `supercobra`, folder `apache-supercobra` in the same place, then `fixcar.py`. `binlookatk.py` shows the file, `boxes.py` the boxes over it |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
@@ -40,7 +43,7 @@ The LMTV has no place of its own either: no army's list has a truck. It brings y
 
 The Bradley or the M113 (your side) and the BMP-2 or the MT-LB (the enemy's), picked at random each time, take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
 
-On your side the Black Hawk takes the place of the game's transport helicopter and the armed Huey that of its attack helicopter, also when your squad is flown in and when you call one. The enemy keeps the game's until the Mi-24.
+On your side the Black Hawk takes the place of the game's transport helicopter and the armed Huey, the Apache or the SuperCobra (any of them) that of its attack helicopter, also when your squad is flown in and when you call one. The enemy keeps the game's until the Mi-24.
 
 ## What a hit does
 
@@ -125,6 +128,16 @@ Shapes approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. 
 - **Repairs** and putting out a fire only on the ground.
 - Black Hawk: 2,500 health, two miniguns, the pilot fires nothing. Huey: 1,900 health, 24 rockets and two fixed miniguns for the pilot, an M240 on each side.
 
+## Attack helicopters: Apache and SuperCobra
+
+AH-64D and AH-1W, shapes and all four cockpits approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. Damage as above, and:
+
+- Two men, one behind the other: the pilot behind with 24 rockets, the gunner in front. The **gunner flies on** when the pilot is hit. You get in from either side; the pilot gets out to the right, the gunner to the left.
+- Both fly on one of two engines. **Ammunition** under the cabin: 16 rifle bullets, 4 of a .50, and it burns.
+- **Nose gun:** 30 mm with 60 rounds (Apache, 86 degrees to each side), 20 mm with 75 (SuperCobra, 110). Small shells that burst. It points where the gunner looks. He looks out of the cockpit with a crosshair; while he aims, through the sight in the nose, which has its steps of zoom.
+- **Eight Hellfires**, the hit of a TOW. They fly to the point in the gunner's sight until they arrive, up to 1.2 km, and leave only within 45 degrees of the nose, so he can't look further aside while they are chosen. All eight are loaded again in 25 s. Soldiers use them on what has armor. On the rack you see how many are left.
+- Apache: 2,400 health, its main rotor stands 50 points. SuperCobra: 2,000, and it turns faster.
+
 ## On screen
 
 The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
@@ -163,9 +176,9 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 2. A `VehicleSpec` with `Heli` in `VehicleHelis.cs`, and into `All`. `Crew` in the order of the game's seats (at most eight; the second and third are its door guns, without a line in `DoorGuns` they become plain seats). `SecondPilot` flies on when the pilot is dead. Boxes for panes are called `glass0`....
 3. Its side and kind in `OwnVehicles.For`. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>`.
 
-## Not there yet
+With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunner is `VehiclePart.Gunner` and has no door gun; if he flies on, `SecondPilot = VehiclePart.Gunner`. Pieces: `gunN` (zero on the axis it tips about, barrel along z); if there are any `gunT` (only turns, zero in `Turns`), `sightN` (the ball with the sight, zero in `Sight`) and `missile` (zero in its middle, hangs at every place in `Missiles.At` until it is fired). `Ahead` puts the sight's camera clear of the model: check it at the far end of `Aside` too. Seats within 0.15 m of the middle count as one behind the other. The sight's look is a line in `SightStyle` with the same `Id`.
 
-- A gun under a helicopter's nose and guided missiles.
+## Not there yet
 
 - A tank's wheels do not move on their springs; the hull does.
 - A light car without a gun for the enemy: his is the Ural.
@@ -187,6 +200,7 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 - The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.
 - The eight-wheelers: level on eight wheels and not tipping over in turns (they weigh more than the jeep they are made from); the second axle steers; every seat from the ground, the taken ones behind a shared door too; getting out behind the ramp and beside the doors, not in the air; the ramp opens and closes, and a round goes in while it is down; the Stryker's gunner turns only the gun, his view through its sight; the BTR-80's gunner turns with the turret and gets out beside it wherever it points; the driver sees out through the windshield; the gun's rate and sound; nobody sticks through roof or walls.
 - The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size.
+- The attack helicopters: the gunner's view out of the cockpit turns with the gun and doesn't shake; aiming shows the nose sight and letting go the cockpit again, and neither happens in third person; nothing of the helicopter in the sight's picture at either end of its turn; the gun's sound keeps its pace; rounds land on the crosshair; missiles leave the racks cleanly, hit what is in the sight and disappear from the rack one by one; changing to them and back with the controller; clear glass from inside (the SuperCobra's sight glass in front of the pilot too); soldiers use gun, missiles and rockets and get out on their side; the gunner takes over when the pilot is hit.
 
 ## First person view
 
