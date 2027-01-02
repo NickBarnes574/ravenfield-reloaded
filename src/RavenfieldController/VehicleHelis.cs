@@ -22,6 +22,8 @@ namespace RavenfieldController
         public bool Attack;                              // soldiers use it as the game's attack helicopter, else as its transport
         public HeliGun[] DoorGuns = new HeliGun[0]; public P3[] Pods = new P3[0], FixedGuns = new P3[0];      // Pods, FixedGuns: where a rocket and a bullet leave
         public HeliNose NoseGun; public HeliMissiles Missiles;      // the gunner's (VehiclePart.Gunner): VehicleHelisAttack.cs
+        // A cockpit with all its lettering, dials and switches, in a file of its own (piece "inside", own 28 colors, up to InsideMost triangles): only the one the player sits in and looks out of shows it. Everybody else sees the hull file's "cabin", the plain one.
+        public string Inside; public const int InsideMost = 36000;
 
         // ---------- how it flies with something broken ----------
         // What is left of the pull: one of two engines carries it, but hardly lifts it.
