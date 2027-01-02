@@ -181,6 +181,12 @@ AH-64D and AH-1W, shapes and all four cockpits approved by Nick from pictures, 2
 
 The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
 
+## Pictures, icons and names in lists
+- `assets/art/vehicles/<id>.png`, 768 x 512 on nothing, all from the same side and in the same light: `tools/pictures/make.sh <id>` renders it from the model, with every part where the game puts it. The test run fails for a vehicle without one.
+- `VehicleLooks.cs`: which of ours a side gets for one of the game's kinds, its icon (Bradley and BMP-2 as infantry fighting vehicles, LMTV and Ural as trucks) and its shape on the map. The vehicle decides, not the spawner it came from.
+- The vehicle spawner in a match on our maps lists ours in place of the game's they stand in for, so what you pick is what comes. Armies and the drops keep the game's entry, because they are saved with it; the drop wheel names what arrives.
+- Status: Implemented, Built, Automated-test verified, not seen in the game yet. To check: the time the spawner takes to open the first time (it makes the prefabs of our side then; see "[Vehicles] ... ready" and the line "vehicle spawner" in the log), the pictures in list, details and confirmation, a favorite, the icon over a Bradley and a truck, an Abrams from the spawner on the map.
+
 ## A new tank
 
 1. Model: same space (metres, x right, y up from the ground, z forward, zero in the middle of the hull). Pieces: `hull`, `grilles`, `grilles_burnt`, `hatch` (zero on its pivot), `head`, `glass0`... with the broken `glass0x`..., `skirtL0`..., `wheel`, `idler`, `sprocket` (zero in the hub), `track0` to `track5` (one link's way in six steps), `tracklaid`, `turret` (its height from the ground, x and z from the ring), `mantlet`, `barrel` (from the trunnion), `far_hull`, `far_turret`, `far_barrel`. If there are any: `panel0`, `panel1`, `hole`, `ringhole` (hull space, shown once the turret is gone).

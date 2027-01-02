@@ -31,6 +31,9 @@ Second weapon (launcher): two quick taps of D-pad up, or Launcher on the gun whe
 
 0.85.20.115 drew the whole gun inside out ("all see through"): the export turned every triangle around, but gun space is left-handed like Unity's. Fixed in 0.85.20.116, and a test checks each triangle against its normal.
 
+## Pictures in lists
+In a match `GunStage.Picture` draws your gun as you built it. In the menus there is no stage, so they show `assets/art/guns/<id>.png` (768 x 384, the usual build, same view): `tools/pictures/make.sh <id>`. The test run fails for a gun without one.
+
 ## Rails: one set of attachments for every gun
 
 Nick, 29 Dec: the attachments are Picatinny, so they should fit other weapons too, without custom versions per gun.
