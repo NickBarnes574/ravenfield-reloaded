@@ -100,7 +100,7 @@ namespace RavenfieldController
             var body = Empty("body", root, new Vector3(0f, -Ground, 0f)); var near = new List<Renderer>(); var far = new List<Renderer>(); Transform turn = null, top = null, gun = null, launcher = null;
             if (small)
             {
-                Benches(s, v, at); OnTracks(s, v); main = s.MainGun != null ? SmallTurret(s, v, v.seats[0], at, near, far) : null; if (main != null) { turn = main.bearingTransform; top = turn.Find("Reloaded turret"); gun = main.pitchTransform.Find("Reloaded gun"); launcher = top.Find("Reloaded launcher"); }
+                Benches(s, v, at); OnTracks(s, v); main = s.MainGun != null ? SmallTurret(s, v, v.seats[0], at, near, far) : null; if (main != null) { turn = main.bearingTransform; top = turn.Find("Reloaded turret"); gun = main.pitchTransform.Find("Reloaded gun"); launcher = top.Find("Reloaded launcher"); if (s.OpenTurret) InTurret(s, v, turn, at); }
             }
             else
             {
@@ -340,7 +340,7 @@ namespace RavenfieldController
     {
         MountedStabilizedTurret main, missile;
         Transform top, hatch, head, barrel; MeshFilter[] tracks; Transform[][] wheels; GameObject[] glass, skirts; Mesh[] links; Transform launcher; float raised; ParticleSystem ammoFire; readonly GameObject[] lying = new GameObject[2]; readonly float[] run = new float[2]; readonly int[] shown = { 0, 0 };
-        Renderer[] roofGun = new Renderer[0]; bool roofHidden; float open, alertAt = -100f, recoil, ammoOut; int had; Actor roofMan; AiActorController ai;
+        Renderer[] roofGun = new Renderer[0]; bool roofHidden; float open, alertAt = -100f, recoil, ammoOut; int had; Actor roofMan, gunMan; float spin, turned, firedAt = -9f; AiActorController ai;
 
         void Awake()
         {
@@ -403,6 +403,7 @@ namespace RavenfieldController
                 case VehiclePart.Fuel: FireAt(s.FuelFire); Light(info); break;
                 case VehiclePart.Ammo: if (s.TurretFlies) { v.Die(info); return; } Blow(); break;
                 case VehiclePart.Window: glass[window].GetComponent<MeshFilter>().sharedMesh = OwnVehicles.Piece(s, "glass" + window + "x"); break;
+                case VehiclePart.Gunner: if (s.OpenTurret && v.seats[0].IsOccupied()) { gunMan = null; Kill(v.seats[0], info); } break;      // he is really there
                 case VehiclePart.Commander: if (s.RoofGunMount != null && v.seats[1].IsOccupied()) { roofMan = null; Kill(v.seats[1], info); } break;
             }
             if (State.Men == 0) { roofMan = null; for (int i = 0; i < v.seats.Count; i++) if (v.seats[i].IsOccupied() && (!s.Carrier || i == 0 || i == 1 && s.RoofGunMount != null)) Kill(v.seats[i], info); }      // the soldiers in a carrier's back are not its crew
@@ -437,6 +438,12 @@ namespace RavenfieldController
         {
             float now = Time.time; bool stands = Stands, mechanic = now - MechanicAt < 3f;
             if (v.HasDriver()) State.Taken(); var d = v.HasDriver() ? v.Driver() : null; if (ai == null || d == null || ai.actor != d) ai = d != null ? d.controller as AiActorController : null;
+            // Who sits in an open turret is the gunner: shot over its wall, the next one needs a moment. And he gets out beside the hull, wherever the turret points.
+            if (s.OpenTurret)
+            {
+                var x = v.seats[0]; if (gunMan != null && !x.IsOccupied() && gunMan.dead) { string say = State.Break(VehiclePart.Gunner, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " in the open turret"); } if (x.occupant != null && gunMan == null && State.Men == 1) State.Men = 2; gunMan = x.occupant;      // whoever gets in is its next gunner
+                x.exitOffset = Quaternion.Inverse(Quaternion.Euler(0f, Yaw, 0f)) * new Vector3(-(s.Wide / 2f + .7f), .9f - s.Seats[0].Y, 0f);
+            }
             // Whoever stands at the gun on the roof is the commander.
             var man = s.RoofGunMount != null ? v.seats[1].occupant : null; if (roofMan != null && man == null && roofMan.dead) { string say = State.Break(VehiclePart.Commander, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " at the gun on the roof"); } roofMan = man;
 
@@ -476,6 +483,12 @@ namespace RavenfieldController
             if (ai.squad != null && (ai.slowTargetDetection || !ai.IsAlert())) ai.squad.SetAlert(); setTarget.Invoke(ai, new object[] { who });
             if (seen != best) { seen = best; Plugin.Log.LogInfo("[Vehicles] " + v.name + "'s radar finds " + best.name + " at " + near.ToString("0") + " m, target " + ai.HasSpottedTarget()); }
         }
+        // For its own sight: how far the aircraft is that the dish is pointed at, and how it moves; 0 = none there, or the radar is broken.
+        internal float Ranged(Vector3 from, Vector3 way, out Vector3 moves)
+        {
+            moves = Vector3.zero; if (!s.Radar || State.Radar) return 0f; float best = LeadSight.Within, far = 0f; RaycastHit h;
+            foreach (var x in ActorManager.instance.vehicles) { if (x == null || x == v || x.dead || !x.IsAircraft()) continue; var to = x.transform.position - from; float off = Vector3.Angle(way, to); if (off >= best || to.magnitude > AntiAirRadar.Reach || Physics.Linecast(from, x.transform.position, out h, Walls)) continue; best = off; far = to.magnitude; moves = x.Velocity(); } return far;
+        }
         const int Walls = 8388609;      // what the game's soldiers can't see through
         // After the game has turned the guns: the gunner's eye looks where they point, from its place on the roof, and the dish follows them up.
         void LateUpdate()
@@ -501,7 +514,10 @@ namespace RavenfieldController
                 foreach (var w in wheels[i]) if (w != null) w.Rotate(speed * dt / (w == wheels[i][wheels[i].Length - 1] ? s.SprocketR : w == wheels[i][wheels[i].Length - 2] ? s.IdlerR : s.WheelR) * Mathf.Rad2Deg, 0f, 0f, Space.Self);
                 int k = (int)Mathf.Repeat(-run[i] / s.Pitch * s.Phases, s.Phases); if (k != shown[i]) { shown[i] = k; tracks[i].sharedMesh = links[k]; }
             }
-            if (main != null) { if (main.ammo < had) recoil = 1f; had = main.ammo; } recoil = Mathf.MoveTowards(recoil, 0f, dt / s.RecoilTime); if (barrel != null) barrel.localPosition = new Vector3(0f, 0f, -s.Recoil * recoil * recoil);
+            if (main != null) { if (main.ammo < had) { recoil = 1f; firedAt = now; } had = main.ammo; } recoil = Mathf.MoveTowards(recoil, 0f, dt / s.RecoilTime); if (barrel != null) barrel.localPosition = new Vector3(0f, 0f, -s.Recoil * recoil * recoil);
+
+            // Six barrels that turn: up to speed at once, slowly to a stop (as MountedFlak).
+            if (barrel != null && s.MainGun != null && s.MainGun.Spin > 0f) { bool fires = now - firedAt < .15f; spin = Mathf.MoveTowards(spin, fires ? s.MainGun.Spin : 0f, dt * s.MainGun.Spin * (fires ? 4f : .8f)); if (spin > 0f) { turned = Mathf.Repeat(turned + spin * dt, 360f); barrel.localRotation = Quaternion.Euler(0f, 0f, turned); } }
 
             // While nothing is going on the driver looks out of his hatch. In your own tank, and once anybody is alert, it is shut.
             bool calm = ai != null && now - alertAt > 25f && !ai.IsAlert() && !ai.HasTarget() && State.Men > 0 && now >= State.DriverAt && !Mine; float want = calm ? 1f : 0f;

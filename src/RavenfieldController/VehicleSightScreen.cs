@@ -13,7 +13,7 @@ namespace RavenfieldController
         public SightStyle Style; public float Raised, Fov = 60f, Speed = 400f, Gravity = 1f, Loaded = 1f, Range, Since = 99f, Turret, Screen = 1f;      // Screen: how strong the tube's look is
         public int Lit;                             // which of Style.Names is on
         public bool Straight, Hull, Plates, Hud;    // Plates: the gun's name and the hull, when no HUD shows them; Hud: its compass and panels are there, so words keep clear of them
-        public string Gun = "", State = ""; public float[] Land; public Vector2 Off;      // Off: the barrel doesn't point quite at the middle
+        public string Gun = "", State = ""; public float[] Land; public Vector2 Off, Lead;      // Off: the barrel doesn't point quite at the middle. Lead: the mark that leads by itself, thousandths from there
     }
     internal sealed class PilotFacts
     {
@@ -73,22 +73,22 @@ namespace RavenfieldController
         }
         static void Show(Component g, bool on) { if (g.gameObject.activeSelf != on) g.gameObject.SetActive(on); }
 
-        static void Kind(bool sight)
+        static void Kind(bool sight, bool open = false)      // open: a gunner without an eyepiece, whose mark moves by itself
         {
             Build(); if (!root.activeSelf) root.SetActive(true);
-            foreach (var g in new Component[] { worn, around, shade, range, gun, state }) Show(g, sight); foreach (var g in new Component[] { lines, band, smoke, dust }) if (!sight) Show(g, false);
+            foreach (var g in new Component[] { worn, around, shade }) Show(g, sight && !open); foreach (var g in new Component[] { range, gun, state }) Show(g, sight); foreach (var g in new Component[] { lines, band, smoke, dust }) if (!sight) Show(g, false);
             foreach (var w in new[] { speed, kmh, height, metres, flares, ammo, dist }) { var l = w.GetComponent<GlowText>(); if (l.enabled == sight) { l.enabled = !sight; w.GetComponent<Shadow>().enabled = sight; } }      // the pilots' words shine as their symbols do
-            if (sight) { pane = null; foreach (var g in new Component[] { speed, kmh, height, metres, flares, ammo, dist }) Show(g, false); Show(drift, false); marks.rectTransform.anchoredPosition = Vector2.zero; }
+            if (sight) { pane = null; foreach (var g in new Component[] { speed, kmh, height, metres, flares, ammo, dist }) Show(g, false); if (!open) Show(drift, false); marks.rectTransform.anchoredPosition = Vector2.zero; }
         }
 
         public static void Gunner(GunnerFacts f)
         {
-            Kind(true); float u = ScopeGraphic.Radius, px = 1f / u, aspect = Screen.width / (float)Screen.height, k = M.Lean(f.Raised), wide = M.Stretch(f.Style.Glass, aspect); bool round = f.Style.Glass == SightGlass.Round, tube = f.Style.Tube && f.Screen > 0f;
+            Kind(true, f.Style.Open); float u = ScopeGraphic.Radius, px = 1f / u, aspect = Screen.width / (float)Screen.height, k = M.Lean(f.Raised), wide = M.Stretch(f.Style.Glass, aspect); bool round = f.Style.Glass == SightGlass.Round, tube = f.Style.Tube && f.Screen > 0f;
             float w = M.HalfWide(f.Style.Glass) * wide, h = M.HalfHigh(f.Style.Glass), r = Mathf.Min(f.Style.Corner > 0f ? f.Style.Corner : M.Corner(f.Style.Glass), h);
             string lay = f.Style.Id + "|" + Screen.width + "x" + Screen.height + "|" + f.Screen.ToString("0.00");
             if (lay != laid)
             {
-                laid = lay; builtMarks = null; var t = Glyphs.Resource("art.sight-" + f.Style.Id + ".png"); around.texture = t; around.enabled = t != null;
+                laid = lay; builtMarks = null; held = null; var t = f.Style.Open ? null : Glyphs.Resource("art.sight-" + f.Style.Id + ".png"); around.texture = t; around.enabled = t != null;
                 if (t != null) { float over = round ? Mathf.Max(1f, aspect / 2.3f) : 1f; around.uvRect = new Rect(0.5f - over / 2f, 0f, over, 1f); glass.sizeDelta = new Vector2(t.width * wide * over, t.height) * (u / M.PicturePixels); }      // wider screens than 21:9: its dark edge goes on
                 worn.Set(M.Worn(f.Style.Glass, w, h, f.Style.Dirt)); shade.Set(M.Shade(f.Style.Glass, w, h, r)); if (tube) lines.Set(M.Lines(w * M.Near, h * M.Near, r, px, Mathf.Min(1.5f, f.Screen)));
                 smoke.SetVerticesDirty(); dust.SetVerticesDirty();
@@ -101,10 +101,14 @@ namespace RavenfieldController
             string key = lay + "|" + f.Fov.ToString("0.0") + "|" + (f.Loaded * 90f).ToString("0") + "|" + f.Straight + plates + f.Hud + f.Hull + "|" + (f.Land != null ? (f.Land[0] * u).ToString("0") + "," + (f.Land[1] * u).ToString("0") : "") + "|" + f.Speed.ToString("0") + "|" + (plates ? f.Turret.ToString("0") + ((f.State.Length > 8 || f.Gun.Length > 6)) : "") + f.Off.ToString("0.000");
             if (key != builtMarks)
             {
-                builtMarks = key; held = null; var p = new ScopePicture { Soft = px }; p.Line(-half, wordY, half, wordY, 0.055f, M.Dark, 0.55f); p.Line(-0.13f, rangeY, 0.13f, rangeY, 0.055f, M.Dark, 0.55f);
+                builtMarks = key; if (!f.Style.Open) held = null; var p = new ScopePicture { Soft = px }; p.Line(-half, wordY, half, wordY, 0.055f, M.Dark, 0.55f); p.Line(-0.13f, rangeY, 0.13f, rangeY, 0.055f, M.Dark, 0.55f);
                 if (plates) { p.Line(-side - 0.035f, -low, -side + ((f.State.Length > 8 || f.Gun.Length > 6) ? 0.31f : 0.23f), -low, 0.10f, M.Dark, 0.55f); if (f.Hull) M.Hull(p, side - 0.06f - (round ? 0.04f : 0f), -low + 0.02f, 0.075f, f.Turret); }
-                var m = f.Style.Lead ? M.Flak(px, ScopeModel.Mil(f.Fov), f.Speed, f.Loaded) : M.Gunner(px, ScopeModel.Mil(f.Fov), f.Speed, f.Gravity, f.Loaded, f.Straight, f.Land == null ? null : new[] { f.Land[0] - f.Off.x, f.Land[1] - f.Off.y });
+                var m = f.Style.Open ? M.Bore(px) : f.Style.Lead ? M.Flak(px, ScopeModel.Mil(f.Fov), f.Speed, f.Loaded) : M.Gunner(px, ScopeModel.Mil(f.Fov), f.Speed, f.Gravity, f.Loaded, f.Straight, f.Land == null ? null : new[] { f.Land[0] - f.Off.x, f.Land[1] - f.Off.y });
                 int n = p.Points.Count; foreach (var q in m.Points) { var t = q; t.X += f.Off.x; t.Y += f.Off.y; p.Points.Add(t); } foreach (int i in m.Triangles) p.Triangles.Add(i + n); marks.Set(p);
+            }
+            if (f.Style.Open)      // its mesh is built again only when the ring's size or the loading changes; otherwise it is only moved
+            {
+                float mil = ScopeModel.Mil(f.Fov), ring = Mathf.Round(M.Diamonds(f.Range, mil) * u) / u; if (!Held(px, ring, Mathf.Floor(f.Loaded * 6f))) drift.Set(M.Gyro(px, ring, f.Loaded)); Show(drift, true); drift.rectTransform.anchoredPosition = (f.Off + f.Lead * mil) * u;
             }
             for (int i = 0; i < steps.Length; i++) { if (i >= names.Length) { Show(steps[i], false); continue; } Say(steps[i], names[i], (i - (names.Length - 1) / 2f) * 0.26f, wordY, 0.075f, 0, i == f.Lit ? Bright : Calm); }
             Say(range, said, 0f, rangeY, 0.085f, 0, Bright); Say(gun, plates ? f.Gun : null, -side, -low + 0.045f, 0.075f, -1, Bright); Say(state, plates ? f.State : null, -side, -low - 0.045f, 0.06f, -1, Small);

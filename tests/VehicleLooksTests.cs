@@ -31,6 +31,7 @@ static class VehicleLooksTests
         check("the enemy's transport helicopter is the Mi-17, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Single() == VehicleSpec.Mi17 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
         check("the enemy's small boat is the BL-680, yours stays the game's", VehicleLooks.For("Rhib", false, false)[0] == VehicleSpec.Bl680 && VehicleLooks.For("Rhib", true, false).Length == 0 && VehicleLooks.Icon(VehicleSpec.Bl680) == "vehicle-patrol-boat");
         check("finer icons", VehicleLooks.Icon(VehicleSpec.Bradley) == "vehicle-ifv" && VehicleLooks.Icon(VehicleSpec.M113) == "vehicle-apc" && VehicleLooks.Icon(VehicleSpec.Ural) == "vehicle-transport-truck" && VehicleLooks.Icon(VehicleSpec.Jeep) == "vehicle-jeep" && VehicleLooks.Icon(VehicleSpec.JeepGun) == "vehicle-armed-jeep");
+        check("the M163 only stands where a map asks for it", VehicleLooks.Kind(VehicleSpec.M163) == "Apc" && !kinds.Any(k => VehicleLooks.For(k, true, true).Concat(VehicleLooks.For(k, false, true)).Contains(VehicleSpec.M163)));
         check("the Shilka only stands where a map asks for it", VehicleLooks.Kind(VehicleSpec.Shilka) == "Apc" && !kinds.Any(k => VehicleLooks.For(k, true, true).Concat(VehicleLooks.For(k, false, true)).Contains(VehicleSpec.Shilka)));
         Console.WriteLine("vehicle looks: " + (n - failed) + "/" + n); return failed;
     }

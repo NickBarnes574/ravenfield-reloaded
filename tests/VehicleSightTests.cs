@@ -23,7 +23,7 @@ static class VehicleSightTests
         True(all.Where(s => s.Tube).Select(s => s.Id).SequenceEqual(new[] { "abrams" }), "only the Abrams has the old screen"); True(SightStyle.Of(null).Id == "abrams" && SightStyle.Of("nothing").Id == "abrams", "the game's own vehicles");
         foreach (var s in all)
         {
-            True(File.Exists(Path.Combine(src, "..", "..", "assets", "art", "sight-" + s.Id + ".png")), s.Id + " has a picture"); True(s.Names.Length == s.Choices + 1 && s.Names[0] == "1X" && s.Names.Length <= 5, s.Id + " names"); for (int i = 1; i < s.Steps.Length; i++) True(s.Steps[i] > s.Steps[i - 1], s.Id + " steps rise");
+            True(s.Open != File.Exists(Path.Combine(src, "..", "..", "assets", "art", "sight-" + s.Id + ".png")), s.Id + " has a picture, or none around an open one"); True(s.Names.Length == s.Choices + 1 && s.Names[0] == "1X" && s.Names.Length <= 5, s.Id + " names"); for (int i = 1; i < s.Steps.Length; i++) True(s.Steps[i] > s.Steps[i - 1], s.Id + " steps rise");
             True(!s.Heat || s.IsHeat(s.Choices - 1) && s.Zoom(s.Choices - 1) == s.Steps[s.Steps.Length - 1] && !s.IsHeat(0), s.Id + " heat is the last step");
         }
         // A camera that can't draw is found before it crashes the game: the BTR-80's had an empty picture.
@@ -56,6 +56,12 @@ static class VehicleSightTests
         // The Shilka's rings: twice as fast, twice the lead; they fit its glass at both steps.
         float mil2 = ScopeModel.Mil(30f), mil5 = ScopeModel.Mil(12f); Near(2f, M.LeadRing(50f, 970f, mil2) / M.LeadRing(25f, 970f, mil2), 0.001f, "lead"); Near(51.5f, AntiAirRadar.Lead(50f, 970f), 0.1f, "50 m/s, thousandths"); True(AntiAirRadar.Lead(50f, 0f) == 0f, "no speed, no lead");
         foreach (float l in new[] { 0f, 0.4f, 1f }) foreach (float z in new[] { mil2, mil5 }) { var fl = M.Flak(0.002f, z, 970f, l); Sound(fl, "lead rings " + l); True(fl.Points.All(q => Math.Sqrt(q.X * q.X + q.Y * q.Y) < M.HoleRound), "lead rings inside the glass"); } True(all.Where(s => s.Lead).Select(s => s.Id).SequenceEqual(new[] { "shilka" }), "only the Shilka leads aircraft");
+
+        // The M163's leads by itself: the mark falls behind the barrels by as much as the aircraft flies on while the shell is under way, and only by the shell's drop on one that hangs still.
+        True(all.Where(s => s.Open).Select(s => s.Id).SequenceEqual(new[] { "m163" }), "only the M163 has an open sight"); float lx, ly; LeadSight.Mark(0f, 0f, 300f, 1030f, 1f, out lx, out ly); Near(0f, lx, 0f, "a still one"); Near(-M.Drop(300f, 1030f, 1f), ly, 0.001f, "only the drop");
+        LeadSight.Mark(50f / 300f * 1000f, 0f, 300f, 1030f, 0f, out lx, out ly); Near(-AntiAirRadar.Lead(50f, 1030f), lx, 0.1f, "50 m/s across at 300 m: as the Shilka's ring has it"); float fx; LeadSight.Mark(50f / 500f * 1000f, 0f, 500f, 1030f, 0f, out fx, out ly); Near(lx, fx, 0.1f, "the same at 500 m");
+        LeadSight.Mark(9000f, -9000f, 600f, 1030f, 0f, out lx, out ly); Near(LeadSight.Most, (float)Math.Sqrt(lx * lx + ly * ly), 0.1f, "never out of sight"); True(lx < 0f && ly > 0f, "behind the barrels"); LeadSight.Mark(500f, 500f, 0f, 1030f, 1f, out lx, out ly); True(lx == 0f && ly == 0f, "no distance, no lead");
+        foreach (float z in new[] { ScopeModel.Mil(60f), mil2 }) { True(M.Diamonds(100f, z) >= M.Diamonds(300f, z) && M.Diamonds(300f, z) >= M.Diamonds(600f, z) && M.Diamonds(20f, z) <= M.DiamondsMost && M.Diamonds(0f, z) == M.Plain, "the nearer the wider"); foreach (float l in new[] { 0f, 0.4f, 1f }) Sound(M.Gyro(0.002f, M.Diamonds(150f, z), l), "diamonds " + l); } Sound(M.Bore(0.002f), "barrels");
 
         // The horizon: level flight has it in the middle, and looking away it is where it is.
         var pane = new[] { -0.4f, -0.5f, 0.4f, 0.2f }; True(M.Beside(pane, 0f, 0.3f, -0.9f, -0.6f) == 0f, "message under the glass stays"); float aside = M.Beside(pane, 0f, 0.3f, -0.6f, -0.45f); True(aside + 0.3f < -0.4f, "message beside the glass"); True(M.Beside(pane, 0.2f, 0.3f, -0.6f, -0.45f) - 0.3f > 0.4f, "the nearer side");

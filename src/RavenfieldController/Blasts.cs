@@ -53,7 +53,7 @@ namespace RavenfieldController
         static bool Soft(Vehicle v, int team)
         {
             if (v.dead || !v.gameObject.activeInHierarchy) return false;
-            bool open = v.seats.Count > 0 && v.seats[0] != null && !v.seats[0].enclosed;
+            bool open = v.seats.Count > 0 && v.seats[0] != null && !v.seats[0].enclosed; var ours = OwnVehicles.SpecOf(v); if (ours != null && ours.OpenTurret) open = false;      // armor, though its gunner sits in the open
             if (!BlastModel.Light(v.IsDamagedByRating(Vehicle.ArmorRating.SmallArms), v.IsDamagedByRating(Vehicle.ArmorRating.HeavyArms), open)) return false;
             foreach (var s in v.seats) if (s != null && s.IsOccupied() && Spared(s.occupant, team)) return false;
             return true;
