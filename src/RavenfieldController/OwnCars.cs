@@ -114,6 +114,8 @@ namespace RavenfieldController
         {
             seat.transform.SetParent(v.transform, false); seat.transform.position = at(s.RoofGunner); seat.transform.rotation = Quaternion.identity; Beside(s, seat);
             foreach (var t in new[] { rig != seat.transform && rig != v.transform ? rig : null, idle, aim }) if (t != null) { t.SetParent(w.pitchTransform, false); t.position = at(s.Sight); t.rotation = Quaternion.identity; }
+            // What he sees is this camera, aiming or not. It sits beside the muzzle (Sight), so the barrel isn't in the picture.
+            if (seat.camera != null) { w.aimCamera = seat.camera; seat.camera.nearClipPlane = .1f; foreach (var x in seat.camera.GetComponents<PlayerRecoilCamera>()) UnityEngine.Object.DestroyImmediate(x); }
             var yoke = Mounts.Find(w.bearingTransform, "Reloaded head"); if (yoke != null) yoke.gameObject.SetActive(false);      // the mount is ours
         }
         const float Rest = .902f;      // how much of a spring and its wheel is left under the car's weight: 9.81 over four springs of 25

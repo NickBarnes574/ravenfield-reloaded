@@ -40,10 +40,12 @@ namespace RavenfieldController
             s = a.seat; c = me.GetActiveCamera(); w = s.activeWeapon; if (c == null || c == s.thirdPersonCamera || s.vehicle is Airplane) return View.None;
             if (s.vehicle is Helicopter && s.IsDriverSeat()) return c == s.camera ? View.Pilot : View.None;
             if (w == null || !SeatCaps.IsWeapon(w) || !(w is MountedStabilizedTurret || w is MountedTurret || w is TankTurret) || c != w.aimCamera && c != w.overrideCamera && c != s.camera) return View.None;
-            bool mounted = Mounts.SpecOf(w) != null, looks = c == w.aimCamera || c == w.overrideCamera;
+            bool mounted = Mounts.SpecOf(w) != null && !Remote(s), looks = c == w.aimCamera || c == w.overrideCamera;
             if (!mounted && looks && (s.enclosed || ScreenHud(s))) return View.Gunner;
             return s.enclosed && OwnNose.On(s) == null ? View.None : View.Open;      // a gunner under glass with a gun at the nose looks out past it: his crosshair, as at an open gun
         }
+        // One of our mounted guns, but on the roof over a gunner who sits inside (Stryker): a sight, not an open gun.
+        static bool Remote(Seat s) { if (!s.enclosed) return false; var own = s.vehicle.GetComponent<OwnParts>(); var spec = own != null ? VehicleSpec.Of(own.Id) : null; return spec != null && spec.Below; }
         static bool ScreenHud(Seat s) { if (s.hud == null) return false; foreach (var q in s.hud.GetComponentsInChildren<Canvas>(true)) if (q.renderMode != RenderMode.WorldSpace) return true; return false; }
 
         // Every frame after the game's cameras and Extras (Plugin.LateUpdate).

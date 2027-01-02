@@ -22,7 +22,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/m113.bin`, `mtlb.bin` | `expap.py m113` or `mtlb` from `m113.py`, `mtlb.py` on `carrier.py`, same folder, then `fixap.py` |
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
-| `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
+| `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
 | `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
 | `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
 | `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
@@ -175,7 +175,7 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 4. Its side and kind in `OwnVehicles.For`, and the game's vehicle it replaces in `KindOf`.
 5. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>` (the list of cars is in `GunLab.cs`).
 
-More for a car behind armor (all in `VehicleApcs.cs`): `Doors` (which seats each serves, the box to point at, where they get out), `Below` (the gunner sits in the hull under a roof gun), `Plates` (stopped rounds do nothing, nobody inside shoots out), `StopsHeavy` (a .50 stops at the first thing it meets), `Tires` (rifle bullets a wheel takes), `Mass` and `Steady` (against tipping over), `Rear` and `RearOpens` with the piece `rear0` for a ramp. A new `Seats` line needs a door for everyone, and the tests check it.
+More for a car behind armor (all in `VehicleApcs.cs`): `Doors` (which seats each serves, the box to point at, where they get out), `Below` (the gunner sits in the hull under a roof gun and looks through `Sight`, which moves with the gun and lies beside its muzzle so that the barrel stays out of the picture), `Plates` (stopped rounds do nothing, nobody inside shoots out), `StopsHeavy` (a .50 stops at the first thing it meets), `Tires` (rifle bullets a wheel takes), `Mass` and `Steady` (against tipping over), `Rear` and `RearOpens` with the piece `rear0` for a ramp. The driver looks out through the front, which isn't drawn from behind: his eye is .85 m over and .2 m before his seat, and the undersides of hatches and louvres there have to come off the model. The roof over a seat must be a thin box, not the top of a solid block, or `SeatRoom` makes him small. A new `Seats` line needs a door for everyone, and the tests check it.
 
 A car without a gun is used by the Willys. More than two axles (Ural), more seats than the jeep's four and turned seats (both trucks) have never run in the game.
 
