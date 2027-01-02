@@ -58,6 +58,8 @@ namespace RavenfieldController
 
         // Pages: a category's root page has the category's name; sub-pages are "<CATEGORY>/<NAME>".
         public const string CameraTypes = "CAMERA/VEHICLE TYPE TUNING", CameraOverrides = "CAMERA/INDIVIDUAL VEHICLE OVERRIDES", ControlsLayout = "CONTROLS/BUTTON LAYOUT";
+        // Menu rebuild step 1 (Nick 2 Jan 2027): these two opened the game's own options screen before.
+        public const string KeyBinds = "CONTROLS/KEY BINDINGS", ScreenSizes = "GRAPHICS/RESOLUTION";
         public static string Parent(string page) { int i = page.LastIndexOf('/'); return i < 0 ? null : page.Substring(0, i); }
         public static string Title(string page) { int i = page.LastIndexOf('/'); return i < 0 ? page : page.Substring(i + 1); }
         public static string Crumb(string page) => page.Replace("/", "  ›  ");
@@ -113,7 +115,7 @@ namespace RavenfieldController
             { "game.dropdown.AudioMix", "How sound is mixed for your speakers or headphones. Applied when you press Apply." },
             { "game.dropdown.AudioVoiceCount", "How many sounds can play at once. Lower helps slow computers; higher keeps distant sounds in big battles." },
             { "game.dropdown.Quality", "Unity quality level: shadows, textures and effects together. Can only change in the menu." },
-            { "game.toggle.FullScreen", "Full screen or a window. Can only change in the menu. Resolution is on the game's own screen (route below)." },
+            { "game.toggle.FullScreen", "Full screen or a window. Can only change in the menu. Resolution has its own list below." },
             { "game.toggle.VSync", "Syncs frames to your display to stop tearing. Can add a little input delay." },
             { "game.dropdown.DrawDistance", "How far away the world is drawn." },
             { "game.toggle.HDR", "High dynamic range lighting." },
@@ -214,7 +216,7 @@ namespace RavenfieldController
                     S("game.toggle.ToggleAim", "Toggle aim (keyboard & mouse)"),
                     S("game.toggle.ToggleCrouch", "Toggle crouch (keyboard & mouse)"),
                     S("game.toggle.ToggleSprint", "Toggle sprint (keyboard & mouse)"),
-                    Sp("KeyBindings", "Key bindings"),
+                    R(KeyBinds, "Key bindings"),
                     H("BUTTON REFERENCE"),
                     R(ControlsLayout, "Button layout"),
                 };
@@ -329,7 +331,7 @@ namespace RavenfieldController
                     S("game.toggle.FullScreen", "Full screen"),
                     S("game.toggle.VSync", "V-Sync"),
                     S("game.dropdown.DrawDistance", "Draw distance"),
-                    Sp("Resolution", "Resolution"),
+                    R(ScreenSizes, "Resolution"),
                     S("Interface.EdgeSmoothing", "Smooth edges (MSAA)"),
                     S("Interface.LongShadows", "Long shadows on our own maps"),
                     S("Interface.LowPolyEffects", "Low-poly explosions and smoke"),
@@ -397,6 +399,8 @@ namespace RavenfieldController
                     H("RESET"),
                     Sp("ResetAll", "Reset all preferences"),
                 };
+                case KeyBinds: return new List<PageItem> { Sp("KeyRows") };
+                case ScreenSizes: return new List<PageItem> { Sp("SizeRows") };
                 case ControlsLayout: return new List<PageItem> { Sp("LayoutShowing", "Showing") };
                 case Camera: return new List<PageItem>
                 {
@@ -424,7 +428,7 @@ namespace RavenfieldController
             return new List<PageItem>();
         }
 
-        public static readonly string[] AllPages = { Gameplay, Controls, ControlsLayout, Camera, CameraTypes, CameraOverrides, Hud, Graphics, Audio, Support };
+        public static readonly string[] AllPages = { Gameplay, Controls, KeyBinds, ControlsLayout, Camera, CameraTypes, CameraOverrides, Hud, Graphics, ScreenSizes, Audio, Support };
 
         // Every setting id the pilot pages name (type rows are added by the CameraTypeRows special).
         public static HashSet<string> PilotIds()

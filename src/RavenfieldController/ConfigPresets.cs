@@ -51,7 +51,7 @@ namespace RavenfieldController
             var save = Kit.Child("Save", right.transform);
             Kit.Fill(save, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 22), new Vector2(-22, 92));
             var sv = save.AddComponent<VerticalLayoutGroup>(); sv.childControlWidth = true; sv.childControlHeight = true; sv.childForceExpandHeight = true;
-            Kit.Button(save.transform, "SAVE CURRENT SETUP AS A PRESET", Kit.Style.Secondary, () => ArmiesScreen.SaveCurrent(), 300);
+            Kit.Button(save.transform, "SAVE CURRENT SETUP AS A PRESET", Kit.Style.Secondary, () => ArmiesScreen.SaveCurrent(Reload), 300);
         }
 
         // onApplied: refresh the screen underneath (ARMIES) after a preset was applied.
