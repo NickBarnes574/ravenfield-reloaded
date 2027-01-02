@@ -247,7 +247,7 @@ namespace RavenfieldController
         void LateUpdate()
         {
             if (inside == null && looked) return; if (!looked) { looked = true; var t = body.Find("Reloaded inside"); inside = t != null ? t.gameObject : null; t = body.Find("Reloaded cabin"); cabin = t != null ? t.gameObject : null; if (inside == null) return; }
-            var a = LocalPlayer.actor; var me = LocalPlayer.controller; var x = a != null && me != null && !a.dead && !v.dead ? a.seat : null; bool see = x != null && x.vehicle == v && !me.UseThirdPersonVehicleCamera(); if (see) { var eye = me.GetActiveCamera(); see = eye != null && eye.transform.IsChildOf(transform); }
+            bool see = ClearGlass.LooksOut(v); if (see) { var eye = LocalPlayer.controller.GetActiveCamera(); see = eye != null && eye.transform.IsChildOf(transform); }
             if (inside.activeSelf == see) return; inside.SetActive(see); if (cabin != null) cabin.SetActive(!see);
         }
         void Update()

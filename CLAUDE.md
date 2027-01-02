@@ -9,7 +9,7 @@ run pure tests with `./tests/run.sh`, package with `./package.sh <game dir>`.
   Manually verified in game / Automated-test verified / Untested. Compiling is not in-game verification.
 - Mouse and keyboard must keep working on every screen. No flash of stock-style menus.
 - Keep game-state reading (facts/adapters, pure models with tests) separate from presentation.
-- New `[HarmonyPatch]` classes must be added to `Plugin.cs` PatchAll. The compiler is mcs: no local functions.
+- New `[HarmonyPatch]` classes must be added to `Plugin.cs` PatchAll. The compiler is mcs: no local functions, no `AccessTools.FieldRef` (crashes the game).
 - US spelling ("Favorite").
 
 ## UI development (design system)

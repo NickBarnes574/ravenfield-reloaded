@@ -5,6 +5,8 @@ set -e
 cd "$(dirname "$0")/.."
 CORE="${1:-${BEPINEX_CORE:-/mnt/project-files/ravenfield-mod/game-refs/BepInExCore}}"
 UNITY="$CORE/../Managed/UnityEngine.CoreModule.dll"
+# mcs never reads through the reference a FieldRef returns: the game dies without an error (0.85.20.569).
+if grep -rnE 'FieldRefAccess *[<(]' src; then echo "FAIL: use AccessTools.Field and GetValue instead of a FieldRef"; exit 1; fi
 mkdir -p build/tests
 cp "$CORE"/*.dll build/tests/
 [ -f "$UNITY" ] && cp "$UNITY" build/tests/
