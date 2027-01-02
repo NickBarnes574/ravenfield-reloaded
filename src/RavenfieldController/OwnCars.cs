@@ -63,7 +63,7 @@ namespace RavenfieldController
             var list = seats.Take(s.Seats.Length).ToList(); if (gun) list.Insert(1, v.seats[1]); v.seats = list; var wheel = root.Find("Steering_Wheel"); if (wheel != null)
             {
                 // Ours turns with it, and the driver's hands are on our rim: the game's leans 45 degrees and is .227 m wide from the middle.
-                wheel.position = at(s.Steering); wheel.localRotation = Quaternion.Euler(-s.SteerTilt, 180f, 0f); var rim = Hang(s, "steer", wheel, Vector3.zero); if (rim != null) { rim.transform.rotation = Quaternion.identity; near.Add(rim); }
+                wheel.position = at(s.Steering); var turns = wheel.GetComponent<SteeringWheel>(); if (turns != null && DriverView.Has(s)) turns.maxRotation = DriverView.Turn; wheel.localRotation = Quaternion.Euler(-s.SteerTilt, 180f, 0f); var rim = Hang(s, "steer", wheel, Vector3.zero); if (rim != null) { rim.transform.rotation = Quaternion.identity; near.Add(rim); }
                 foreach (var h in new[] { v.seats[0].handTargetL, v.seats[0].handTargetR }) if (h != null && h.parent == wheel) { var p = h.localPosition; float k = s.SteerRim / VehicleSpec.RimUsual; var along = Quaternion.Euler(0f, 0f, DriverView.Has(s) ? (p.x > 0f ? DriverView.HandsAt : 180f - DriverView.HandsAt) - Mathf.Atan2(p.y, p.x) * Mathf.Rad2Deg : 0f); h.localPosition = along * new Vector3(p.x * k, p.y * k, p.z); h.localRotation = along * h.localRotation; }      // further up the rim, where he sees them
             }
 
