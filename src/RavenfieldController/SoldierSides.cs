@@ -69,8 +69,13 @@ namespace RavenfieldController
 
         public static class Patches
         {
-            [HarmonyPostfix, HarmonyPatch(typeof(InstantActionConfigMenu), "LoadGameConfiguration")]
+            // A finalizer: with the game's own page never opened a preset can stop halfway with an error, after it has changed the soldiers.
+            [HarmonyFinalizer, HarmonyPatch(typeof(InstantActionConfigMenu), "LoadGameConfiguration")]
             static void Preset() { try { if (!Campaign) { Again(); GamePreview.UpdatePreview(); } } catch (Exception e) { Plugin.Log.LogWarning("[Soldiers] preset: " + e.Message); } }
+
+            // The Instant Action page sets the game's own armies the first time it starts up, without a preset.
+            [HarmonyPostfix, HarmonyPatch(typeof(GameInfoContainer), "LoadOfficial")]
+            static void Official(GameInfoContainer __instance) { try { var g = GameManager.instance; if (g != null && ReferenceEquals(g.gameInfo, __instance) && !Campaign) Again(); } catch (Exception e) { Plugin.Log.LogWarning("[Soldiers] armies: " + e.Message); } }
 
             // The game's own skin picker counts as a choice too.
             [HarmonyPostfix, HarmonyPatch(typeof(SkinEntryObject), "Select")]
