@@ -12,11 +12,15 @@ namespace RavenfieldController
         public static void On(string gun, Weapon w)
         {
             var c = CaseModel.For(gun); var all = w.configuration.casingParticles; if (c == null || all == null) return;
-            foreach (var q in all)
+            // The pump gun's shells don't all come from the list: what else on the gun throws a solid thing is a shell too (run of .525: grey ones on the Mossberg).
+            var more = c.Hull ? w.GetComponentsInChildren<ParticleSystem>(true).Where(x => !all.Contains(x) && x.GetComponent<ParticleSystemRenderer>() != null && x.GetComponent<ParticleSystemRenderer>().renderMode == ParticleSystemRenderMode.Mesh).ToArray() : new ParticleSystem[0];
+            if (c.Hull) Plugin.Log.LogInfo("[Guns] shells of the " + gun + ": " + string.Join(", ", all.Concat(more).Where(x => x != null).Select(x => x.name).ToArray()) + (more.Length > 0 ? " (" + more.Length + " not in the game's list)" : ""));
+            foreach (var q in all.Concat(more))
             {
                 var r = q != null ? q.GetComponent<ParticleSystemRenderer>() : null; if (r == null) continue;
                 var main = q.main; var t = q.transform; float scale = main.scalingMode == ParticleSystemScalingMode.Hierarchy ? t.lossyScale.x : main.scalingMode == ParticleSystemScalingMode.Local ? t.localScale.x : 1f;
-                r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = Shape(c); r.sharedMaterial = Paint; main.startSize3D = false; main.startSize = 1f / Mathf.Max(0.01f, Mathf.Abs(scale)); main.startColor = Color.white;      // our sizes are metres
+                r.renderMode = ParticleSystemRenderMode.Mesh; r.SetMeshes(new[] { Shape(c) });      // all of them, a prefab can carry several
+                 r.sharedMaterial = Paint; main.startSize3D = false; main.startSize = 1f / Mathf.Max(0.01f, Mathf.Abs(scale)); main.startColor = Color.white;      // our sizes are metres
             }
         }
 

@@ -1,6 +1,6 @@
 # Our own vehicles
 
-Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day), then the Willys jeep for yours, then the first troop carriers on tracks, the M2 Bradley and the BMP-2. This page is also the recipe for the next ones.
+Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day), then the Willys jeep for yours, then the trucks: the LMTV for your side and the Ural-4320 for the enemy's, then the first troop carriers on tracks, the M2 Bradley and the BMP-2. This page is also the recipe for the next ones.
 
 **Status: Implemented, Built, Automated-test verified (rules, model file). UNTESTED IN GAME.**
 
@@ -18,7 +18,8 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/humvee.bin`, `uaz.bin` | `expcar.py humvee` or `uaz` on `car.py`, same folder, then `fixcar.py` |
 | `assets/weapons/jeep.bin`, `jeepgun.bin` | the Willys jeep without and with a gun. `expjeep.py` from `jeep.py` on `car.py`, same folder, then `fixcar.py` |
 | `assets/weapons/bradley.bin`, `bmp2.bin` | `expifv.py bradley` or `bmp2` from `bradley.py`, `bmp2.py` on `run.py`, same folder, then `fixfaces.py` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun` (`vehicle-<Id>` for the next ones) |
+| `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
@@ -26,7 +27,9 @@ Only on our own maps, in single player, with our guns on. For your side, whateve
 
 The Humvee and the UAZ take the place of the game's jeep with a machine gun (RAZORBACK, `JeepMachineGun`) in the same way, and also in the enemy's convoys and vehicle support and when your squad drives in.
 
-The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on your side; the enemy keeps the game's. The Willys with the M2 on a post has no place of its own, because your side's jeep with a gun is the Humvee: a map asks for it with `OwnVehicles.Named("jeepgun")`.
+The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on your side, the Ural on the enemy's (map spawners, and the cargo vehicle of a convoy). The Willys with the M2 on a post has no place of its own, because your side's jeep with a gun is the Humvee: a map asks for it with `OwnVehicles.Named("jeepgun")`.
+
+The LMTV has no place of its own either: no army's list has a truck. It brings your squad when it is driven in and is too big for one car (one truck instead of two cars), you can call one from the vehicle spawner (LMTV, among the light vehicles), and a map can ask for `OwnVehicles.Named("lmtv")`.
 
 The Bradley (your side) and the BMP-2 (the enemy's) take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
 
@@ -83,6 +86,8 @@ The Humvee (five people, M2 in a ring with plates) and the UAZ (three people, DS
 
 **The Willys jeep** (G-503, plain olive drab as Nick chose, no stars): a rifle goes through all of it, everyone sits in the open, one tank under the driver's seat, 800 health. Two models: windshield up with four people, or folded on the hood with the M2 on a post, the back seat folded and three people (the gunner turns 110 degrees each way). They differ in the gun, the glass and the back seat only (`Willys(gun)` in `VehicleCars.cs`).
 
+**The trucks** (LMTV, olive green, two axles; Ural-4320, green with khaki canvas, three): driver, a passenger and ten on two benches that face each other, no gun, 1,500 health. Look approved by Nick, 2 Jan 2027, with canvas and open beds mixed: every second truck has no canvas (`Cover`). A rifle goes through doors, bed sides, boards and canvas; frame, bed floor, spare wheel and the LMTV's batteries stop it. Engine behind the LMTV's front grille or under the Ural's hood; the LMTV's tank on the right, the Ural's on both sides. A wheel off costs the LMTV half its speed, the Ural a third; with half of them gone it is stuck. A rocket into the side takes one man on the near bench, a tank's shell the one across from him too. Blasts reach everyone. They pull at 75 and 70 % of the game's jeep (`Pull`) and turn at 80 % (`Turning`).
+
 ## On screen
 
 The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
@@ -103,18 +108,18 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 
 ## A new car
 
-1. Model: same space, zero midway between front and rear axle (any place will do for more than two, `Axles` has the numbers). Pieces: `hull` (doors, seats and steering wheel in it), `grilles`, `grilles_burnt`, `glass0`, `glass1` (left, right) and broken `glass0x`, `glass1x`, `wheelL`, `wheelR`, `hubL`, `hubR` (zero in the hub, outer side away from the car), `far_hull` with the wheels in it. If there are any: `turret` (turns with the gun: y from the ground, x and z from `Ring`), `port` (glass in it), `far_turret`, `spare`, and others by name in `Extras`. Under 20,000 triangles near, 1,000 far.
-2. A `VehicleSpec` with `Car = true` in `VehicleCars.cs`, and into `All`. `Axles` front to rear (two to four), `Steered` how many of them steer, `Seats` driver first and without the gunner, `SeatTurn` for benches, `Cabin` for people behind armor, `RoofGunMount = null` for a car without a gun (it is made from the game's plain jeep).
+1. Model: same space, zero midway between front and rear axle (any place will do for more than two, `Axles` has the numbers). Pieces: `hull` (doors, seats and steering wheel in it), `grilles`, `grilles_burnt`, `glass0`, `glass1` (left, right; the trucks have three: front, left, right) and broken `glass0x`, `glass1x`, `wheelL`, `wheelR`, `hubL`, `hubR` (zero in the hub, outer side away from the car), `far_hull` with the wheels in it. If there are any: `turret` (turns with the gun: y from the ground, x and z from `Ring`), `port` (glass in it), `far_turret`, `spare`, `cover` and `far_cover` (canvas, with `Cover = true`; its boxes are called `cover ...`), and others by name in `Extras`. Under 20,000 triangles near, 1,000 far.
+2. A `VehicleSpec` with `Car = true` in `VehicleCars.cs`, and into `All`. `Axles` front to rear (two to four), `Steered` how many of them steer, `Seats` driver first and without the gunner, `SeatTurn` for benches, `Carry` for axles that don't stand evenly around the middle (what part of the weight each has; without it the car leans), `Cabin` for people behind armor, `RoofGunMount = null` for a car without a gun (it is made from the game's plain jeep).
 3. Wheels are numbered left from front to rear, then right. Boxes need these names: `wheel box0`..., `glass0`..., `engine box` (`Pass`, and only the glass thin). `binlookcar.py <car> box` draws them over the model.
 4. Its side and kind in `OwnVehicles.For`, and the game's vehicle it replaces in `KindOf`.
 5. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>` (the list of cars is in `GunLab.cs`).
 
-A car without a gun is used by the Willys. More than two axles, more seats than the jeep's four and turned seats are written but no car uses them yet.
+A car without a gun is used by the Willys. More than two axles (Ural), more seats than the jeep's four and turned seats (both trucks) have never run in the game.
 
 ## Not there yet
 
 - A tank's wheels do not move on their springs; the hull does.
-- A jeep without a gun for the enemy.
+- A light car without a gun for the enemy: his is the Ural.
 - Co-op: needs the breaking sent to the others, so it keeps the game's tank.
 
 ## To check in the game
@@ -128,3 +133,5 @@ A car without a gun is used by the Willys. More than two axles, more seats than 
 - Frame time with three of them in sight.
 - Cars: they stand on their wheels (the lab says 0.73 m), steer, don't tip over; hands on the steering wheel; nobody sticks through roof, doors or the steering wheel; the gunner's feet on the deck, his view over the gun and through the thick glass; clear glass from inside; a missing wheel sinks that corner; the soldiers drive on with three wheels.
 - The Willys: its wheels stand 1.25 m apart and the game's 1.9 m, so watch whether it leans or tips over in turns (the lab says how far); four people in the plain one, the two in the back with their knees clear of the front seats; the M2 clears the folded windshield.
+- The LMTV in the vehicle spawner's list: its picture, the space it needs, where it lands.
+- The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.

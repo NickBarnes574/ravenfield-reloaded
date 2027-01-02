@@ -203,11 +203,18 @@ namespace RavenfieldController
 
         // UX-V01c SPAWN context: every installed vehicle, no slot (nothing is equipped); turrets and locked vehicles
         // stay listed but restricted with the reason (View shows them).
-        public static List<EquipItem> SpawnItems()
+        // own: with our vehicles that take no game vehicle's place, so that nothing else in the list leads to them (the match spawner only: armies and drops keep what they can store).
+        public static List<EquipItem> SpawnItems(bool own = false)
         {
             var fav = VehicleStore.Favorites; var recent = VehicleStore.Recent;
             var items = new List<EquipItem>();
-            foreach (var x in All())
+            var all = All();
+            if (own) foreach (var id in new[] { "lmtv" })
+            {
+                var prefab = OwnVehicles.Named(id); if (prefab == null) continue; var slot = SlotFor(false, (int)VehicleSpawner.VehicleSpawnType.Jeep);
+                all.Add(new Installed { Info = new VehicleInfo(prefab, null) { name = VehicleSpec.Of(id).Name }, MadeFor = slot, Types = new List<VehicleSlotDef> { slot }, Order = all.Count });
+            }
+            foreach (var x in all)
             {
                 var vi = x.Info; string key = Key(vi);
                 var f = Facts(vi, x.MadeFor);
