@@ -152,7 +152,40 @@ namespace RavenfieldController
             TurretY = 1.5f, TrackTop = .74f, TrackIn = 1.05f, Zones = AbramsZones(), Boxes = AbramsBoxes(), Wide = 3.66f, Long = 7.92f, Smoke = new P3(0f, 1.6f, -2.5f), AmmoFire = new P3(0f, 2.3f, -1.42f),
             Windows = new[] { new VehicleWindow(new P3(-.264f, 1.472f, 2.285f), new P3(-.559f, 0f, .829f)), new VehicleWindow(new P3(0f, 1.472f, 2.364f), new P3(0f, 0f, 1f)), new VehicleWindow(new P3(.264f, 1.472f, 2.285f), new P3(.559f, 0f, .829f)) },
         };
-        public static readonly VehicleSpec[] All = { Abrams };
+
+        // The enemy's tank (look and weak spots approved by Nick, 2 Jan 2027). Lower and smaller than the Abrams, three men, one window for the driver, and its ammunition lies under the
+        // crew: a hit low in the side, over the wheels and under the turret, throws the turret off. Measures: t72.py, in docs/vehicles/source of the project files.
+        static VehicleZone[] T72Zones()
+        {
+            return new[]
+            {
+                new VehicleZone(VehiclePart.Driver, false, -280, 280, 620, 1385, 1400, 2330), new VehicleZone(VehiclePart.Gunner, true, -820, -330, 1000, 2060, 70, 750), new VehicleZone(VehiclePart.Commander, true, 330, 800, 1050, 2150, 0, 630),
+                new VehicleZone(VehiclePart.Engine, false, -780, 780, 560, 1370, -2080, -1320), new VehicleZone(VehiclePart.Engine, false, -980, 980, 520, 1330, -2980, -2280),      // the second is the gearbox
+                new VehicleZone(VehiclePart.Ammo, false, -800, 800, 510, 950, -470, 1130), new VehicleZone(VehiclePart.Gun, true, -210, 210, 1480, 1820, 80, 1300),
+            };
+        }
+        static VehicleBox[] T72Boxes()
+        {
+            VehicleOn h = VehicleOn.Hull, t = VehicleOn.Turret, g = VehicleOn.Gun; return new[]
+            {
+                new VehicleBox("nose", h, -1.08f, 1.08f, .62f, .95f, 1.9f, 3.15f), new VehicleBox("hull box", h, -1.79f, 1.79f, .62f, 1.38f, -3.1f, 1.98f), new VehicleBox("front plate", h, -1.08f, 1.08f, 1.006f, 1.166f, 2.075f, 3.245f, false, 22.6f),
+                new VehicleBox("fender L", h, -1.76f, -1.08f, .95f, 1.16f, 1.98f, 3.35f), new VehicleBox("fender R", h, 1.08f, 1.76f, .95f, 1.16f, 1.98f, 3.35f), new VehicleBox("hatch box", h, -.4f, .4f, 1.33f, 1.45f, 1.76f, 2.31f), new VehicleBox("drums", h, -.93f, .93f, .96f, 1.52f, -3.73f, -3.1f),
+                new VehicleBox("track box L", h, -1.76f, -1.1f, .04f, .62f, -3.1f, 3.1f, true), new VehicleBox("track box R", h, 1.1f, 1.76f, .04f, .62f, -3.1f, 3.1f, true),      // shots only, as the Abrams'
+                new VehicleBox("turret box", t, -1.02f, 1.02f, 1.47f, 1.98f, -.7f, 1.25f), new VehicleBox("turret sides", t, -1.38f, 1.38f, 1.48f, 1.84f, -.35f, .95f), new VehicleBox("turret front", t, -.75f, .75f, 1.47f, 1.86f, 1.25f, 1.52f), new VehicleBox("turret back", t, -.95f, .95f, 1.55f, 1.84f, -1.1f, -.7f),
+                new VehicleBox("turret roof", t, -.68f, .68f, 1.98f, 2.11f, -.3f, .8f), new VehicleBox("cupola", t, .06f, .88f, 2.04f, 2.2f, -.25f, .58f), new VehicleBox("sight box", t, -.69f, -.39f, 1.98f, 2.2f, .62f, .97f),
+                new VehicleBox("barrel box", g, -.14f, .14f, -.14f, .14f, .5f, 2.4f), new VehicleBox("barrel box 2", g, -.13f, .13f, -.13f, .13f, 2.4f, 4.82f, true),
+            };
+        }
+        public static readonly VehicleSpec T72 = new VehicleSpec
+        {
+            Id = "t72", Name = "T-72", Model = "t72", GunName = "125 mm gun", Crew = 3, TurretFlies = true, Up = 14f, Down = 6f, TurnSpeed = 35f,
+            Wheels = new[] { 2.139f, 1.29f, .44f, -.41f, -1.26f, -2.139f }, WheelY = .375f, WheelR = .345f, TrackX = 1.395f, TrackW = .58f, IdlerY = .735f, IdlerZ = 2.89f, IdlerR = .275f, SprocketY = .76f, SprocketZ = -2.9f, SprocketR = .29f,
+            Pitch = .1401f, MuzzleZ = 6.055f, Skirts = 5, Hatch = new P3(-.3f, 1.4f, 1.76f), Head = new P3(-.26f, 1.56f, 2f), Ring = new P3(0f, 1.4f, .33f), Trunnion = new P3(0f, 1.65f, 1.23f), Sight = new P3(-.54f, 2.12f, 1.02f),      // he leans out beside the gun, which hangs low over his hatch
+            RoofGun = new P3(.47f, 2.45f, .73f), RoofGunner = new P3(.47f, 1.205f, .03f), RoofGunMount = "dshk",
+            TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
+            Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
+        };
+        public static readonly VehicleSpec[] All = { Abrams, T72 };
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 

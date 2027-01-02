@@ -1,6 +1,6 @@
 # Our own vehicles
 
-Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027). This page is also the recipe for the next ones.
+Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy (look and weak spots approved the same day). This page is also the recipe for the next ones.
 
 **Status: Implemented, Built, Automated-test verified (rules, model file). UNTESTED IN GAME.**
 
@@ -10,11 +10,12 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `OwnVehicles.cs` | `OwnVehicles`: copies the game's tank once and puts our look, boxes and numbers on it. `OwnTank`, on each of them: hits, crew, repairs, tracks, wreck |
 | `VehicleOutline.cs` | the small drawing beside the vehicle panel, and the line that says what holds you up |
 | `assets/weapons/abrams.bin` | the model. `expabrams.py` from `abramsgame.py` and `abrams.py` (project files, docs/vehicles/source), then `fixfaces.py` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams` (`vehicle-<Id>` for the next ones) |
+| `assets/weapons/t72.bin` | the T-72. `expt72.py` from `t72.py`, same folder, then `fixfaces.py` |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `GUNLAB=vehicle-t72` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
-Only on our own maps, in single player, with our guns on. For your side, whatever asks for the game's RHINO gets the Abrams: map spawners, the vehicle spawner, vehicle drops. A map can ask for one by name: `OwnVehicles.Named("abrams")`, like `Mounts.Named`. Mountain Base does not place a tank yet. Everywhere else, and in co-op, the game's tank stays.
+Only on our own maps, in single player, with our guns on. For your side, whatever asks for the game's RHINO gets the Abrams: map spawners, the vehicle spawner, vehicle drops. For the enemy's side a map spawner for tanks gets the T-72. A map can ask for one by name: `OwnVehicles.Named("abrams")` or `("t72")`, like `Mounts.Named`. Mountain Base does not place a tank yet, and no Spec Ops event (convoy, flares, encounters) calls one, so the T-72 does not turn up there by itself. Everywhere else, and in co-op, the game's tank stays.
 
 ## What a hit does
 
@@ -30,6 +31,16 @@ All numbers are our choices and meant to be tuned.
 - **The driver's windows:** a rifle bullet breaks one, the next one through it hits him. A .50 goes through at once. While nothing is going on an AI driver looks out of his hatch, and one shot is enough.
 - **Commander:** whoever stands at the gun on the roof. He can be shot there.
 - **Repairs:** 20 s a part, standing still, 5 s after the last hit. A mechanic outside halves it, and your squad's mechanic goes to a tank with broken parts though its health is full.
+
+## The T-72
+
+Same rules, three differences, each one shown to Nick in pictures first:
+
+- **Ammunition** lies in a ring low in the hull, under the turret. Hit from the side it ends the tank and throws the turret (`TurretFlies`); the Abrams' crew lives through the same hit.
+- **Three men:** no loader. The gunner sits left and the commander right, the other way round from the Abrams.
+- **Lower front plate** (below `LowFrontY`) takes normal damage, the rest of the front half. One driver's window in place of three.
+
+The gun on the roof is our DShK; the real one has an NSVT. The model file also holds the armor bricks (`era_hull`, `turret_era`), which Nick left off ("plain as in the big picture"); nothing uses them yet.
 
 ## On screen
 

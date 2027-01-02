@@ -156,6 +156,7 @@ public class GunLab : BaseUnityPlugin
         // one shot after the other at a fresh one, you in the driver's place: name, where it starts and where to (the ground is 0), rounds, a rifle or a tank's shell
         var spawn = AccessTools.Method(typeof(Weapon), "SpawnProjectile"); var rifle = me.activeWeapon;
         var tests = new[] { Try("track", -12f, .4f, 1f, -1.5f, .4f, 1f, 1, false), Try("front", 2f, 1.5f, 30f, .9f, .9f, 3f, 1, false), Try("driver", 0f, 1.55f, 14f, 0f, 1.472f, 2.364f, 2, true), Try("gunner", .58f, 1.9f, 25f, .58f, 1.8f, .7f, 1, false), Try("engine", 0f, 1.1f, -20f, 0f, 1f, -3f, 2, false), Try("ammunition", -.5f, 1.9f, -20f, -.5f, 1.9f, -2f, 1, false), Try("wreck", 0f, 1.1f, -20f, 0f, 1f, -3f, 6, false) };
+        if (id == "t72") tests = new[] { tests[0], tests[1], Try("driver", 0f, 1.45f, 14f, 0f, 1.397f, 2.3f, 2, true), Try("gunner", -.58f, 1.7f, 25f, -.58f, 1.65f, .7f, 1, false), tests[4], Try("ammunition", -12f, .9f, .33f, -1.5f, .85f, .33f, 1, false), tests[6] };      // the last but one: the turret flies off
         foreach (var t in tests)
         {
             tank = fresh(); tank.gameObject.SetActive(true); yield return new WaitForSeconds(2f); me.EnterSeat(tank.seats[0], false); yield return new WaitForSeconds(.5f); var gun = t.Rifle ? rifle : tank.seats[0].activeWeapon; float health = tank.health; var fx = tank.GetComponent(parts);

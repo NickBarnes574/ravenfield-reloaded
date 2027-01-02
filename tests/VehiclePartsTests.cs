@@ -53,6 +53,16 @@ static class VehiclePartsTests
         s = new VehicleState(A); s.Break(V.Ammo, 0); check("vehicle parts: burnt ammunition stays gone, the crew lives", !s.Shoots(100) && s.Men == 4 && !s.Broken && s.Drives(0) && s.Line(1, true) == "No ammunition left");
         check("vehicle parts: a mine takes the nearer track", A.TrackNear(P(1.3f, 0, 2), .6f) == V.TrackR && A.TrackNear(P(-1.9f, .1f, -3), .6f) == V.TrackL && A.TrackNear(P(4, 0, 0), .6f) == V.None);
 
+        // The T-72: what is different from the Abrams.
+        var r = VehicleSpec.T72; Func<P3, P3, float, K, string> at = (p, d, yaw, k) => { var h = r.Hit(p, d, yaw, k); return h.Side + " " + string.Join(",", h.Parts.Select(x => x.ToString()).ToArray()); };
+        check("vehicle parts: T-72, a rocket over the wheels and under the turret finds the ammunition, from both sides and however the turret stands", at(P(1.79f, .85f, .3f), P(-1, 0, 0), 0, K.Rocket) == "Side Ammo" && at(P(-1.79f, .9f, .6f), P(1, -.05f, 0), 90, K.Rocket) == "Side Ammo");
+        check("vehicle parts: T-72, lower it is the track, further back the engine, from ahead it holds", at(P(1.79f, .5f, .3f), P(-1, 0, 0), 0, K.Rocket) == "Side TrackR" && at(P(1.79f, .85f, -1.7f), P(-1, 0, 0), 0, K.Rocket) == "Side Engine" && !at(P(0, .8f, 3.1f), P(0, 0, -1), 0, K.Shell).Contains("Ammo"));
+        check("vehicle parts: T-72, the gunner sits left and turns with the turret, the commander right", at(P(-1.38f, 1.7f, .4f), P(1, 0, 0), 0, K.Rocket).StartsWith("Side Gunner") && at(P(1.38f, 1.7f, .4f), P(-1, 0, 0), 0, K.Rocket).StartsWith("Side Commander") && at(P(1.38f, 1.7f, .3f), P(-1, 0, 0), 180, K.Rocket).StartsWith("Side Gunner"));
+        check("vehicle parts: T-72, the engine from behind, through the drums too", at(P(0, 1.25f, -3.73f), P(0, 0, 1), 0, K.Rocket) == "Back Engine" && at(P(0, .8f, -3.1f), P(0, 0, 1), 0, K.Rocket) == "Back Engine");
+        check("vehicle parts: T-72, its lower front takes plain damage, the plate above half", r.Hit(P(0, .8f, 3.1f), P(0, 0, -1), 0, K.Rocket).Times == 1f && r.Hit(P(0, 1.2f, 2.6f), P(0, 0, -1), 0, K.Rocket).Times == .5f);
+        check("vehicle parts: T-72, one window, and the driver's head beside the gun", r.Hit(P(.1f, 1.4f, 2.31f), P(0, 0, -1), 0, K.Bullet).Window == 0 && r.Hit(P(.3f, 1.4f, 2.31f), P(0, 0, -1), 0, K.Bullet).Window == -1 && r.Hit(P(-.26f, 1.6f, 2.3f), P(0, 0, -1), 0, K.Bullet, false, true).Parts.Contains(V.Driver));
+        s = new VehicleState(r); s.Break(V.Commander, 0); s.Break(V.Gunner, 0); check("vehicle parts: T-72, three men, two hits and it stops firing", s.Men == 1 && !s.Shoots(50) && s.Drives(1) && new VehicleState(r).Break(V.Loader, 0) == null);
+
         float mx, mz; var low = new VehicleSpec { TurretY = 1.4f, LowFrontY = .94f, LowFrontZ = 2.5f, TrackIn = 9f, Zones = new VehicleZone[0], Windows = new VehicleWindow[0] };
         check("vehicle parts: a weak lower front takes plain damage", low.Hit(P(0, .8f, 2.9f), P(0, 0, -1), 0, K.Shell).Times == 1f && low.Hit(P(0, 1.1f, 2.6f), P(0, 0, -1), 0, K.Shell).Times == .5f && low.Hit(P(0, .8f, -2.9f), P(0, 0, 1), 0, K.Shell).Times == 2f);
         check("vehicle parts: the drawing knows where the gunner sits", A.Middle(V.Gunner, out mx, out mz) && mx > .5f && mz > .3f && !low.Middle(V.Loader, out mx, out mz));

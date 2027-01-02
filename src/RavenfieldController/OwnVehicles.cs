@@ -1,4 +1,4 @@
-// Our own vehicles on our own maps, in place of the game's (Nick, 1 and 2 Jan 2027), with damage by part. The M1 Abrams is the first; docs/VEHICLES.md is the recipe.
+// Our own vehicles on our own maps, in place of the game's (Nick, 1 and 2 Jan 2027), with damage by part. The M1 Abrams is the first, the T-72 is the enemy's; docs/VEHICLES.md is the recipe.
 // The game's tank stays underneath: driving, its two seats, sound, heat, what soldiers know about it. We copy its prefab once, take its look and its
 // colliders off and put ours on. Rules and numbers: VehicleParts.cs. Single player, as all our own things.
 using System;
@@ -24,7 +24,7 @@ namespace RavenfieldController
         static bool Theirs(GameObject prefab) { var v = prefab != null ? prefab.GetComponent<ArcadeCar>() : null; return v != null && v.tankTurning && v.name == "RHINO"; }
 
         // What a spawner gets for the game's tank; null = the game's. Later vehicles: by side and kind here.
-        static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type) { return Here && type == VehicleSpawner.VehicleSpawnType.Tank && team == GameManager.PlayerTeam() ? VehicleSpec.Abrams : null; }
+        static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type) { return Here && type == VehicleSpawner.VehicleSpawnType.Tank ? team == GameManager.PlayerTeam() ? VehicleSpec.Abrams : VehicleSpec.T72 : null; }
         // The same for a prefab picked from a list, for your side: the vehicle spawner and the drops.
         internal static GameObject Ours(GameObject prefab) { if (!Theirs(prefab)) return prefab; var s = For(GameManager.PlayerTeam(), VehicleSpawner.VehicleSpawnType.Tank); return (s != null ? Prefab(s) : null) ?? prefab; }
         // For a map that wants one certain vehicle, by the id of its VehicleSpec; null = there is none (yet), or not here. Called by the map plugin through reflection, so keep the name.
