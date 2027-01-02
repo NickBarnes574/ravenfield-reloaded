@@ -51,7 +51,8 @@ namespace RavenfieldController
             static void Eyes(FpsActorController __instance, Seat seat)
             {
                 if (seat == null || seat.vehicle == null || seat.animation != Seat.SitAnimation.Chair) return; var t = OwnVehicles.Of(seat.vehicle); if (t == null || t.State == null || t.State.Spec.EyeAhead == VehicleSpec.EyeUsual) return;
-                root(__instance).localPosition = new Vector3(0f, VehicleSpec.EyeHigh, t.State.Spec.EyeAhead);
+                var eyes = root(__instance);      // on its own line: mcs leaves out reading the reference when a member of it is set directly, and the game crashes
+                eyes.localPosition = new Vector3(0f, VehicleSpec.EyeHigh, t.State.Spec.EyeAhead);
             }
         }
     }
