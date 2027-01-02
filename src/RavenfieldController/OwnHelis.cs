@@ -56,8 +56,9 @@ namespace RavenfieldController
             foreach (var x in v.seats.Skip(h.Crew.Length)) { foreach (var w in x.weapons) if (w != null) UnityEngine.Object.DestroyImmediate(w.gameObject); x.weapons = new MountedWeapon[0]; }      // the gun of a seat we don't have
             var riding = v.seats[3].type; v.seats = v.seats.Take(h.Crew.Length).ToList(); Eye(v.seats[0], at(h.PilotEye)); int second = s.SeatOf(h.SecondPilot); if (second > 0) Eye(v.seats[second], at(h.SecondEye)); var display = root.Find("Pilot HUD"); if (display != null) display.gameObject.SetActive(false);
             foreach (var g in h.DoorGuns) near.Add(DoorGun(s, v, g, at));
+            if (h.Attack) Attacks(s, v, attack, at);      // while the game's door guns are still there: the fixed guns are made from one
             for (int i = 1; i <= 2 && i < v.seats.Count; i++) if (!h.DoorGuns.Any(g => g.Who == h.Crew[i])) { var x = v.seats[i]; foreach (var m in x.GetComponents<MonoBehaviour>()) if (m != null && !(m is Seat)) UnityEngine.Object.DestroyImmediate(m); var mount = x.weapons[0].transform; x.weapons = new MountedWeapon[0]; x.type = riding; x.handTargetL = x.handTargetR = null; if (x.camera != null && h.Crew[i] == h.SecondPilot) x.camera.transform.SetParent(root, true); else x.camera = null; UnityEngine.Object.DestroyImmediate(mount.gameObject); }      // no gun in that door
-            if (h.Attack) Attacks(s, v, attack, at); if (h.NoseGun != null) NoseGun(s, v, attack, at, body, near);
+            if (h.NoseGun != null) NoseGun(s, v, attack, at, body, near); Unled(go);
 
             var lod = go.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.085f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) }); lod.localReferencePoint = new Vector3(0f, 0f, -3f); lod.size = s.Long;      // the far one from about 150 m
 
@@ -68,6 +69,9 @@ namespace RavenfieldController
             go.AddComponent<OwnHelicopter>().Id = s.Id;
             Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
         }
+
+        // A door gun's camera goes between two places on its gun. Where that gun is gone and the camera stayed for the second pilot, it would fail in every frame: it stays where Eye put it.
+        static void Unled(GameObject go) { foreach (var a in go.GetComponentsInChildren<AimTransform>(true)) if (a.idleTransform == null || a.aimTransform == null) UnityEngine.Object.DestroyImmediate(a); }
 
         // What it stands on: a lying capsule of its own weight, held by a joint. Wheels or skids.
         static void Leg(Transform t, float[] gear, int i, float under)
@@ -116,7 +120,7 @@ namespace RavenfieldController
         // A door gun's weapon without what turns it: the same numbers, sound and flash, pointing ahead.
         static MountedWeapon FixedGun(Helicopter v, HeliSpec h, Func<P3, Vector3> at)
         {
-            var from = v.seats[1].weapons[0] as MountedStabilizedTurret; var go = UnityEngine.Object.Instantiate(from.gameObject, v.transform); go.name = "Fixed Guns"; go.transform.localRotation = Quaternion.identity; foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) UnityEngine.Object.DestroyImmediate(r); foreach (var x in go.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject); foreach (var x in go.GetComponentsInChildren<Seat>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject);
+            var from = v.seats[1].weapons[0] as MountedStabilizedTurret; var go = UnityEngine.Object.Instantiate(from.gameObject, v.transform); go.name = "Fixed Guns"; go.transform.localRotation = Quaternion.identity; foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) UnityEngine.Object.DestroyImmediate(r); foreach (var x in go.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject); foreach (var x in go.GetComponentsInChildren<Seat>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject); foreach (var x in go.GetComponentsInChildren<SpinWhenHoldingFire>(true)) UnityEngine.Object.DestroyImmediate(x);      // it asks the turret, which goes
             var turret = go.GetComponent<MountedStabilizedTurret>(); var w = go.AddComponent<MountedWeapon>(); for (var t = typeof(MountedWeapon); t != null && typeof(Weapon).IsAssignableFrom(t); t = t.BaseType) foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) if (!f.IsInitOnly && (f.IsPublic || f.GetCustomAttributes(typeof(SerializeField), true).Length > 0)) f.SetValue(w, f.GetValue(turret));
             UnityEngine.Object.DestroyImmediate(turret); w.aimCamera = null; w.overrideCamera = null; w.displayName = "MINIGUNS"; Muzzles(w, h.FixedGuns, at); return w;
         }
@@ -126,7 +130,7 @@ namespace RavenfieldController
     internal class OwnHelicopter : OwnParts
     {
         static readonly FieldInfo driverInput = AccessTools.Field(typeof(Vehicle), "driverInput");
-        Helicopter heli; HeliSpec h; Rotor main, tail; GameObject[] mainParts, tailParts; Projectile last; float lastAt = -1f, force, agile, ground, lift, spare, pilotless; bool lit, seen, air; Actor pilot; DamageInfo who;
+        Helicopter heli; HeliSpec h; Rotor main, tail; GameObject[] mainParts, tailParts; float force, agile, ground, lift, spare, pilotless; bool lit, seen, air; Actor pilot; DamageInfo who;
 
         void Awake()
         {
@@ -143,20 +147,20 @@ namespace RavenfieldController
         internal override bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
             if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
-            bool first = !(ReferenceEquals(last, p) && Time.time - lastAt < .2f), glass = b.Name.StartsWith("glass"), pane = glass || VehicleSpec.IsOpen(b.Name); var info = InfoOf(p, hit, way); if (glass) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane) Count(p, hit, way, kind, info, true); return true; }
+            bool first = !Again(p), glass = b.Name.StartsWith("glass"), pane = glass || VehicleSpec.IsOpen(b.Name); var info = InfoOf(p, hit, way); if (glass) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane) Count(p, hit, way, kind, info, true); return true; }
             Count(p, hit, way, kind, info, pane);
             if (v.IsDamagedByRating(p.armorDamage)) { frame = Time.frameCount; v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Projectile, p.killCredit, p.sourceWeapon) { healthDamage = p.Damage() * v.GetDamageMultiplier(p.armorDamage), point = hit.point, direction = way }); }
             return true;
         }
         internal override void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
-            if (dead || v.dead) return; frame = Time.frameCount; times = 1f; if (kind <= VehicleShot.Heavy && ReferenceEquals(last, p) && Time.time - lastAt < .2f) { times = 0f; return; }      // counted where it came in
+            if (dead || v.dead) return; frame = Time.frameCount; times = 1f; if (kind <= VehicleShot.Heavy && Again(p)) { times = 0f; return; }      // counted where it came in
             var b = BoxOf(hit.collider); bool glass = b != null && b.Name.StartsWith("glass"); var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info, glass || b != null && VehicleSpec.IsOpen(b.Name)); if (glass) Crack(b.Name[5] - '0', hit.collider, info);
         }
         // again: a bullet that was counted at the skin comes to a window: only the pilots behind it are new.
         void Count(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind, DamageInfo info, bool glass)
         {
-            bool again = ReferenceEquals(last, p) && Time.time - lastAt < .2f; last = p; lastAt = Time.time; var m = s.HeliMeet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), kind, glass); times = m.Times;
+            bool again = Again(p); Met(p); var m = s.HeliMeet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), kind, glass); times = m.Times;
             if (kind >= VehicleShot.Heavy) Plugin.Log.LogInfo("[Vehicles] " + v.name + " hit by a " + kind.ToString().ToLowerInvariant() + ", " + hit.collider.name.Replace("Reloaded ", "") + (m.Parts.Count > 0 ? ", " + string.Join(" and ", m.Parts.Select(x => x.ToString()).ToArray()) : ""));
             foreach (var part in m.Parts) { if (v.dead) return; if (VehicleSpec.IsHeliMan(part)) Man(part, info); else if (!again) Break(part, State.HeliWear(part, kind, Time.time), info); }
         }

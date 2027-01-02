@@ -137,6 +137,15 @@ static class VehiclePartsTests
         check("carriers: eight men in the back of both, and bullets from the MT-LB's gun", m1.Seats.Length == 9 && mt.Seats.Length == 9 && mt.SeatOf(V.Passenger8) == 8 && m1.SeatOf(V.Passenger8) == 9 && !mt.MainGun.Shells && !mt.MainGun.Shots.Hard);
         check("carriers: both tracks, from both sides", into(m1, P(1.27f, .4f, 0), P(-1, 0, 0), K.Rocket) == "Side TrackR" && into(mt, P(-1.425f, .4f, 0), P(1, 0, 0), K.Cannon) == "Side TrackL" && mt.TrackNear(P(1.3f, 0, 2), .6f) == V.TrackR);
 
+        // The game's soldier, estimated: hip joint .05 m over the seat, thigh .42, lower leg .43, 1.05 m from seat to helmet, all but the seat's height times his size.
+        float up_, out_; bool low_ = true; foreach (var q in mt.Seats)
+        {
+            float hips = q.Y + .07f, size = VehicleSpec.Shrink(hips, .98f, mt.RoofOver(q)), hip = hips - .03f * size, l = .43f * size; low_ &= size > .82f && hips + .98f * size < mt.RoofOver(q) && VehicleSpec.Legs(hip, .42f * size, l, mt.Floor, out up_, out out_);
+            VehicleSpec.Legs(hip, .42f * size, l, mt.Floor, out up_, out out_); low_ &= Math.Abs(hip + .42f * size * Math.Sin(up_) - l * Math.Cos(out_) - mt.Floor - .09f) < .002f; if (q.X != mt.Seats[0].X) low_ &= Math.Abs(q.X) - .42f * size * Math.Cos(up_) - l * Math.Sin(out_) > .05f;      // and his feet don't meet those across from him
+        }
+        check("carriers: nobody in the MT-LB reaches its roof, and their feet stand on its floor", low_ && mt.Seats.All(q => mt.RoofOver(q) == 1.56f));
+        check("carriers: on a high seat the legs stay as the game has them", !VehicleSpec.Legs(1.1f, .42f, .43f, .46f, out up_, out out_) && up_ == 0f && out_ == 0f);
+
         // Cars.
         var u = VehicleSpec.Uaz; var hv = VehicleSpec.Humvee; Func<VehicleSpec, P3, P3, K, string> meet = (c, p, d, k) => string.Join(",", c.Meet(p, d, 0, k).Parts.Select(x => x.ToString()).ToArray());
         check("cars: a bullet into the UAZ's tank, into the front wheel, through the radiator into the engine", meet(u, P(-.89f, .65f, 0), P(1, 0, 0), K.Bullet).StartsWith("Fuel") && meet(u, P(-.9f, .4f, 1.19f), P(1, 0, 0), K.Bullet) == "Wheel0" && meet(u, P(0, .9f, 1.84f), P(0, 0, -1), K.Bullet) == "Engine");
@@ -145,6 +154,7 @@ static class VehiclePartsTests
         check("cars: the engine counts half more", hv.Meet(P(0, .9f, 2.2f), P(0, 0, -1), 0, K.Heavy).Times == 1.5f && hv.Meet(P(-1.08f, .4f, 1.65f), P(1, 0, 0), 0, K.Heavy).Times == 1f);
         check("cars: a bullet that comes in under the car leaves the wheel across alone, from outside and from the front it counts", meet(hv, P(.75f, .4f, 1.65f), P(1, 0, 0), K.Heavy) == "" && meet(hv, P(-.75f, .4f, 1.65f), P(-1, 0, 0), K.Heavy) == "" && meet(u, P(-.75f, .1f, 1.19f), P(1, 0, .02f), K.Bullet) == "Wheel0" && meet(hv, P(.9f, .4f, 2.06f), P(.1f, 0, -1), K.Bullet) == "Wheel2" && meet(hv, P(.75f, .4f, 1.65f), P(1, 0, 0), K.Rocket) == "Wheel2");
         check("cars: a roof over those in the Humvee and the trucks' cabs, none over the jeeps, canvas is none", hv.Seats.All(q => hv.RoofOver(q) == 1.735f) && u.Seats.All(q => u.RoofOver(q) < 0f) && VehicleSpec.Of("ural").RoofOver(VehicleSpec.Of("ural").Seats[0]) == 2.49f && VehicleSpec.Of("lmtv").RoofOver(VehicleSpec.Of("lmtv").Seats[3]) < 0f);
+        check("carriers: real roofs over the BMP-2 and the Bradley, the M113's driver sits low enough", VehicleSpec.Of("bmp2").Seats.All(q => VehicleSpec.Of("bmp2").RoofOver(q) == 1.8f) && VehicleSpec.Of("bradley").Seats.All(q => VehicleSpec.Of("bradley").RoofOver(q) == 1.94f) && VehicleSpec.Of("m113").RoofOver(VehicleSpec.Of("m113").Seats[0]) - VehicleSpec.Of("m113").Seats[0].Y > .95f);
         check("cars: nobody is made smaller than it takes", VehicleSpec.Shrink(.8f, 1.05f, 2.2f) == 1f && Math.Abs(VehicleSpec.Shrink(.82f, 1.05f, 1.735f) - .862f) < .002f && VehicleSpec.Shrink(.8f, 1.05f, 1f) == .8f);
         check("cars: a blast takes the nearest wheel", hv.WheelNear(P(1.3f, .1f, 1.7f), .6f) == V.Wheel2 && hv.WheelNear(P(0, .1f, 5), .6f) == V.None && u.WheelNear(P(-.7f, 0, -1.2f), 3f) == V.Wheel1);
         s = new VehicleState(u); int shots = 0; string off = null; while (off == null && shots < 50) { shots++; off = s.Wear(V.Wheel0, K.Bullet, 0); }
@@ -162,6 +172,11 @@ static class VehiclePartsTests
         var lm = VehicleSpec.Lmtv; var ur = VehicleSpec.Ural;
         check("cars: the LMTV, a bullet through the front grille into the engine, into the tank on the right, nothing from the left, a wheel", meet(lm, P(0, 1.35f, 3.22f), P(0, 0, -1), K.Bullet) == "Engine" && meet(lm, P(1.2f, .9f, .7f), P(-1, 0, 0), K.Bullet) == "Fuel" && meet(lm, P(-1.15f, .5f, -1.95f), P(1, 0, 0), K.Bullet) == "Wheel1");
         check("cars: the Ural, a bullet through the hood into the engine, a tank on each side, the last wheels", meet(ur, P(0, 1.45f, 3.19f), P(0, 0, -1), K.Bullet) == "Engine" && meet(ur, P(-1.205f, .9f, 0f), P(1, 0, 0), K.Bullet) == "Fuel" && meet(ur, P(1.18f, .95f, .3f), P(-1, 0, 0), K.Bullet) == "Fuel" && meet(ur, P(-1.18f, .5f, -2.813f), P(1, 0, 0), K.Bullet) == "Wheel2" && meet(ur, P(1.18f, .5f, -2.813f), P(-1, 0, 0), K.Bullet) == "Wheel5");
+        foreach (float flank in new[] { -1f, 1f })      // the lab's fuel count: the first box a rifle bullet meets there is the tank, and the tenth lights it
+        {
+            float y = .95f, z = flank < 0f ? 0f : .3f; var box = ur.Boxes.Where(q => q.On == VehicleOn.Hull && y > q.Y0 && y < q.Y1 && z > q.Z0 && z < q.Z1).OrderBy(q => flank < 0f ? q.X0 : -q.X1).First(); var us = new VehicleState(ur); string told = null; int count = 0; while (told == null && count < 30) { told = us.Wear(V.Fuel, K.Bullet, 0); count++; }
+            check("cars: the Ural's tank is open to a rifle from its side", box.Name == (flank < 0f ? "fuel tank L" : "fuel tank R") && box.Thin == 2 && meet(ur, P(flank < 0f ? box.X0 : box.X1, y, z), P(-flank, 0, 0), K.Bullet) == "Fuel" && count == 10 && us.Fire);
+        }
         foreach (var tk in new[] { lm, ur })
         {
             check("cars: " + tk.Id + " takes twelve, each seat inside the place where a shell finds him, the benches looking inward", tk.Seats.Length == 12 && tk.SeatTurn.Length == 12 && tk.Crew == 12 && Enumerable.Range(0, 12).All(i => { var z = tk.Zones.First(q => q.Part == (i == 0 ? V.Driver : V.Passenger1 + i - 1)); var p = tk.Seats[i]; return tk.SeatOf(z.Part) == i && p.X > z.X0 && p.X < z.X1 && p.Y > z.Y0 && p.Y < z.Y1 && p.Z > z.Z0 && p.Z < z.Z1 && (i < 2 ? tk.SeatTurn[i] == 0f : tk.SeatTurn[i] * p.X < 0f); }));

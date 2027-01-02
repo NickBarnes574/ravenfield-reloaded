@@ -254,10 +254,14 @@ namespace RavenfieldController
         internal abstract void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind);
         internal abstract void Damaged(ref DamageInfo info);
         internal virtual bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind) { return false; }      // a bullet at one of its boxes: true = it goes on through it
+        // Is that the round that came in a moment ago, on its way through? The game uses its bullets again, so a fast gun's next one can be the same object: when it runs out tells them apart.
+        static readonly System.Reflection.FieldInfo runsOut = AccessTools.Field(typeof(Projectile), "expireTime"); Projectile last; float lastAt = -1f, lastOut;
+        protected bool Again(Projectile p) { return ReferenceEquals(last, p) && Time.time - lastAt < .2f && (float)runsOut.GetValue(p) == lastOut; }
+        protected void Met(Projectile p) { last = p; lastAt = Time.time; lastOut = (float)runsOut.GetValue(p); }
         internal virtual bool Silent(MountedWeapon w) { return false; }
         internal virtual float TurretYaw { get { return 0f; } } internal Vehicle Car { get { return v; } }
         protected abstract void Mended(VehiclePart p);
-        protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); }
+        protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); SeatLegs.For(v, body, s); }
         protected void Drive(float share, float turn) { if (car == null) return; car.acceleration = accel * share; car.reverseAcceleration = back * share; car.baseTurnTorque = turnA * turn; car.speedTurnTorque = turnB * turn; }
         internal void Off(Exception e) { if (dead) return; dead = true; Plugin.Log.LogWarning("[Vehicles] " + name + " has no parts any more: " + e); if (v != null) Drive(1f, 1f); }
 
