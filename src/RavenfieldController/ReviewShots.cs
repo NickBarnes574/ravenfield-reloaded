@@ -25,7 +25,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Debug", "ReviewShots", true, "Developer (UX-03a visual review): the review key and the controller's Share button save a picture of the screen to BepInEx/reference-pictures/<version>/; the first start of another build deletes the older ones. In the F9 gallery the key saves every gallery page to BepInEx/ux03a-shots/. Read-only.");
+            on = c.Bind("Debug", "ReviewShots", true, "Developer (UX-03a visual review): the review key and the controller's Share button save a picture of the screen, or a recording when held (press again to stop), to BepInEx/reference-pictures/<version>/; the first start of another build deletes the older ones. In the F9 gallery the key saves every gallery page to BepInEx/ux03a-shots/. Read-only.");
             // F6: Ravenfield itself uses F7-F11 in a match (F10 toggles its AI debug overlay, F9 the orders debug, F11 FPS).
             key = c.Bind("Debug", "ReviewShotKey", KeyCode.F6, "Key for Debug.ReviewShots. Avoid F7-F11: the game uses them in a match.");
             if (key.Value == KeyCode.F10) key.Value = KeyCode.F6;   // 0.77.0-0.77.4.2 default collided with the game's F10 debug overlay
@@ -136,13 +136,13 @@ namespace RavenfieldController
                 return;
             }
             RefPictures.Tick();
-            if (ShareButton.Tick(Plugin.Pad.ShareHeld)) { RefPictures.Take(ScreenName()); return; }
+            bool alone = !UiInput.Typing && !ComponentGallery.Instance.IsOpen && !Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl);
+            RefPictures.Button(ShareButton.Held(Plugin.Pad.ShareHeld) || alone && Input.GetKey(key.Value), ScreenName());   // F6 alone is the same as Share
             if (UiInput.Typing || !Input.GetKeyDown(key.Value)) return;
             bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             if (ctrl && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && GameManager.instance != null && GameManager.instance.ingame && VehicleBrowser.Instance.IsOpen) { VehicleAudit.LimitTest(); return; }   // explicit test action: spawns
             if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { if (GameManager.instance != null && GameManager.instance.ingame && LoadoutUi.IsOpen()) DeployTour.TryStart(); else if (GameManager.instance != null && GameManager.instance.ingame && VehicleBrowser.Instance.IsOpen) { VehicleAudit.DumpMatch(); VehicleAudit.TryStartSpawner(); } else if (GameManager.instance != null && GameManager.instance.ingame) { VehicleAudit.DumpMatch(); GameplayTour.TryStart(); } else if (TeamEditor.Instance.IsOpen) VehicleAudit.TryStart(); else CaptureTour.TryStart(); return; }
-            if (ComponentGallery.Instance.IsOpen) { Run(ComponentGallery.Instance.ShotPlan()); return; }
-            RefPictures.Take(ScreenName());   // the same as the controller's Share button
+            if (ComponentGallery.Instance.IsOpen) Run(ComponentGallery.Instance.ShotPlan());
         }
     }
 }

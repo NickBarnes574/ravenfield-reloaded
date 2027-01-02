@@ -11,28 +11,26 @@ namespace RavenfieldController
 {
     internal static class ShareButton
     {
-        const float ScanSeconds = 3f, SameSeconds = 0.3f;   // SDL and Linux may both report one press
+        const float ScanSeconds = 3f;
         const int BufferSize = ShareModel.EventSize * 32;
 
         interface IFile { bool Read(byte[] into, out int got); void Close(); }   // false = the file is gone; got 0 = nothing new
 
-        static readonly Dictionary<string, KeyValuePair<IFile, int>> open = new Dictionary<string, KeyValuePair<IFile, int>>();
+        sealed class Source { public IFile File; public int Key; public bool Down; }
+
+        static readonly Dictionary<string, Source> open = new Dictionary<string, Source>();
         static readonly byte[] buffer = new byte[BufferSize];
-        static bool off, sdlWas, said;
-        static float nextScan, last = -10f;
+        static bool off, said;
+        static float nextScan;
         static string failed = "";
 
-        // Once a frame, after Gamepad.Poll. True on the frame Share went down.
-        public static bool Tick(bool sdlShare)
+        // Once a frame, after Gamepad.Poll. True while Share is down, whoever reports it.
+        public static bool Held(bool sdl)
         {
-            bool sdl = sdlShare && !sdlWas, linux = false;
-            sdlWas = sdlShare;
+            bool linux = false;
             if (!off) try { linux = Linux(); } catch (Exception e) { off = true; Plugin.Log.LogWarning("[Share] Linux event files off: " + e.Message); }
-            if (!sdl && !linux) return false;
-            if (!said) { said = true; Plugin.Log.LogInfo("[Share] first press, seen by " + (sdl && linux ? "SDL and Linux" : sdl ? "SDL" : "Linux")); }
-            if (Time.unscaledTime - last < SameSeconds) return false;
-            last = Time.unscaledTime;
-            return Application.isFocused || !Plugin.Pad.IgnoreUnfocused;
+            if (!said && (sdl || linux)) { said = true; Plugin.Log.LogInfo("[Share] first press, seen by " + (sdl && linux ? "SDL and Linux" : sdl ? "SDL" : "Linux")); }
+            return sdl || linux;
         }
 
         static bool Linux()
@@ -48,10 +46,10 @@ namespace RavenfieldController
             foreach (var f in open)
             {
                 int got;
-                if (!f.Value.Key.Read(buffer, out got)) { (gone = gone ?? new List<string>()).Add(f.Key); continue; }
-                if (got > 0 && ShareModel.Pressed(buffer, got, f.Value.Value)) pressed = true;
+                if (!f.Value.File.Read(buffer, out got)) { (gone = gone ?? new List<string>()).Add(f.Key); continue; }
+                pressed |= ShareModel.Follow(buffer, got, f.Value.Key, ref f.Value.Down);
             }
-            if (gone != null) foreach (var g in gone) { open[g].Key.Close(); open.Remove(g); Plugin.Log.LogInfo("[Share] " + g + " closed (controller gone)"); }
+            if (gone != null) foreach (var g in gone) { open[g].File.Close(); open.Remove(g); Plugin.Log.LogInfo("[Share] " + g + " closed (controller gone)"); }
             return pressed;
         }
 
@@ -66,7 +64,7 @@ namespace RavenfieldController
                 if (open.ContainsKey(d.Key)) continue;
                 string error;
                 IFile f = Native.Os == Native.Platform.Linux ? (IFile)Posix.Open("/dev/input/" + d.Key, out error) : Wine.Open("/dev/input/" + d.Key, out error);
-                if (f != null) { open[d.Key] = new KeyValuePair<IFile, int>(f, d.Value); Plugin.Log.LogInfo("[Share] listening on " + d.Key + " for key " + d.Value); }
+                if (f != null) { open[d.Key] = new Source { File = f, Key = d.Value }; Plugin.Log.LogInfo("[Share] listening on " + d.Key + " for key " + d.Value); }
                 else if (failed != d.Key + error) { failed = d.Key + error; Plugin.Log.LogWarning("[Share] can't open " + d.Key + ": " + error); }
             }
         }

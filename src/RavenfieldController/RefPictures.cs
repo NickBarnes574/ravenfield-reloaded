@@ -1,5 +1,6 @@
-// Reference pictures: the controller's Share button (or F6, Debug.ReviewShotKey) saves what is on screen, in a match or a
-// menu, to BepInEx/reference-pictures/<version>/, where Claude reads them. Pictures belong to one build: the first start
+// Reference pictures and recordings: a tap on the controller's Share button (or F6, Debug.ReviewShotKey) saves what is on
+// screen, in a match or a menu; holding it starts a recording (Recorder.cs) and the next press stops that. They go to
+// BepInEx/reference-pictures/<version>/, where Claude reads them, and belong to one build: the first start
 // of another build deletes the older ones. Debug.ReviewShots turns it off.
 using System;
 using System.IO;
@@ -29,7 +30,7 @@ namespace RavenfieldController
                 foreach (var old in ShareModel.OldBuilds(Directory.GetDirectories(Root).Select(d => Path.GetFileName(d)), Plugin.Version))
                 {
                     string d = Path.Combine(Root, old);
-                    var files = Directory.GetFiles(d, "*.png");
+                    var files = Saved(d);
                     foreach (var f in files) File.Delete(f);
                     if (Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d);
                     Plugin.Log.LogInfo("[Pictures] deleted " + files.Length + " of build " + old);
@@ -38,12 +39,36 @@ namespace RavenfieldController
             catch (Exception e) { Plugin.Log.LogWarning("[Pictures] old pictures: " + e.Message); }
         }
 
-        public static void Take(string screen)
+        static string[] Saved(string dir) => Directory.GetFiles(dir, "*.png").Concat(Directory.GetFiles(dir, "*.avi")).ToArray();
+
+        static readonly TapHoldModel press = new TapHoldModel(0.5f);
+        static bool swallow;   // the press that stopped a recording does nothing else
+
+        // Every frame with the button's state. The focus is the press's place: losing it cancels the press.
+        public static void Button(bool down, string screen)
+        {
+            Recorder.Tick();
+            if (!down) swallow = false;
+            else if (Recorder.On && !press.Consumed) { swallow = true; Recorder.Stop(); }
+            bool listening = Application.isFocused || !Plugin.Pad.IgnoreUnfocused;
+            switch (press.Update(down && !swallow && listening, Time.realtimeSinceStartup, listening ? "on" : "off"))
+            {
+                case TapHoldEvent.Tap: Take(screen); break;
+                case TapHoldEvent.Hold: if (!Recorder.Busy) Recorder.Start(Next(".avi", screen)); break;
+            }
+        }
+
+        static string Next(string ending, string screen)
+        {
+            Directory.CreateDirectory(Dir);
+            if (taken == 0) taken = Saved(Dir).Length;
+            return Path.Combine(Dir, ShareModel.FileName(DateTime.Now, ++taken, ending, What(screen)));
+        }
+
+        static void Take(string screen)
         {
             if (waiting != null) return;
-            Directory.CreateDirectory(Dir);
-            if (taken == 0) taken = Directory.GetFiles(Dir, "*.png").Length;
-            string path = Path.Combine(Dir, ShareModel.FileName(DateTime.Now, ++taken, What(screen)));
+            string path = Next(".png", screen);
             Toast.HideThisFrame();       // "Picture saved" of the one before stays out of this one
             if (!ReviewShots.Save(path)) { Toast.Show("Picture not saved"); return; }
             waiting = path; giveUp = Time.unscaledTime + WriteSeconds;
