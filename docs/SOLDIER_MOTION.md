@@ -20,6 +20,10 @@ the gun points 9 degrees left of the target, the left hand hangs in the air besi
   parachutes, falling, getting up, the PDA hand, and any other skeleton.
 - After an error it stops for good and the game's own movement goes on (one line in the log).
 
+## Dazed (2 Jan 2027)
+A soldier blinded by our M84 (`MotionInput.Dazed`, from Flashbang.cs) bends over, sways, lowers his head and his gun and holds his left forearm
+over his eyes; he straightens up again when it is over. Untested in game.
+
 ## Checking
 `tools/motion_lab/build.sh <game dir> [out dir]`, for a separate copy of the game: `MotionLab` writes down the game's own poses,
 `MovesLab` plays a battle with it off and on, takes pictures and measures aim, hands, feet, shaking and cost.
