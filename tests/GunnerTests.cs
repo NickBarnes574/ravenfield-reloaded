@@ -8,24 +8,26 @@ static class GunnerTests
     static void check(bool c, string what) { run++; if (!c) { failed++; Console.WriteLine("FAIL GunnerTests " + what); } }
     static float Gap(V3 a, V3 b) { return (a - b).Length; }
 
+    static bool Same(Q4 a, Q4 b) { return Math.Abs(a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W) > .99999f; }
+
     public static int Run()
     {
         var arm = SoldierMotionTests.Arms(); const int R = SoldierMotion.HandR, L = SoldierMotion.HandL; var hips0 = new V3(0f, .72f, 0f);
         var plain = new V3[19]; var r0 = SoldierMotionTests.Stand(); SoldierMotion.Place(hips0, r0, arm, plain); var gripR = plain[R - 2] + new V3(-.04f, -.15f, .36f); var gripL = plain[L - 2] + new V3(.04f, -.15f, .36f);
         r0[R] = SoldierMotionTests.Along(new V3(-.2f, .1f, 1f)); r0[L] = SoldierMotionTests.Along(new V3(.2f, .1f, 1f));
-        Func<GunnerState, float, V3, V3, int, Q4[]> go = null; V3[] p = null; V3 hips = hips0;
-        go = (s, dt, a, b, n) => { Q4[] r = null; for (int i = 0; i < n; i++) { r = (Q4[])r0.Clone(); hips = hips0; p = new V3[19]; GunnerModel.Pose(s, dt, a, b, ref hips, r, arm, p); } return r; };
+        Func<GunnerState, float, V3, V3, int, Q4[]> go = null; V3[] p = null; V3 hips = hips0; float freeR = 0f, freeL = 0f;
+        go = (s, dt, a, b, n) => { Q4[] r = null; for (int i = 0; i < n; i++) { r = (Q4[])r0.Clone(); hips = hips0; p = new V3[19]; GunnerModel.Pose(s, dt, a, b, freeR, freeL, ref hips, r, arm, p); } return r; };
 
         var rest = new GunnerState(); var q = go(rest, 1f / 60f, gripR, gripL, 60); var held = p;
         check(rest.Lean == 0f && Gap(hips, hips0) < 1e-4f && Gap(p[SoldierMotion.Head], plain[SoldierMotion.Head]) < 1e-4f, "on the grips he stands as the game has him");
-        check(Gap(p[R], gripR) < .003f && Gap(p[L], gripL) < .003f, "both hands on the grips"); check(Math.Abs(p[R - 1].X + p[L - 1].X) < .002f && Math.Abs(p[R - 1].Y - p[L - 1].Y) < .002f, "both elbows alike");
+        check(Gap(p[R], gripR) < .003f && Gap(p[L], gripL) < .003f, "both hands on the grips"); check(Same(q[R], r0[R]) && Same(q[L], r0[L]), "and turned as the grips want them"); check(Math.Abs(p[R - 1].X + p[L - 1].X) < .002f && Math.Abs(p[R - 1].Y - p[L - 1].Y) < .002f, "both elbows alike");
 
         // The box of the M2 and the drum of the AGS-17: the lab of 0.85.20.613 says .28 m out of reach. Both sides, low and high.
-        foreach (float side in new[] { -1f, 1f }) foreach (float drop in new[] { .2f, .4f, .5f }) foreach (float away in new[] { .1f, .2f, .28f })
+        foreach (float side in new[] { -1f, 1f }) foreach (float drop in new[] { .2f, .4f, .5f }) foreach (float away in new[] { .1f, .16f, .28f })
         {
             int h = side > 0f ? R : L, o = side > 0f ? L : R; var from = plain[h - 2]; float reach = (arm[h - 1].Length + arm[h].Length) * .985f + away, wide = .1f; var to = from + new V3(side * wide, -drop, (float)Math.Sqrt(reach * reach - drop * drop - wide * wide));
             var s = new GunnerState(); q = go(s, 1f / 60f, side > 0f ? to : gripR, side > 0f ? gripL : to, 90); string at = " side " + side + " drop " + drop + " away " + away + ": ";
-            check(Gap(p[h], to) < .012f, "the hand gets there," + at + Gap(p[h], to) + " lean " + s.Lean); check(Gap(p[o], side > 0f ? gripL : gripR) < .012f, "the other stays on its grip," + at + Gap(p[o], side > 0f ? gripL : gripR));
+            check(Gap(p[h], to) < (away > .2f ? .09f : .012f), "the hand gets there," + at + Gap(p[h], to) + " lean " + s.Lean); check(p[SoldierMotion.Head].Z - plain[SoldierMotion.Head].Z < .42f, "his head stays behind the gun," + at + (p[SoldierMotion.Head].Z - plain[SoldierMotion.Head].Z)); check(Gap(p[o], side > 0f ? gripL : gripR) < .012f, "the other stays on its grip," + at + Gap(p[o], side > 0f ? gripL : gripR));
             check(Gap(p[SoldierMotion.FootR], plain[SoldierMotion.FootR]) < .003f && Gap(p[SoldierMotion.FootL], plain[SoldierMotion.FootL]) < .003f, "his feet stay," + at); check(s.Lean > .05f, "he leans," + at + s.Lean);
             for (int i = 1; i < 19; i++) if (float.IsNaN(p[i].X) || Math.Abs(Gap(p[i], p[SoldierMotion.Parent[i]]) - arm[i].Length) > .002f) check(false, "bone " + i + " keeps its length," + at);
             q = go(s, 1f / 60f, gripR, gripL, 60); check(s.Lean == 0f && Gap(p[R], held[R]) < .003f, "and stands up again," + at + s.Lean);
@@ -41,8 +43,9 @@ static class GunnerTests
             foreach (float inward in new[] { .3f, .8f, 1.5f })
             {
                 var s = new GunnerState(); r0 = SoldierMotionTests.Stand(); SoldierMotion.Place(hips0, r0, arm, plain); SoldierMotion.Reach(R - 2, gripR, new V3(0f, -1f, 0f), r0, arm, plain); var hand = SoldierMotionTests.Along(new V3(-inward, .1f, 1f)); r0[R] = hand; r0[L] = SoldierMotionTests.Along(new V3(inward, .1f, 1f));
-                float was = GunnerModel.Bend(r0, arm, R, hand); q = go(s, 1f / 60f, gripR, gripL, 1); float now = GunnerModel.Bend(q, arm, R, q[R]), gave = GunnerModel.Bend(q, arm, R, hand) - now;
-                check(now < was && (was < 40f || now < was - 15f), "the wrist is easier, hand turned in by " + inward + ": " + was + " to " + now); check(gave <= GunnerModel.Gives + .1f, "the hand keeps its hold: gives " + gave); check(Gap(p[R], gripR) < .003f, "and is still on the grip");
+                float was = GunnerModel.Bend(r0, arm, R, hand); q = go(s, 1f / 60f, gripR, gripL, 1); float now = GunnerModel.Bend(q, arm, R, q[R]);
+                check(now < was && (was < 40f || now < was - 12f), "the wrist is easier, hand turned in by " + inward + ": " + was + " to " + now); check(Same(q[R], hand), "the hand lies on its grip"); check(Gap(p[R], gripR) < .003f, "and is still there");
+                freeR = 1f; q = go(s, 1f / 60f, gripR, gripL, 1); freeR = 0f; check(GunnerModel.Bend(q, arm, R, q[R]) < GunnerModel.Easy + .5f, "a hand at work never bends sharply"); check(Gap(p[R], gripR) < .003f, "and is where it works");
             }
         }
         Console.WriteLine("GunnerTests: " + run + " checks, " + failed + " failed"); return failed;

@@ -230,7 +230,7 @@ namespace RavenfieldController
                 for (int i = 0; i < belts.Length; i++) { bool on = p.Belt && i == step; if (belts[i].activeSelf != on) belts[i].SetActive(on); }
                 Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(m.LatchX, m.LatchY, m.LatchZ) - Vector3.forward * .12f, box = can.localPosition + new Vector3(side * .2f, -.08f, m.BoxZ), knob = handle.localPosition + new Vector3(m.KnobX, m.KnobY, m.KnobZ);
                 if (left != null) left.position = hold.TransformPoint(Vector3.Lerp(leftRest, p.LeftAt == 1 ? box : latch, p.Left)); if (right != null) right.position = hold.TransformPoint(Vector3.Lerp(rightRest, knob, p.Right));
-                gunner.Tick(seat);
+                gunner.Tick(seat, m.Mirror ? p.Right : p.Left, m.Mirror ? p.Left : p.Right);
             }
             catch (Exception e) { Off(e); }
         }
