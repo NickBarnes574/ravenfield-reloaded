@@ -64,11 +64,18 @@ Status 0.85.20.397: Built, Automated-test verified, measured in the separate cop
 
 ## Winter uniforms (`SoldierWinter`, `SoldierKit.DressTeams`)
 
-Nick, 2 Jan 2027, for the Arctic radar map: winter uniforms for both sides. The player's side is white, the enemy pale gray with helmet, trousers and trim in his color (all white he was much harder to see). Gear keeps the team's color, whatever faction and color is picked; job gear keeps its own colors, the marksman's cloth strips turn white.
+Nick, 2 Jan 2027, for the Arctic radar map: winter uniforms for both sides. The player's side is white, the enemy gray with helmet, shoulders, upper arms, upper back and trim in his color (all white he was much harder to see). Gear keeps the team's color, whatever faction and color is picked; job gear keeps its own colors, the marksman's cloth strips turn white.
 
 - A map switches them on: its plugin calls `RavenfieldController.OwnMaps.SetWinter(sceneName, true)` once (by reflection), with the `sceneName` of its map entry. Only Reloaded's own maps count.
 - The team is dressed in the match only. The army setup, team files and the kept choice never see the winter skins. Other packs' soldiers and the game's own stay as they are.
 - White goes by the player's side, so on the red side the red team is white.
-- The paints are 12 more color tables in `soldiers.bin` ("olive/white", "red/pale", ... from `winter()` in `p6.py`); the meshes are shared. Pictures: project files, `ravenfield-mod/docs/soldiers/winter/`, drawn by `win.py`.
+- The paints are 12 more color tables in `soldiers.bin` ("olive/white", "red/pale", ... from `winter()` in `p6.py`); the meshes are shared. Shoulders, upper back and upper arms have a paint of their own (`yoke`), the same as the uniform's everywhere except on the winter enemy; `export6.py` cuts that seam after simplifying, so it can't gape. Pictures: project files, `ravenfield-mod/docs/soldiers/winter/`, drawn by `win.py`.
 
-Status: Built, Automated-test verified (paints and sides). Untested in game: there is no snow map yet, and the brightness has to be looked at there.
+The first version (enemy in a paler gray, no red shoulders) ran in the game with .586; both sides looked white. Drawn at 50 m (`apart2.py`, color difference CIEDE2000, front / behind):
+
+| Enemy | friend to enemy, before | now | enemy to snow, before | now |
+| --- | --- | --- | --- | --- |
+| Raven | 18 / 19 | 26 / 25 | 30 / 31 | 39 / 38 |
+| Irregulars | 11 / 13 | 21 / 20 | 26 / 28 | 36 / 35 |
+
+Status of the grayer enemy: Built, Automated-test verified. Untested in game; the snow's real brightness has to be looked at on the Arctic map.
