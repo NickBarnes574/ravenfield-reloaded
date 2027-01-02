@@ -33,6 +33,7 @@ namespace RavenfieldController
         public P3 HatchOpens = new P3(0f, -105f, 0f);              // how the driver's hatch swings, degrees about x, y, z
         public bool GlassStays; public int DriverWindows = 99;     // the windows are not in that hatch, so they are still there while he looks out; the first so many are his, the others the gunner's
 
+        public P3 DriverEye;                                       // where a driver without a gun looks out (MainGun = null): in front of his sight blocks
         public float Floor;                                        // how high the floor is, where the seats are too close to it for the game's sitting soldiers: they stretch their legs (SeatLegs.cs). 0 = they sit as on a chair
         // How far somebody's knees go up and his lower legs forward, in radians, so that his feet stand on the floor: hip = the joint's height, thigh and shin = their lengths. False: they reach it, or hang over it, as he sits.
         public static bool Legs(float hip, float thigh, float shin, float floor, out float rise, out float swing)

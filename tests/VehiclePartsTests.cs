@@ -146,6 +146,10 @@ static class VehiclePartsTests
         check("carriers: nobody in the MT-LB reaches its roof, and their feet stand on its floor", low_ && mt.Seats.All(q => mt.RoofOver(q) == 1.56f));
         check("carriers: on a high seat the legs stay as the game has them", !VehicleSpec.Legs(1.1f, .42f, .43f, .46f, out up_, out out_) && up_ == 0f && out_ == 0f);
 
+        // The M113 after its first run: the gunner's eye, .086 m over the bore and .28 m behind the ring's middle, looks over his plates; a round at the driver's sight blocks meets something; the driver looks out in front of them.
+        float eyeY = m1.RoofGun.Y + MountSpec.M2.SightY, eyeZ = m1.RoofGun.Z + MountSpec.M2.EyeZ - m1.Ring.Z; check("carriers: the M113's gunner sees over his plates, down to five degrees under the barrel", m1.Boxes.Where(bx => bx.Name.StartsWith("plate")).All(bx => Math.Atan2(eyeY - bx.Y1, bx.Z1 - eyeZ) * 57.3 > 5.0));
+        var blocks = m1.Boxes.First(bx => bx.Name == "sights"); check("carriers: the M113's windows are over a box, its driver's eye in front of it and over the roof", m1.Windows.All(w => w.At.X > blocks.X0 && w.At.X < blocks.X1 && w.At.Y > blocks.Y0 && w.At.Y < blocks.Y1) && m1.DriverEye.Z > blocks.Z1 && m1.DriverEye.Y > 1.83f);
+
         // Cars.
         var u = VehicleSpec.Uaz; var hv = VehicleSpec.Humvee; Func<VehicleSpec, P3, P3, K, string> meet = (c, p, d, k) => string.Join(",", c.Meet(p, d, 0, k).Parts.Select(x => x.ToString()).ToArray());
         check("cars: a bullet into the UAZ's tank, into the front wheel, through the radiator into the engine", meet(u, P(-.89f, .65f, 0), P(1, 0, 0), K.Bullet).StartsWith("Fuel") && meet(u, P(-.9f, .4f, 1.19f), P(1, 0, 0), K.Bullet) == "Wheel0" && meet(u, P(0, .9f, 1.84f), P(0, 0, -1), K.Bullet) == "Engine");

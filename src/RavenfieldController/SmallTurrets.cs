@@ -76,6 +76,7 @@ namespace RavenfieldController
             var root = v.transform; bool roof = s.RoofGunMount != null; var rider = v.seats[2];
             if (!roof) { var x = v.seats[1]; var w = x.weapons.Length > 0 ? x.weapons[0] as MountedStabilizedTurret : null; x.weapons = new MountedWeapon[0]; x.type = rider.type; x.camera = rider.camera; x.thirdPersonCamera = null; x.hud = null; if (w != null) UnityEngine.Object.DestroyImmediate(w.bearingTransform.gameObject); }
             if (s.MainGun == null) { var x = v.seats[0]; var w = x.weapons.Length > 0 ? x.weapons[0] as MountedStabilizedTurret : null; x.weapons = new MountedWeapon[0]; x.type = rider.type; x.camera = rider.camera; x.thirdPersonCamera = null; x.hud = null; if (w != null) { var gone = w.bearingTransform.gameObject; v.disableOnDeath = v.disableOnDeath.Where(g => g != gone).ToArray(); v.activateOnDeath = v.activateOnDeath.Where(g => g != null && !g.transform.IsChildOf(gone.transform)).ToArray(); UnityEngine.Object.DestroyImmediate(gone); } }
+            if (s.MainGun == null) Eyes(v.seats[0], rider.camera, root, at(s.DriverEye));
             var gunner = roof ? v.seats[1] : null; var seats = v.seats.Where(x => x != gunner).ToList(); while (seats.Count < s.Seats.Length) { var x = UnityEngine.Object.Instantiate(rider.gameObject, root).GetComponent<Seat>(); x.name = "Passenger Seat (" + seats.Count + ")"; seats.Add(x); }
             var middle = at(new P3(0f, 1.3f, 0f)); var around = new Vector3(s.Wide + .7f, 2.2f, s.Long + .6f);
             for (int i = 0; i < seats.Count; i++)
@@ -85,6 +86,16 @@ namespace RavenfieldController
                 var door = x.GetComponent<BoxCollider>(); if (door != null) { var size = back * around; door.center = back * (middle - x.transform.position); door.size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)); }      // you can get in from everywhere around it, as with the game's
             }
             var list = seats.Take(s.Seats.Length).ToList(); if (roof) list.Insert(1, gunner); v.seats = list;
+        }
+
+        // A driver without a gun: the game's riders see the carrier from behind, with a camera that turns with the player. He gets one of those as his outside view, and one at his own place, looking around in the same way.
+        static void Eyes(Seat x, Camera riders, Transform root, Vector3 eye)
+        {
+            x.camera = null; x.thirdPersonCamera = null; if (riders == null) return; var place = Empty("driver's eye", root, Vector3.zero); place.position = eye; place.rotation = root.rotation;
+            var inside = UnityEngine.Object.Instantiate(riders.gameObject, place); inside.name = "Reloaded driver camera"; inside.transform.localPosition = Vector3.zero; inside.transform.localRotation = Quaternion.identity; x.camera = inside.GetComponent<Camera>(); if (inside.GetComponent<ThirdPersonCameraLook>() == null) inside.AddComponent<ThirdPersonCameraLook>();
+            var shows = inside.GetComponent<CameraOverrideRenderOptions>(); if (shows != null) UnityEngine.Object.DestroyImmediate(shows);      // what a view from outside draws, such as himself
+            x.camera.nearClipPlane = .1f; x.camera.enabled = false;
+            var behind = UnityEngine.Object.Instantiate(riders.gameObject, riders.transform.parent); behind.name = "Reloaded driver camera behind"; behind.transform.localPosition = riders.transform.localPosition; behind.transform.localRotation = riders.transform.localRotation; x.thirdPersonCamera = behind.GetComponent<Camera>(); x.thirdPersonCamera.enabled = false;
         }
 
         // Driving: as a tank turns, with its own push. It swims as the game's does.

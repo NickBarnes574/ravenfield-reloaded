@@ -87,7 +87,7 @@ Made from the game's armored carrier, so they swim, throw smoke and carry a driv
 
 **The M113 and the MT-LB** (looks approved by Nick, 2 Jan 2027, the plates around the M113's gun included). Driver, gunner and eight men on two benches each. Both have thin sides like the BMP-2, and neither carries shells that could blow it up.
 
-- **M113:** 1,700 health. No gun of its own: the M2 on the roof is the second seat, and its ring turns with it, plates included (`Cupola`). The plates stop a .50 from the front; from behind the man is open. Its fuel is in two armored boxes outside beside the ramp, so it burns away from the men.
+- **M113:** 1,700 health. No gun of its own: the M2 on the roof is the second seat, and its ring turns with it, plates included (`Cupola`). The plates end just under the gunner's line of sight, so he sees over them; they stop a .50 from the front; from behind the man is open. Its fuel is in two armored boxes outside beside the ramp, so it burns away from the men.
 - **MT-LB:** 1,500 health. The driver has the small turret with a PKT (250 rounds, 700 a minute), which does nothing to armor. Two big windows: the left one leads to the driver, the right one to the gunner. They stay when the driver looks out (`GlassStays`). Its fuel lies under and beside the men at the back, so a .50 there lights it where they sit.
 
 ## Cars
@@ -165,6 +165,7 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 - `MainGun`: with a `Blast` it fires small shells, without one plain bullets (`Shots`, `Hard` for a heavy machine gun). `Missile = null` for none. Pieces of a turret: `turret`, `mantlet`, `barrel`, `far_turret`, `far_barrel`, and `launcher`, `far_launcher` (zero on `Missile.At`).
 - On a car: `OwnVehicles.SmallTurret(spec, vehicle, seat, at, near, far)` copies the turret over from the game's carrier. Uses `Ring`, `Trunnion`, `MuzzleZ`, `Sight`, `Up`, `Down`, `TurnSpeed`, `Aside`. The BTR-80 does: `DressCar` does it for every car with a `MainGun`, and its gunner is a seat of his own that turns with it.
 
+- `DriverEye`: with `MainGun = null`, where the driver looks out. He can look around from there and has an outside view too.
 - `Cupola = true`: the roof gun's ring is a piece `turret` (and `far_turret`), zero at `Ring`; boxes on `Turret` turn with it. `HatchOpens` says how the driver's hatch swings. `GlassStays`: the windows are not in that hatch. `DriverWindows`: the first so many windows are the driver's, the others the gunner's.
 
 ## A new car
