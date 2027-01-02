@@ -25,7 +25,7 @@ namespace RavenfieldController
 
         static void Scatter(Weapon w, ref Vector3 direction)
         {
-            if (!w.IsMountedWeapon()) return;
+            if (w == null || !w.IsMountedWeapon()) return;      // null: its vehicle went in the same moment
             var pf = w.configuration.projectilePrefab; var p = pf != null ? pf.GetComponent<Projectile>() : null;
             if (p == null) return;
             string type = p.GetType().Name; var c = p.configuration; float own = w.GetCurrentSpreadMagnitude();
@@ -37,7 +37,7 @@ namespace RavenfieldController
         static void Launch(Weapon w, Projectile p)
         {
             var x = p as ExplodingProjectile;
-            if (x == null || w is Mortar || !p.gameObject.activeInHierarchy) return;
+            if (x == null || w == null || w is Mortar || !p.gameObject.activeInHierarchy) return;
             string type = p is TargetSeekingMissile ? "TargetSeekingMissile" : p is WireGuidedMissile ? "WireGuidedMissile" : p is Rocket ? "Rocket" : p.GetType().Name;
             var kind = ShotPathModel.KindOf(type, w.name, x.explosionConfiguration != null ? x.explosionConfiguration.damageRange : 0f, p.configuration.speed);
             if (named.Add("rocket " + w.name)) Plugin.Log.LogInfo("[Shots] " + w.name + " (" + type + ", " + p.configuration.speed + " m/s): sway " + kind);
