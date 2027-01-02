@@ -120,6 +120,7 @@ namespace RavenfieldController
         // ---------- placement ----------
         public static SpawnPlan Plan(GameObject prefab)
         {
+            prefab = OwnVehicles.Ours(prefab);
             var plan = new SpawnPlan { Prefab = prefab, Kind = Kind(prefab) };
             try
             {
@@ -262,6 +263,7 @@ namespace RavenfieldController
         // The spawner's context and limits don't apply (drops have their own rules in So03Drops).
         public static SpawnPlan PlanDrop(GameObject prefab, Vector3 point, Vector3 facing, IList<float[]> offsets, float skyHeight)
         {
+            prefab = OwnVehicles.Ours(prefab);
             var plan = new SpawnPlan { Prefab = prefab, Kind = Kind(prefab) };
             try
             {

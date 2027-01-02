@@ -146,6 +146,7 @@ namespace RavenfieldController
             vehFill = Bar(vp.transform, new Vector2(HudCell.TextX, 4), new Vector2(-HudCell.Right, 4 + HudCell.BarH), Theme.TextPrimary);
             vehDamage = new HudDamage(vehFill, vehHealth);
             vp.SetActive(false);
+            BuildOutline(t);
 
             // Flight readouts, bottom center.
             flight = Housing("RF Hud Flight", t, HousingKind.Strip, new Vector2(0.5f, 0), new Vector2(0, Inset), null);
@@ -231,6 +232,7 @@ namespace RavenfieldController
             vehiclePart.SetActive(on);
             flight.Go.SetActive(false);
             if (!on && warnPanel != null) warnPanel.SetActive(false);
+            if (!on) RefreshOutline(false, false);
             ShowChips(0);
             shownKind = (VehicleKind)(-1); shownCaption = shownVehName = shownCm = shownVehWarn = null; evPrimed = false; gearAt = hoverAt = -10000f; shownVehHealth = shownSeats = shownSeatMask = -1; shownMySeat = -2;
             for (int i = 0; i < 3; i++) shownFlight[i] = null;
@@ -343,6 +345,7 @@ namespace RavenfieldController
             }
 
             RefreshSquad(f);
+            RefreshOutline(true, f.MapOpen);
         }
 
         // ---------- the game's own aircraft HUD numbers ----------

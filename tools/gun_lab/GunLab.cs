@@ -26,7 +26,7 @@ public class GunLab : BaseUnityPlugin
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
-    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Gadgets]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Gadgets]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
     void Update()
     {
         if (started || Time.frameCount % 30 != 0) return;
@@ -131,6 +131,44 @@ public class GunLab : BaseUnityPlugin
         if (seat.occupant == mate) W("hands off the grips: " + Hands(mate, seat)); else W("HE IS NOT ON THE GUN: dead " + mate.dead + ", seated " + mate.IsSeated() + ", fallen " + mate.fallenOver);
         if (ai != null) ai.ReleaseDefaultMovementOverride(); if (mate.IsSeated()) mate.LeaveSeat(false); mate.isInvulnerable = safe; yield return null;
     }
+    // One of our own vehicles (GUNLAB=vehicle-abrams): from outside, near and far, both places in it, a drive, then a fresh one for every part: a shot from outside at it, what the log says, the picture.
+    static Vector2 stick; static bool driving; static void CarInputIs(ref Vector2 __result) { if (driving) __result = stick; }
+    IEnumerator Tank(string id, Vector3 from)
+    {
+        aim = fire = prone = false; W("--- vehicle " + id); new Harmony("nick.gunlab.car").Patch(AccessTools.Method(typeof(FpsActorController), "CarInput"), postfix: new HarmonyMethod(typeof(GunLab), "CarInputIs")); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
+        var kinds = AccessTools.TypeByName("RavenfieldController.OwnVehicles"); var parts = AccessTools.TypeByName("RavenfieldController.OwnTank"); var prefab = (GameObject)AccessTools.Method(kinds, "Prefab").Invoke(null, new[] { AccessTools.Method(AccessTools.TypeByName("RavenfieldController.VehicleSpec"), "Of").Invoke(null, new object[] { id }) }); if (prefab == null) { W("NO PREFAB"); yield break; }
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } Pick(from); var look = facing; var at = stand;
+        var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 45f; o.depth = 50f; o.nearClipPlane = .05f; o.enabled = false;
+        Func<Vehicle> fresh = () => Instantiate(prefab, at + Vector3.up * 1.3f, look).GetComponent<Vehicle>(); var tank = fresh(); tank.gameObject.SetActive(true);
+        me.SpawnAt(at + look * new Vector3(-6f, .3f, -7f), look, new WeaponManager.LoadoutSet { primary = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AK") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } yield return new WaitForSeconds(2.5f);
+        Func<Vector3, Vector3, string, IEnumerator> side = (p, to, n) => Side(o, tank.transform.TransformPoint(p), tank.transform.TransformPoint(to), id + n);
+        RaycastHit under; W("stands " + (Physics.Raycast(tank.transform.position + Vector3.up * 3f, Vector3.down, out under, 20f, 1) ? (tank.transform.position.y - under.point.y).ToString("0.00") : "?") + " m above the ground (0.96 is right), tipped " + Vector3.Angle(tank.transform.up, under.normal).ToString("0.0") + " degrees, health " + tank.health);
+        yield return side(new Vector3(-5f, 2f, 7f), Vector3.zero, "-a-front"); yield return side(new Vector3(5.5f, 2.2f, -6.5f), Vector3.zero, "-b-back"); yield return side(new Vector3(-3.2f, .1f, 2.5f), new Vector3(0f, -.5f, 0f), "-c-wheels"); yield return side(new Vector3(-20f, 4f, 45f), Vector3.zero, "-d-50m"); yield return side(new Vector3(-60f, 12f, 135f), Vector3.zero, "-e-150m");
+        foreach (var r in tank.GetComponentsInChildren<MeshRenderer>(true)) if (r.enabled && !r.name.StartsWith("Reloaded")) { var f = r.GetComponent<MeshFilter>(); if (f != null && f.sharedMesh != null) W("  LEFT OF THE GAME'S: " + r.name); }
+        // in it: both places, the sight, a drive of five seconds, a turn on the spot
+        W("player in: " + me.EnterSeat(tank.seats[0], false)); yield return new WaitForSeconds(1.5f); yield return Shot(id + "-f-driver"); aim = true; yield return new WaitForSeconds(.8f); yield return Shot(id + "-g-sight"); aim = false; var w = tank.seats[0].activeWeapon;
+        driving = true; stick = new Vector2(0f, 1f); var a = tank.transform.position; yield return new WaitForSeconds(4f); yield return Shot(id + "-h-driving"); W("four seconds ahead: " + Vector3.Distance(a, tank.transform.position).ToString("0.0") + " m, " + (tank.Velocity().magnitude * 3.6f).ToString("0") + " km/h"); yield return side(new Vector3(-5f, 1f, 3f), Vector3.zero, "-i-driving-outside");
+        stick = new Vector2(1f, 0f); yield return new WaitForSeconds(1f); var b = tank.transform.forward; yield return new WaitForSeconds(2f); W("turned on the spot: " + Vector3.Angle(b, tank.transform.forward).ToString("0") + " degrees in 2 s"); stick = Vector2.zero; yield return new WaitForSeconds(1f);
+        int had = w.ammo; fire = true; yield return new WaitForSeconds(.1f); fire = false; yield return Shot(id + "-j-fired"); W("main gun " + w.ammo + " of " + had + " left, reloads " + w.configuration.cooldown + " s");
+        me.LeaveSeat(false); yield return new WaitForSeconds(.5f); W("player on the roof: " + me.EnterSeat(tank.seats[1], false)); yield return new WaitForSeconds(1.5f); yield return Shot(id + "-k-roof"); aim = true; yield return new WaitForSeconds(.8f); yield return Shot(id + "-l-roof-aim"); aim = false; fire = true; yield return new WaitForSeconds(.4f); yield return Shot(id + "-m-roof-fire"); fire = false; yield return side(new Vector3(-2.5f, 2.6f, 2.5f), new Vector3(0f, 1.6f, 0f), "-n-roof-outside"); driving = false; me.LeaveSeat(false); yield return new WaitForSeconds(.5f);
+        var mate = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.aiControlled && !x.dead); if (mate != null && mate.EnterSeat(tank.seats[1], true)) { yield return new WaitForSeconds(1.5f); yield return side(new Vector3(-2.5f, 2.6f, 2.5f), new Vector3(0f, 1.6f, 0f), "-o-soldier"); W("hands off the grips: " + Hands(mate, tank.seats[1])); mate.LeaveSeat(false); }
+        Remove(tank); yield return null;
+        // one shot after the other at a fresh one, you in the driver's place: name, where it starts and where to (the ground is 0), rounds, a rifle or a tank's shell
+        var spawn = AccessTools.Method(typeof(Weapon), "SpawnProjectile"); var rifle = me.activeWeapon;
+        var tests = new[] { Try("track", -12f, .4f, 1f, -1.5f, .4f, 1f, 1, false), Try("front", 2f, 1.5f, 30f, .9f, .9f, 3f, 1, false), Try("driver", 0f, 1.55f, 14f, 0f, 1.472f, 2.364f, 2, true), Try("gunner", .58f, 1.9f, 25f, .58f, 1.8f, .7f, 1, false), Try("engine", 0f, 1.1f, -20f, 0f, 1f, -3f, 2, false), Try("ammunition", -.5f, 1.9f, -20f, -.5f, 1.9f, -2f, 1, false), Try("wreck", 0f, 1.1f, -20f, 0f, 1f, -3f, 6, false) };
+        foreach (var t in tests)
+        {
+            tank = fresh(); tank.gameObject.SetActive(true); yield return new WaitForSeconds(2f); me.EnterSeat(tank.seats[0], false); yield return new WaitForSeconds(.5f); var gun = t.Rifle ? rifle : tank.seats[0].activeWeapon; float health = tank.health; var fx = tank.GetComponent(parts);
+            for (int i = 0; i < t.Rounds && tank != null && !tank.dead; i++) { Vector3 p = tank.transform.TransformPoint(t.From - Vector3.up * .96f), q = tank.transform.TransformPoint(t.To - Vector3.up * .96f); var shot = (Projectile)spawn.Invoke(gun, new object[] { (q - p).normalized, p, false }); shot.killCredit = null; yield return new WaitForSeconds(.4f); }
+            if (tank == null) { W(t.Name + ": gone"); continue; } var state = AccessTools.Field(parts, "State").GetValue(fx); W(t.Name + ": health " + health.ToString("0") + " to " + tank.health.ToString("0") + ", dead " + tank.dead + ", crew " + AccessTools.Field(state.GetType(), "Men").GetValue(state) + ", you " + (me.dead ? "dead" : "alive") + ", says: " + AccessTools.Property(parts, "Line").GetValue(fx, null));
+            yield return Shot(id + "-p-" + t.Name + "-inside"); var eye = new Vector3(t.From.x * 2f - 4f, 2.5f, Mathf.Sign(t.From.z) * 8f); yield return side(eye, Vector3.zero, "-q-" + t.Name); if (t.Name == "track") { driving = true; stick = new Vector2(0f, 1f); var c = tank.transform.position; yield return new WaitForSeconds(2f); W("without a track: " + Vector3.Distance(c, tank.transform.position).ToString("0.0") + " m in 2 s (0 is right)"); stick = Vector2.zero; yield return new WaitForSeconds(28f); W("half a minute later: " + AccessTools.Property(parts, "Line").GetValue(fx, null) + " (empty = repaired)"); driving = false; yield return side(eye, Vector3.zero, "-r-repaired"); }
+            if (me.IsSeated()) me.LeaveSeat(false); Remove(tank); yield return null; if (me.dead) { yield return new WaitForSeconds(1f); me.SpawnAt(at + look * new Vector3(-6f, .3f, -7f), look, new WeaponManager.LoadoutSet { primary = rifle != null ? rifle.weaponEntry : null }); try { LoadoutUi.Hide(); } catch (Exception) { } yield return new WaitForSeconds(1f); rifle = me.activeWeapon; }
+        }
+        Destroy(o.gameObject);
+    }
+    class Attempt { public string Name; public Vector3 From, To; public int Rounds; public bool Rifle; }
+    static Attempt Try(string name, float x, float y, float z, float tx, float ty, float tz, int rounds, bool rifle) { return new Attempt { Name = name, From = new Vector3(x, y, z), To = new Vector3(tx, ty, tz), Rounds = rounds, Rifle = rifle }; }
+
     // The game keeps a list of its vehicles and trips over one that is simply destroyed. One that was shot to pieces is gone by itself after 24 s.
     static void Remove(Vehicle v)
     {
@@ -386,6 +424,7 @@ public class GunLab : BaseUnityPlugin
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
+        if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("vehicle-")) { guns.Value = true; yield return Tank(x.Substring(8), from); }
         if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }

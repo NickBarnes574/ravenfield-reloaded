@@ -1,0 +1,59 @@
+# Our own vehicles
+
+Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027). This page is also the recipe for the next ones.
+
+**Status: Implemented, Built, Automated-test verified (rules, model file). UNTESTED IN GAME.**
+
+| File | What |
+| --- | --- |
+| `VehicleParts.cs` | pure: what a shot meets, what that breaks, crew, repairs, and every number and measure of a vehicle (`VehicleSpec`). `tests/VehiclePartsTests.cs` |
+| `OwnVehicles.cs` | `OwnVehicles`: copies the game's tank once and puts our look, boxes and numbers on it. `OwnTank`, on each of them: hits, crew, repairs, tracks, wreck |
+| `VehicleOutline.cs` | the small drawing beside the vehicle panel, and the line that says what holds you up |
+| `assets/weapons/abrams.bin` | the model. `expabrams.py` from `abramsgame.py` and `abrams.py` (project files, docs/vehicles/source), then `fixfaces.py` |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams` (`vehicle-<Id>` for the next ones) |
+
+## Where it appears
+
+Only on our own maps, in single player, with our guns on. For your side, whatever asks for the game's RHINO gets the Abrams: map spawners, the vehicle spawner, vehicle drops. A map can ask for one by name: `OwnVehicles.Named("abrams")`, like `Mounts.Named`. Mountain Base does not place a tank yet. Everywhere else, and in co-op, the game's tank stays.
+
+## What a hit does
+
+All numbers are our choices and meant to be tuned.
+
+- **Side:** front half damage, side normal, back double, roof one and a half. The turret's front turns with it. A direct hit and its own blast count the same.
+- **Going through:** a tank's shell reaches 2.6 m into it, a shaped charge 1.5 m, the front costs 1 m of that. The first two things on the way are hit.
+- **Tracks:** a hit low on the side, a blast of 150 or more beside it, or a mine. The track stays behind on the ground and the tank stops.
+- **Engine:** first hit stops it, second sets it on fire: 80 health a second. Stopped, the crew has it out after 10 s. At the very end of its health nobody can put it out.
+- **Main gun:** a hit on barrel or breech silences it; the tank takes only a quarter of a hit on the barrel.
+- **Ammunition:** the lids fly off and it burns upward; no shells any more, the crew lives. With `TurretFlies` it ends the tank instead and throws the turret.
+- **Crew:** four men. A dead driver or gunner is replaced after 10 s as long as there are men. With one man left nobody fires. With none everybody in it dies and it stands empty until somebody gets in.
+- **The driver's windows:** a rifle bullet breaks one, the next one through it hits him. A .50 goes through at once. While nothing is going on an AI driver looks out of his hatch, and one shot is enough.
+- **Commander:** whoever stands at the gun on the roof. He can be shot there.
+- **Repairs:** 20 s a part, standing still, 5 s after the last hit. A mechanic outside halves it, and your squad's mechanic goes to a tank with broken parts though its health is full.
+
+## On screen
+
+The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. Breaking something, or having it broken, also gives a short message.
+
+## A new tank
+
+1. Model: same space (metres, x right, y up from the ground, z forward, zero in the middle of the hull). Pieces: `hull`, `grilles`, `grilles_burnt`, `hatch` (zero on its pivot), `head`, `glass0`... with the broken `glass0x`..., `skirtL0`..., `wheel`, `idler`, `sprocket` (zero in the hub), `track0` to `track5` (one link's way in six steps), `tracklaid`, `turret` (its height from the ground, x and z from the ring), `mantlet`, `barrel` (from the trunnion), `far_hull`, `far_turret`, `far_barrel`. If there are any: `panel0`, `panel1`, `hole`, `ringhole` (hull space, shown once the turret is gone).
+2. Under 32,000 triangles near and 3,000 far, as the file counts them after `fixfaces.py`.
+3. A `VehicleSpec` beside `Abrams`, and into `All`: measures, `Zones` (what is inside), `Boxes` (what shots and the world meet), `Windows`, `Crew`, `RoofGunMount` (an id of `MountSpec`), `LowFrontY` and `LowFrontZ` for a weak lower front, `TurretFlies`.
+4. Its side and kind in `OwnVehicles.For`. Look up which prefab the game gives that side: only the RHINO is known to us.
+5. `./tests/run.sh` tells what is missing. Then `GUNLAB=vehicle-<Id>`.
+
+## Not there yet
+
+- Wheels do not move on their springs; the hull does.
+- Wheeled vehicles: wheels that come off, passengers, fuel.
+- Co-op: needs the breaking sent to the others, so it keeps the game's tank.
+
+## To check in the game
+
+- It stands on its tracks (the lab says 0.96 m), drives, turns on the spot, does not hang on its boxes.
+- Both places: what you see from them, the sight, the M2 and the man's hands on it.
+- Links run the right way, and the far version takes over without a jump.
+- Every part in the lab's list, the messages, the drawing and its line, the repaired track.
+- The lid of the driver's hatch and his head, the lying track on a slope, the wreck.
+- Frame time with three of them in sight.

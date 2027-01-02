@@ -512,7 +512,7 @@ namespace RavenfieldController
         // The vehicle appears over the spot and starts falling, held kinematic (Workshop vehicle scripts can't fight it).
         static bool Release(Drop d)
         {
-            var prefab = d.Def.Info.prefab;
+            var prefab = OwnVehicles.Ours(d.Def.Info.prefab);      // our own tank instead of the game's
             // Recheck the landing spot right before creating anything.
             // Someone may be standing on the smoke by now: the nearest clear spot around it (the same search as the mark).
             var plan = SandboxSpawner.PlanDrop(prefab, d.Point, d.Rot * Vector3.forward, So03DropModel.Spots(SandboxSpawner.FootprintRadius(prefab)), So03DropModel.DropHeight);

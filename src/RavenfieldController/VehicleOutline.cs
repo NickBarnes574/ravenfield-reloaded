@@ -1,0 +1,55 @@
+// The small drawing of your own tank beside the vehicle panel: seen from above, front up, the turret turned as it is. Grey = fine, yellow = broken and can be
+// mended (or a new man on his way), red = lost. Beside it the one line that says what holds you up. Only in vehicles with parts (OwnVehicles.cs).
+using UnityEngine;
+using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
+
+namespace RavenfieldController
+{
+    internal static partial class Hud
+    {
+        const float OutlineH = 88f, OutlineW = 60f, OutlineText = 150f, OutlineM = 10.5f;      // OutlineM: units for a metre, so that eight metres of tank fill the height
+        static HudHousing outline; static RectTransform outlineTurret; static Text outlineLine; static Image oHull, oTrackL, oTrackR, oEngine, oTurret, oAmmo, oGun, oDriver, oGunner, oCommander, oLoader; static string shownOutline; static VehicleSpec drawn;
+
+        static Image OutlinePart(Transform on, float x, float z, float w, float l, bool dot = false)
+        {
+            var go = Kit.Child("Part", on); var t = (RectTransform)go.transform; t.anchorMin = t.anchorMax = t.pivot = new Vector2(.5f, .5f); t.anchoredPosition = new Vector2(x, z) * OutlineM; t.sizeDelta = new Vector2(w, l) * OutlineM;
+            var i = go.AddComponent<Image>(); i.raycastTarget = false; if (dot) i.sprite = Kit.DotSprite(); return i;
+        }
+
+        static void BuildOutline(Transform t)
+        {
+            outline = Housing("RF Hud Vehicle Parts", t, HousingKind.Strip, new Vector2(0, 0), new Vector2(Inset, Inset), null);
+            var tank = Kit.Child("Tank", outline.Face); var rt = (RectTransform)tank.transform; rt.anchorMin = rt.anchorMax = new Vector2(0f, .5f); rt.pivot = new Vector2(.5f, .5f); rt.anchoredPosition = new Vector2(OutlineW / 2f, 0f); rt.sizeDelta = Vector2.zero;
+            oTrackL = OutlinePart(tank.transform, -1.45f, 0f, .62f, 7.2f); oTrackR = OutlinePart(tank.transform, 1.45f, 0f, .62f, 7.2f); oHull = OutlinePart(tank.transform, 0f, 0f, 2.1f, 7.6f); oEngine = OutlinePart(tank.transform, 0f, -2.85f, 1.8f, 1.3f); oDriver = OutlinePart(tank.transform, 0f, 2.75f, .7f, .7f, true);
+            var turret = Kit.Child("Turret", tank.transform); outlineTurret = (RectTransform)turret.transform; outlineTurret.anchorMin = outlineTurret.anchorMax = outlineTurret.pivot = new Vector2(.5f, .5f); outlineTurret.sizeDelta = Vector2.zero; outlineTurret.anchoredPosition = new Vector2(0f, .25f * OutlineM);
+            oGun = OutlinePart(turret.transform, 0f, 2.7f, .34f, 3.4f); oTurret = OutlinePart(turret.transform, 0f, -.1f, 2.5f, 2.5f); oAmmo = OutlinePart(turret.transform, 0f, -1.75f, 2.3f, .75f);
+            oGunner = OutlinePart(turret.transform, .62f, .55f, .7f, .7f, true); oCommander = OutlinePart(turret.transform, .62f, -.5f, .7f, .7f, true); oLoader = OutlinePart(turret.transform, -.6f, -.1f, .7f, .7f, true);
+            outlineLine = Kit.Label(outline.Face, "", TS.SmallStatus, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(OutlineW + Tokens.Space.S, 0f), new Vector2(-Tokens.Space.S, 0f));
+            outline.Go.SetActive(false);
+        }
+
+        // The crew, engine and ammunition where this one has them.
+        static void PlaceOutline(VehicleSpec s)
+        {
+            if (drawn == s) return; drawn = s; outlineTurret.anchoredPosition = new Vector2(0f, s.Ring.Z * OutlineM);
+            var parts = new[] { VehiclePart.Driver, VehiclePart.Engine, VehiclePart.Gunner, VehiclePart.Commander, VehiclePart.Loader, VehiclePart.Ammo }; var on = new[] { oDriver, oEngine, oGunner, oCommander, oLoader, oAmmo };
+            for (int i = 0; i < parts.Length; i++) { float x, z; if (s.Middle(parts[i], out x, out z)) ((RectTransform)on[i].transform).anchoredPosition = new Vector2(x, z) * OutlineM; Active(on[i].gameObject, s.Middle(parts[i], out x, out z)); }
+        }
+
+        static void Paint(Image i, Color c) { if (i.color != c) i.color = c; }
+        static Color Mendable(bool broken, Color fine) { return broken ? Theme.Warning : fine; }
+
+        static void RefreshOutline(bool seated, bool mapOpen)
+        {
+            if (outline == null) return; var t = seated && !mapOpen && Shown(HudElement.Health) && !So05Drones.Piloting ? OwnTank.Yours : null; var s = t != null ? t.State : null; Active(outline.Go, s != null); if (s == null) { shownOutline = null; return; }
+            Size(outline, HudElement.Health); outline.Rt.anchoredPosition = new Vector2(Inset + left.OuterWidth * left.Rt.localScale.x + Tokens.Space.S, Inset); float now = Time.time;
+            string line = t.Line; if (line != shownOutline) { shownOutline = line; outlineLine.text = line; outline.Size(line == "" ? OutlineW : OutlineW + OutlineText, OutlineH); }
+            PlaceOutline(s.Spec);
+            Paint(oHull, Theme.TextDisabled); Paint(oTurret, Theme.TextSecondary); Paint(oTrackL, Mendable(s.TrackL, Theme.TextSecondary)); Paint(oTrackR, Mendable(s.TrackR, Theme.TextSecondary));
+            Paint(oEngine, s.Fire ? Theme.Danger : Mendable(s.Engine, Theme.TextSecondary)); Paint(oGun, Mendable(s.Gun, Theme.TextSecondary)); Paint(oAmmo, s.Ammo ? Theme.Danger : Theme.TextDisabled);
+            Paint(oDriver, s.Men < 1 ? Theme.Danger : Mendable(now < s.DriverAt, Theme.Background)); Paint(oGunner, s.Men < 2 ? Theme.Danger : Mendable(now < s.GunnerAt, Theme.Background)); Paint(oCommander, s.Men < 3 ? Theme.Danger : Theme.Background); Paint(oLoader, s.Men < 4 ? Theme.Danger : Theme.Background);
+            var turn = Quaternion.Euler(0f, 0f, -t.TurretYaw); if (outlineTurret.localRotation != turn) outlineTurret.localRotation = turn;
+        }
+    }
+}

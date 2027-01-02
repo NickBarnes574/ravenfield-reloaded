@@ -112,7 +112,7 @@ namespace RavenfieldController
         internal static Transform Find(Transform t, string name) { foreach (var x in t.GetComponentsInChildren<Transform>(true)) if (x.name == name) return x; return null; }
 
         // ---------- the numbers ----------
-        static void Numbers(MountSpec m, Weapon w)
+        internal static void Numbers(MountSpec m, Weapon w)
         {
             var g = m.Shots; var c = w.configuration; if (m.Rocket != null) Launches(m, w); else { Bullets(m, w); Cases.On(m.Id, w); }
             c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.ammo = g.Rounds; c.spareAmmo = g.Spare; c.reloadTime = g.Reload; c.effectiveRange = g.Reach; c.aimFov = m.AimFov;

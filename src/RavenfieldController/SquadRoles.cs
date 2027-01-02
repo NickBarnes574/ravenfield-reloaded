@@ -712,7 +712,7 @@ namespace RavenfieldController
             var me = LocalPlayer.actor;
             var d = v.HasDriver() ? v.Driver() : null;
             bool other = d != null && d.aiControlled && (LocalPlayer.squad == null || !LocalPlayer.squad.members.Contains(d.controller));
-            return M.Repairable(v.dead, v.isTurret, v.health, v.maxHealth, stopped ? Speed(v) : 0f, v.ownerTeam >= 0 && v.ownerTeam != me.team, other);
+            return M.Repairable(v.dead, v.isTurret, OwnVehicles.Broken(v) ? 0f : v.health, v.maxHealth, stopped ? Speed(v) : 0f, v.ownerTeam >= 0 && v.ownerTeam != me.team, other);
         }
 
         static void LookForRepairs()
@@ -760,7 +760,7 @@ namespace RavenfieldController
         {
             var a = e.Ai.actor; var v = e.Vehicle;
             if (v == null || v.dead) { End(e, "vehicle lost"); return false; }
-            if (v.health >= v.maxHealth - 0.5f) { End(e, "repaired"); if (e.Asked || e.InPlace) Toast.Show(a.name + " repaired the vehicle", 2.5f); return false; }
+            if (v.health >= v.maxHealth - 0.5f && !OwnVehicles.Broken(v)) { End(e, "repaired"); if (e.Asked || e.InPlace) Toast.Show(a.name + " repaired the vehicle", 2.5f); return false; }
             if (Speed(v) > 3f) { End(e, "it drove off"); return false; }
             float hull = Hull(a, v);
             if (!e.InPlace)
