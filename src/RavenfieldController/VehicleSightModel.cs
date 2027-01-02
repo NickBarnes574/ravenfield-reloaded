@@ -122,18 +122,12 @@ namespace RavenfieldController
         }
 
         // Where the helicopter really flies, whatever its nose does: a small closed circle with wings and a fin. The game's own display has it (HeadingGuide), for landing and turns.
-        public static void FlightPath(ScopePicture p, float x, float y, float a = 1f, float[] tint = null)
-        {
-            var White = tint ?? VehicleSightModel.White; const float R = 0.034f, W = 0.0036f; var c = new ScopePicture { Soft = p.Soft }; float turn = 2f * (float)Math.PI; c.Arc(R, 0f, turn, W + 0.0032f, Dark, 0.5f * a); c.Arc(R, 0f, turn, W, White, a);
-            int n = p.Points.Count; foreach (var q in c.Points) { var t = q; t.X += x; t.Y += y; p.Points.Add(t); } foreach (int i in c.Triangles) p.Triangles.Add(i + n);
-            foreach (int s in new[] { -1, 1 }) Both(p, x + s * R, y, x + s * (R + 0.042f), y, W * 0.9f, a, White); Both(p, x, y + R, x, y + R + 0.030f, W * 0.9f, a, White);
-        }
+        public static void FlightPath(ScopePicture p, float x, float y) { PilotLooks.Path(p, 0.030f, x, y, White); }
         // Slow, for landing: which way it slides over the ground, as seen from above (up = forward). right and ahead in metres a second.
-        public static void Drift(ScopePicture p, float right, float ahead, float[] tint = null)
+        public static void Drift(ScopePicture p, float right, float ahead)
         {
-            var White = tint ?? VehicleSightModel.White;
             float l = (float)Math.Sqrt(right * right + ahead * ahead), k = l > 8f ? 8f / l : 1f, x = right * k * 0.030f, y = ahead * k * 0.030f; if (l < 0.2f) return;
-            Both(p, 0f, 0f, x, y, 0.0042f, 1f, White); p.Dot(x, y, 0.0165f, Dark, 0.55f); p.Dot(x, y, 0.0125f, White);
+            var h = new HudLight(p.Soft); h.Line(0f, 0f, x, y, 0.0038f, White); h.Dot(x, y, 0.0125f, White); h.Into(p);
         }
 
         // Before the pilot's eyes: the horizon and a step every ten degrees, where they really are. The nose and where the weapon hits are drawn by TurretSight.
@@ -141,7 +135,7 @@ namespace RavenfieldController
         // climb: metres a second; the bar stays beside the height, and goes with it.
         public static ScopePicture Pilot(float soft, float pitch, Func<float, float, float[]> at, float climb)
         {
-            var p = new ScopePicture { Soft = soft }; float w = Math.Max(0.0024f, soft * 0.55f);
+            var p = new ScopePicture { Soft = soft }; float w = 0.0030f; var l = new HudLight(soft);
             int from = (int)Math.Round(pitch / 10f);
             for (int h = from - 3; h <= from + 3; h++)
             {
@@ -149,13 +143,13 @@ namespace RavenfieldController
                 foreach (int k in new[] { -1, 1 })
                 {
                     var a = at(k * 7f, h * 10f); var b = at(k * (flat ? 14f : 9.7f), h * 10f); if (!Seen(a) || !Seen(b)) continue;
-                    Both(p, a[0], a[1], b[0], b[1], w * (flat ? 0.8f : 0.6f), flat ? 0.85f : 0.5f);
-                    if (flat) { var c = at(k * 7f, -1f); if (c != null) Both(p, a[0], a[1], c[0], c[1], w * 0.8f, 0.85f); }      // the short ends point at the ground
+                    l.Line(a[0], a[1], b[0], b[1], flat ? w : w * 0.8f, White, flat ? 1f : 0.7f);
+                    if (flat) { var c = at(k * 7f, -1f); if (c != null) l.Line(a[0], a[1], c[0], c[1], w, White); }      // the short ends point at the ground
                 }
             }
             // Climbing or sinking: a bar beside the height, from its middle.
-            const float X = 0.60f; Both(p, X, -0.16f, X, 0.16f, w * 0.7f, 0.6f); Both(p, X - 0.012f, 0f, X + 0.012f, 0f, w, 0.9f); float v1 = Math.Max(-1f, Math.Min(1f, climb / 10f)) * 0.16f; if (Math.Abs(v1) > 0.004f) Both(p, X, 0f, X, v1, 0.0075f);
-            return p;
+            const float X = 0.60f; l.Line(X, -0.16f, X, 0.16f, w * 0.8f, White, 0.7f); l.Line(X - 0.012f, 0f, X + 0.012f, 0f, w, White); float v1 = Math.Max(-1f, Math.Min(1f, climb / 10f)) * 0.16f; if (Math.Abs(v1) > 0.004f) l.Line(X, 0f, X, v1, 0.0075f, White);
+            l.Into(p); return p;
         }
         // ---------- LT in the pilot's seat ----------
         public const float ZoomTime = 0.18f, SightTime = 0.5f, PilotZoom = 2f, SightZoom = 2.5f;      // seconds all the way; how many times nearer

@@ -180,6 +180,9 @@ namespace RavenfieldController
             var all = w.configuration.muzzles; var one = w.CurrentMuzzle() ?? w.transform; if (all == null || all.Length < 2) return new Ray(one.position, one.forward); Vector3 at = Vector3.zero, way = Vector3.zero; int n = 0;
             foreach (var m in all) if (m != null) { at += m.position; way += m.forward; n++; } return n == 0 ? new Ray(one.position, one.forward) : new Ray(at / n, way.normalized);
         }
+        // Where the pilot's weapon hits. Something right in front of the nose would pull the mark down onto the panel, so it never goes nearer than this.
+        const float Nearest = 70f;
+        static Vector3 PilotHit(out float near) { var r = Aim(gun); var at = Extras.HitPoint(seat.vehicle, r, 800f, out near); return near < Nearest ? r.origin + r.direction * Nearest : at; }
         static Vector2 Units(Vector3 screen) { return new Vector2(screen.x - Screen.width / 2f, screen.y - Screen.height / 2f) / ScopeGraphic.Radius; }
         static void LookStep()
         {
@@ -190,9 +193,10 @@ namespace RavenfieldController
                 var edge = new float[h.HudGlass.Length][]; for (int i = 0; i < edge.Length; i++) { var q = cam.WorldToScreenPoint(Inside(spec, h.HudGlass[i])); if (q.z <= 0.05f) { edge = null; break; } var e = Units(q); edge[i] = new[] { e.x, e.y }; } p.Glass = edge;
             }
             if (gun == null || !SeatCaps.IsWeapon(gun)) return;
-            float near; var hit = cam.WorldToScreenPoint(Extras.HitPoint(seat.vehicle, Aim(gun), 800f, out near)); if (hit.z <= 0f) return; p.AimShown = true; p.Aim = Units(hit); p.Range = near >= 2000f ? 0f : near; p.Loaded = Reticles.ReadyFraction(gun); var kind = Reticles.KindOf(gun, seat.vehicle); p.Rocket = kind == VehicleWeaponKind.Rocket || kind == VehicleWeaponKind.Missile;
-            if (!p.Sighted) return; var glass = cam.WorldToScreenPoint(Inside(spec, h.SightGlass)); if (glass.z <= 0f) return; float r = h.SightR / glass.z / (Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * ScopeModel.LensHeight);
-            p.Lit = M.InGlass((p.Aim - Units(glass)).magnitude, r, M.SightRing * p.Mil) * Mathf.Clamp01((PilotAim - 0.9f) / 0.1f);      // not before the glass is there
+            float near; var hit = cam.WorldToScreenPoint(PilotHit(out near)); if (hit.z <= 0f) return; p.AimShown = true; p.Aim = Units(hit); p.Range = near >= 2000f ? 0f : near; p.Loaded = Reticles.ReadyFraction(gun); var kind = Reticles.KindOf(gun, seat.vehicle); p.Rocket = kind == VehicleWeaponKind.Rocket || kind == VehicleWeaponKind.Missile;
+            var tint = Reticles.FootTint; p.Tint = new[] { tint.r, tint.g, tint.b }; p.Size = Reticles.Size;
+            p.LensR = 0f; if (!p.Sighted) return; var glass = cam.WorldToScreenPoint(Inside(spec, h.SightGlass)); if (glass.z <= 0f) return; float r = h.SightR / glass.z / (Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * ScopeModel.LensHeight);
+            p.Lens = Units(glass); p.LensR = r; p.Lit = M.InGlass((p.Aim - Units(glass)).magnitude, r, M.SightRing * p.Mil) * Mathf.Clamp01((PilotAim - 0.9f) / 0.1f);      // not before the glass is there
         }
         static Vector3 Inside(VehicleSpec s, P3 at) { return seat.vehicle.transform.TransformPoint(new Vector3(at.X, at.Y - s.Under, at.Z)); }
 
@@ -224,13 +228,13 @@ namespace RavenfieldController
                 bool armed = gun != null && SeatCaps.IsWeapon(gun); Vector2 hit = Vector2.zero; bool seen = false; var kind = armed ? Reticles.KindOf(gun, seat.vehicle) : VehicleWeaponKind.Gun;
                 if (armed)
                 {
-                    var muzzle = gun.CurrentMuzzle() ?? gun.transform; float near; var at = Extras.HitPoint(seat.vehicle, view == View.Pilot ? Aim(gun) : new Ray(muzzle.position, muzzle.forward), view == View.Pilot ? 800f : 400f, out near); Vector3 bomb; if (kind == VehicleWeaponKind.Bomb && BombSight.Impact(seat, out bomb)) at = bomb;
+                    var muzzle = gun.CurrentMuzzle() ?? gun.transform; float near; var at = view == View.Pilot ? PilotHit(out near) : Extras.HitPoint(seat.vehicle, new Ray(muzzle.position, muzzle.forward), 400f, out near); Vector3 bomb; if (kind == VehicleWeaponKind.Bomb && BombSight.Impact(seat, out bomb)) at = bomb;
                     var q = cam.WorldToScreenPoint(at); seen = q.z > 0f; hit = new Vector2(q.x, Screen.height - q.y); Reticles.DrawLock(cam, gun);
                 }
                 if (view == View.Pilot)
                 {
-                    if (p.Sighted || PilotLooks.OnGlass(p.Look)) return;      // the sight's own ring is the mark, or the one on the glass. One mark at a time: the nose's only where no weapon has one (two dots a degree apart, Nick's recordings of 0.85.20.579)
-                    if (noseShown && !seen && p.Look == PilotLook.Full) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
+                    if (p.Look != PilotLook.Full) return;      // the display draws its own. One mark at a time: the nose's only where no weapon has one (two dots a degree apart, Nick's recordings of 0.85.20.579)
+                    if (noseShown && !seen) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
                     if (seen) TurretSight.DrawMark(hit, s * 1.3f, Reticles.ReadyFraction(gun), kind); return;
                 }
                 // At an open gun: not for the ones with a sight of their own to look through.

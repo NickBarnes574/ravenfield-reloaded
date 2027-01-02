@@ -1,6 +1,7 @@
 // Puts the first person views of vehicles on the screen: a gunner's sight with the turret around it, and the marks before a pilot's eyes.
 // What they look like: VehicleSightModel.cs (tested). What the game says: VehicleSights.cs.
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using M = RavenfieldController.VehicleSightModel;
@@ -17,7 +18,7 @@ namespace RavenfieldController
     internal sealed class PilotFacts
     {
         public float Pitch, Climb, Speed, Height; public Func<float, float, float[]> At; public Vector2 Path, Nose; public bool PathShown, NoseShown, Slow; public float Right, Ahead; public string Flares = "", Ammo = ""; public bool FlaresReady;
-        public PilotLook Look; public bool Sighted, AimShown, Rocket; public Vector2 Aim; public float Mil, Lit, Loaded = 1f, Range, Heading; public float[][] Glass;      // Sighted: the eye is in the Huey's sight, only its lit ring (at Aim, Lit = how bright) shows. Glass: its corners, null = not seen
+        public PilotLook Look; public bool Sighted, AimShown, Rocket; public Vector2 Aim; public float Mil, Lit, Loaded = 1f, Range, Heading; public float[][] Glass; public float[] Tint = M.White; public float Size = 1f; public Vector2 Lens; public float LensR;      // Tint, Size: the player's own reticle settings, for the marks without a display. Lens, LensR: the Huey's glass. // Sighted: the eye is in the Huey's sight, only its lit ring (at Aim, Lit = how bright) shows. Glass: its corners, null = not seen
     }
 
     internal static class VehicleSightScreen
@@ -54,7 +55,7 @@ namespace RavenfieldController
         static Text Word(bool title = true)
         {
             var g = new GameObject("Word", typeof(RectTransform)); g.transform.SetParent(all, false); var w = g.AddComponent<Text>(); w.font = title ? TitleFont.Get ?? Kit.Font : Kit.Font; w.raycastTarget = false;
-            w.horizontalOverflow = HorizontalWrapMode.Overflow; w.verticalOverflow = VerticalWrapMode.Overflow; w.rectTransform.sizeDelta = Vector2.zero; var o = g.AddComponent<Shadow>(); o.effectColor = Theme.Shadow(0.75f); o.effectDistance = new Vector2(1f, -1f); return w;
+            w.horizontalOverflow = HorizontalWrapMode.Overflow; w.verticalOverflow = VerticalWrapMode.Overflow; w.rectTransform.sizeDelta = Vector2.zero; g.AddComponent<GlowText>().enabled = false; var o = g.AddComponent<Shadow>(); o.effectColor = Theme.Shadow(0.75f); o.effectDistance = new Vector2(1f, -1f); return w;
         }
         // h = the letters' size in units, side -1 = starts there, 0 = its middle is there.
         static void Say(Text w, string t, float x, float y, float h, int side, Color c)
@@ -69,6 +70,7 @@ namespace RavenfieldController
         {
             Build(); if (!root.activeSelf) root.SetActive(true);
             foreach (var g in new Component[] { worn, around, shade, range, gun, state }) Show(g, sight); foreach (var g in new Component[] { lines, band, smoke, dust }) if (!sight) Show(g, false);
+            foreach (var w in new[] { speed, kmh, height, metres, flares, ammo }) { var l = w.GetComponent<GlowText>(); if (l.enabled == sight) { l.enabled = !sight; w.GetComponent<Shadow>().enabled = sight; } }      // the pilots' words shine as their symbols do
             if (sight) { foreach (var g in new Component[] { speed, kmh, height, metres, flares, ammo }) Show(g, false); Show(drift, false); marks.rectTransform.anchoredPosition = Vector2.zero; }
         }
 
@@ -104,6 +106,18 @@ namespace RavenfieldController
             Show(smoke, sm > 0f); Show(dust, du > 0f); if (sm > 0f) smoke.canvasRenderer.SetAlpha(sm); if (du > 0f) dust.canvasRenderer.SetAlpha(du);
         }
 
+        static void Mark(ScopePicture p, PilotFacts f) { if (f.AimShown) PilotLooks.Aim(p, 0f, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, f.Tint, 0.042f * f.Size); }
+        // The symbols cut at the edge of the glass, the tinted pane under them.
+        static ScopePicture OnPane(ScopePicture p, float[][] edge)
+        {
+            var o = new ScopePicture { Soft = p.Soft }; HudLight.Pane(o, edge, PilotLooks.Glass, PilotLooks.GlassA); var q = PilotLooks.Clip(p, edge); int n = o.Points.Count; o.Points.AddRange(q.Points); foreach (int i in q.Triangles) o.Triangles.Add(i + n); return o;
+        }
+        // The Huey's round glass, a little tinted too. The picture sits at the aim.
+        static void Lens(ScopePicture p, PilotFacts f)
+        {
+            if (f.LensR <= 0f || f.Lit <= 0f) return; var o = new ScopePicture { Soft = p.Soft }; o.Dot(f.Lens.x - f.Aim.x, f.Lens.y - f.Aim.y, f.LensR, PilotLooks.Glass, 0.16f * f.Lit, 64); int n = o.Points.Count; o.Points.AddRange(p.Points); foreach (int i in p.Triangles) o.Triangles.Add(i + n); p.Points.Clear(); p.Points.AddRange(o.Points); p.Triangles.Clear(); p.Triangles.AddRange(o.Triangles);
+        }
+
         public static void Pilot(PilotFacts f)
         {
             bool full = f.Look == PilotLook.Full, cobra = f.Look == PilotLook.Cobra && f.Glass != null; Kind(false); Show(speed, full || cobra); Show(height, full || cobra); Show(kmh, full); Show(metres, full || cobra); words = full ? M.PilotWords : string.IsNullOrEmpty(f.Ammo + f.Flares) ? null : M.PlainWords; all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius; var c = PilotLooks.Green;
@@ -111,10 +125,10 @@ namespace RavenfieldController
             switch (f.Look)
             {
                 case PilotLook.Full: p = M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); break;
-                case PilotLook.Bare: if (f.Sighted) p = PilotLooks.Reflex(1f / u, f.Mil, f.Lit); break;
-                case PilotLook.Open: PilotLooks.Level(p, f.At, M.White, true); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); break;
-                case PilotLook.Cobra: if (f.AimShown) PilotLooks.Aim(p, f.Mil, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, c); if (f.PathShown) PilotLooks.Path(p, f.Mil, f.Path.x, f.Path.y, c); p = PilotLooks.Clip(p, f.Glass); break;
-                case PilotLook.Hind: if (f.AimShown) PilotLooks.Asp(p, f.Mil, f.Aim.x, f.Aim.y, f.Range, f.Rocket, f.Loaded, PilotLooks.Amber); p = PilotLooks.Clip(p, f.Glass); break;
+                case PilotLook.Bare: if (f.Sighted) { p = PilotLooks.Reflex(1f / u, f.Mil, f.Lit); Lens(p, f); } else Mark(p, f); break;
+                case PilotLook.Open: PilotLooks.Level(p, f.At, M.White); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); Mark(p, f); break;
+                case PilotLook.Cobra: if (f.AimShown) PilotLooks.Aim(p, f.Mil, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, c, 0.030f); if (f.PathShown) PilotLooks.Path(p, Mathf.Max(7f * f.Mil, 0.0135f), f.Path.x, f.Path.y, c); p = OnPane(p, f.Glass); break;
+                case PilotLook.Hind: if (f.AimShown) PilotLooks.Asp(p, f.Mil, f.Aim.x, f.Aim.y, f.Range, f.Rocket, f.Loaded, PilotLooks.Amber); p = OnPane(p, f.Glass); break;
             }
             marks.Set(p); marks.rectTransform.anchoredPosition = f.Sighted ? f.Aim * u : Vector2.zero;
             Show(drift, slow); if (slow) { var d = new ScopePicture { Soft = 1f / u }; M.Drift(d, f.Right, f.Ahead); drift.Set(d); drift.rectTransform.anchoredPosition = f.Nose * u; }
@@ -123,10 +137,25 @@ namespace RavenfieldController
             if (cobra)
             {
                 // On the real one: heading low on the left, height low on the right, distance high on the right.
-                var r = PilotLooks.Around(f.Glass); float k = (r[2] - r[0]) / 0.42f, h = 0.040f * k; Say(speed, PilotLooks.Heading(f.Heading), r[0] + 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(height, f.Height.ToString("0"), r[2] - 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(metres, f.Range > 0f ? f.Range.ToString("0") : "----", r[2] - 0.090f * k, r[3] - 0.050f * k, h, 0, g);
+                var r = PilotLooks.Around(f.Glass); float k = (r[2] - r[0]) / 0.42f, h = Mathf.Max(0.052f * k, 0.040f); Say(speed, PilotLooks.Heading(f.Heading), r[0] + 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(height, f.Height.ToString("0"), r[2] - 0.060f * k, r[1] + 0.065f * k, h, 0, g); Say(metres, f.Range > 0f ? f.Range.ToString("0") : "----", r[2] - 0.090f * k, r[3] - 0.050f * k, h, 0, g);
             }
             float side = full ? -0.20f : -0.06f;
             Say(flares, f.Flares, full ? -0.64f : 0.70f, full ? side : side - 0.07f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, side, 0.054f, 0, Bright);
+        }
+    }
+
+    // Words of light: a dark edge, then a soft glow in their own color, under the letters.
+    internal sealed class GlowText : BaseMeshEffect
+    {
+        static readonly List<UIVertex> from = new List<UIVertex>(), to = new List<UIVertex>();
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive()) return; from.Clear(); to.Clear(); vh.GetUIVertexStream(from); float u = ScopeGraphic.Radius; var dark = M.Dark;
+            Around(u * 0.0030f, 8, dark, 0.34f); Around(u * 0.0065f, 8, dark, 0.10f); Around(u * 0.0055f, 8, null, 0.075f); Around(u * 0.0110f, 12, null, 0.035f); to.AddRange(from); vh.Clear(); vh.AddUIVertexTriangleStream(to);
+        }
+        static void Around(float r, int n, float[] c, float a)
+        {
+            for (int i = 0; i < n; i++) { float t = i * 2f * Mathf.PI / n, x = r * Mathf.Cos(t), y = r * Mathf.Sin(t); foreach (var q in from) { var v = q; v.position.x += x; v.position.y += y; var k = v.color; if (c != null) { k.r = (byte)(c[0] * 255f); k.g = (byte)(c[1] * 255f); k.b = (byte)(c[2] * 255f); } k.a = (byte)(k.a * a); v.color = k; to.Add(v); } }
         }
     }
 

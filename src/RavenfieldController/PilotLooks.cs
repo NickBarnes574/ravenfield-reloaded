@@ -14,7 +14,7 @@ namespace RavenfieldController
 
     internal static class PilotLooks
     {
-        public static readonly float[] Green = { 0.45f, 1f, 0.55f };
+        public static readonly float[] Green = { 0.52f, 1f, 0.60f };
         public static readonly float[] Amber = { 0.97f, 0.82f, 0.34f };      // the Mi-24's, and the Huey's pale one: read from pictures of Digital Combat Simulator (Nick: "too red" before)
         public static readonly float[] Pale = { 1f, 0.91f, 0.76f };
         public static PilotLook Of(string id)
@@ -22,74 +22,64 @@ namespace RavenfieldController
             switch (id) { case "huey": return PilotLook.Bare; case "littlebird": case "blackhawk": return PilotLook.Open; case "cobra": case "apache": return PilotLook.Cobra; case "mi24": return PilotLook.Hind; default: return PilotLook.Full; }
         }
         public static bool OnGlass(PilotLook k) { return k == PilotLook.Cobra || k == PilotLook.Hind; }
-        static float Wide(ScopePicture p, float mil) { return Math.Max(0.5f * mil, p.Soft * 0.6f); }
+        public static readonly float[] Glass = { 0.05f, 0.11f, 0.10f }; public const float GlassA = 0.24f;      // the pane's tint: thin light stands out before snow and sky
+        static float Top { get { return (float)Math.PI / 2f; } } static float Round { get { return 2f * (float)Math.PI; } }
 
-        // Everything put in since `from`, moved.
-        static void Move(ScopePicture p, int from, float x, float y) { for (int i = from; i < p.Points.Count; i++) { var q = p.Points[i]; q.X += x; q.Y += y; p.Points[i] = q; } }
-
-        // Thin light needs a dark edge over bright ground.
-        static void Lit(ScopePicture p, float x0, float y0, float x1, float y1, float w, float[] c, float a = 1f) { p.Line(x0, y0, x1, y1, w + Edge(p), VehicleSightModel.Dark, 0.45f * a); p.Line(x0, y0, x1, y1, w, c, a); }
-        static void Ring(ScopePicture p, float r, float from, float to, float w, float[] c) { p.Arc(r, from, to, w + Edge(p), VehicleSightModel.Dark, 0.35f); p.Arc(r, from, to, w, c); }
-        static void Spot(ScopePicture p, float r, float[] c) { p.Dot(0f, 0f, r + Edge(p), VehicleSightModel.Dark, 0.45f); p.Dot(0f, 0f, r, c); }
-        static float Edge(ScopePicture p) { return Math.Max(0.0018f, p.Soft * 0.8f); }
-        // Where the weapon hits. Guns: a small ring; rockets: a larger one with four ticks. While it loads the ring is as long as it is ready.
-        public static void Aim(ScopePicture p, float mil, float x, float y, bool rocket, float ready, float[] c)
+        // Where the weapon hits. Rockets: a ring of 50 mil with four ticks outward; guns: a smaller one with the ticks inward. least = how small the ring may get on the screen (units).
+        // While it loads the ring is faint and fills from the top.
+        public static void Aim(ScopePicture p, float mil, float x, float y, bool rocket, float ready, float[] c, float least = 0f)
         {
-            int n = p.Points.Count; float w = Wide(p, mil), r = (rocket ? 22f : 12f) * mil; ready = Math.Max(0.02f, Math.Min(1f, ready));
-            Ring(p, r, (float)Math.PI / 2f, (float)Math.PI / 2f - 2f * (float)Math.PI * ready, w, c); Spot(p, Math.Max(1.1f * mil, p.Soft), c);
-            if (rocket) foreach (int s in new[] { -1, 1 }) { Lit(p, s * r, 0f, s * (r + 9f * mil), 0f, w, c); Lit(p, 0f, s * r, 0f, s * (r + 9f * mil), w, c); }
-            Move(p, n, x, y);
+            var l = new HudLight(p.Soft); float r = Math.Max((rocket ? 25f : 17f) * mil, rocket ? least : least * 0.72f), w = Math.Max(0.0028f, r * 0.045f), t = r * 0.36f; bool full = ready >= 0.999f;
+            l.Ring(x, y, r, w, c, full ? 1f : 0.3f); if (!full) l.Arc(x, y, r, Top, Top - Round * Math.Max(0.02f, Math.Min(1f, ready)), w * 1.3f, c);
+            foreach (int s in new[] { -1, 1 }) { float a = rocket ? r : r - t, b = rocket ? r + t : r; l.Line(x + s * a, y, x + s * b, y, w, c, full ? 1f : 0.45f); l.Line(x, y + s * a, x, y + s * b, w, c, full ? 1f : 0.45f); }
+            l.Dot(x, y, Math.Max(0.0042f, r * 0.07f), c); l.Into(p);
         }
         // The Huey's (XM60), a = how bright: a ring of 50 mil with four short ticks inward, four T with the foot to the middle, a ring of 10 with four ticks, a dot.
         public static ScopePicture Reflex(float soft, float mil, float a)
         {
-            var p = new ScopePicture { Soft = soft }; if (a <= 0f) return p; float w = Math.Max(0.9f * mil, soft * 0.7f), thin = Math.Max(0.6f * mil, soft * 0.6f), turn = 2f * (float)Math.PI; var c = Pale;
-            foreach (bool dark in new[] { true, false })
-            {
-                float e = dark ? Edge(p) : 0f, k = (dark ? 0.35f : 1f) * a; var d = dark ? VehicleSightModel.Dark : c; p.Arc(VehicleSightModel.SightRing * mil, 0f, turn, w + e, d, k); p.Arc(5f * mil, 0f, turn, thin + e, d, k);
-                for (int q = 0; q < 4; q++)
-                {
-                    float x = q == 0 ? mil : q == 1 ? -mil : 0f, y = q == 2 ? mil : q == 3 ? -mil : 0f; p.Line(x * 20f, y * 20f, x * 25f, y * 25f, thin + e, d, k); p.Line(x * 10f, y * 10f, x * 15f, y * 15f, thin + e, d, k);
-                    p.Line(x * 10f - y * 3f, y * 10f - x * 3f, x * 10f + y * 3f, y * 10f + x * 3f, thin + e, d, k); p.Line(x * 2.6f, y * 2.6f, x * 5f, y * 5f, thin + e, d, k);
-                }
-                p.Dot(0f, 0f, Math.Max(0.5f * mil, soft * 0.6f) + e * 0.5f, d, k);
-            }
-            return p;
-        }
-        // The Mi-24's. Fixed grid: rings of 30 and 80 mil, cross lines from the small ring on with a tick every 10 (every 20 from the first a long one), 50 up, 80 to the sides, 95 down.
-        // On it the cross with a gap, a triangle on top, and around it the distance: an arc from 12 o'clock as long as the target is far, thick where the weapon reaches well. Nothing to measure = the whole arc.
-        // Here the weapons point where the grid does, so both share one middle. Loading: the cross is faint.
-        public const float ArcRange = 2100f, ArcTurn = 105f, ArcStep = 300f, ArcR = 49f, GunNear = 300f, GunFar = 1000f, RocketNear = 600f, RocketFar = 1500f;
-        static float Turn(float metres) { return (float)Math.PI / 2f - metres / ArcRange * ArcTurn * (float)Math.PI / 180f; }
-        public static void Asp(ScopePicture p, float mil, float x, float y, float range, bool rocket, float ready, float[] c)
-        {
-            int n = p.Points.Count; float w = Math.Max(0.9f * mil, p.Soft * 0.7f), turn = 2f * (float)Math.PI, a = ready >= 0.999f ? 1f : 0.45f;
-            Ring(p, 40f * mil, 0f, turn, w, c); Ring(p, 15f * mil, 0f, turn, w, c);
+            var p = new ScopePicture { Soft = soft }; if (a <= 0f) return p; var l = new HudLight(soft); float w = 0.5f * mil, thin = 0.36f * mil; var c = Pale; l.Ring(0f, 0f, VehicleSightModel.SightRing * mil, w, c, a); l.Ring(0f, 0f, 5f * mil, thin, c, a);
             for (int q = 0; q < 4; q++)
             {
-                float dx = q == 0 ? mil : q == 1 ? -mil : 0f, dy = q == 2 ? mil : q == 3 ? -mil : 0f, end = q == 2 ? 50f : q == 3 ? 95f : 79f; Lit(p, dx * 10f, dy * 10f, dx * end, dy * end, w, c);
-                for (int t = 2; t * 10f < end; t++) { if (t == 4) continue; float h = t % 4 == 2 || t == 8 ? 6f : 2.6f; Lit(p, dx * t * 10f - dy * h, dy * t * 10f - dx * h, dx * t * 10f + dy * h, dy * t * 10f + dx * h, w, c); }
-                Lit(p, dx * 2.2f, dy * 2.2f, dx * 41f, dy * 41f, w * 1.15f, c, a);
+                float x = q == 0 ? mil : q == 1 ? -mil : 0f, y = q == 2 ? mil : q == 3 ? -mil : 0f; l.Line(x * 20f, y * 20f, x * 25f, y * 25f, thin, c, a); l.Line(x * 10f, y * 10f, x * 15f, y * 15f, thin, c, a);
+                l.Line(x * 10f - y * 3f, y * 10f - x * 3f, x * 10f + y * 3f, y * 10f + x * 3f, thin, c, a); l.Line(x * 2.6f, y * 2.6f, x * 5f, y * 5f, thin, c, a);
             }
-            Lit(p, -1.6f * mil, 41.5f * mil, 1.6f * mil, 41.5f * mil, w * 1.6f, c, a); Lit(p, -0.6f * mil, 43.3f * mil, 0.6f * mil, 43.3f * mil, w * 1.8f, c, a); Spot(p, Math.Max(0.7f * mil, p.Soft * 0.7f), c);
-            float far = range > 0f ? Math.Max(60f, Math.Min(ArcRange, range)) : ArcRange, from = rocket ? RocketNear : GunNear, to = Math.Min(far, rocket ? RocketFar : GunFar); Ring(p, ArcR * mil, Turn(0f), Turn(far), w, c); if (to > from) Ring(p, ArcR * mil, Turn(from), Turn(to), w * 3f, c);
-            for (float m = 0f; m <= far + 1f; m += ArcStep) { float t = Turn(m), cx = (float)Math.Cos(t) * mil, cy = (float)Math.Sin(t) * mil; Lit(p, cx * (ArcR - 3f), cy * (ArcR - 3f), cx * ArcR, cy * ArcR, w, c); }
-            Move(p, n, x, y);
+            l.Dot(0f, 0f, 0.35f * mil, c, a); l.Into(p); return p;
         }
-        // Where you really fly: a small circle with wings, as thin as the rest of the display.
-        public static void Path(ScopePicture p, float mil, float x, float y, float[] c)
+        // The Mi-24's. Fixed grid: rings of 30 and 80 mil, cross lines from the small ring on with a tick every 10 (every 20 from the first a long one), 50 up, 80 to the sides, 95 down.
+        // On it the cross with a gap, a triangle on top, and around it the distance: an arc from 12 o'clock as long as the target is far, thick where the weapon reaches well.
+        // Nothing to measure = the whole arc. Its scale is for this game's maps, half the real one's.
+        // Here the weapons point where the grid does, so both share one middle. Loading: the cross is faint.
+        public const float AspSize = 1.5f;      // times the real one's: our glass stands closer to the eye, and the grid fills it as it does there
+        public const float ArcRange = 1050f, ArcTurn = 105f, ArcStep = 150f, ArcR = 49f, GunNear = 100f, GunFar = 600f, RocketNear = 200f, RocketFar = 800f;
+        static float Turn(float metres) { return Top - metres / ArcRange * ArcTurn * (float)Math.PI / 180f; }
+        public static void Asp(ScopePicture p, float mil, float x, float y, float range, bool rocket, float ready, float[] c)
         {
-            int n = p.Points.Count; float w = Wide(p, mil), r = 6f * mil; Ring(p, r, 0f, 2f * (float)Math.PI, w, c); foreach (int s in new[] { -1, 1 }) Lit(p, s * r, 0f, s * 2.4f * r, 0f, w, c); Lit(p, 0f, r, 0f, 1.9f * r, w, c); Move(p, n, x, y);
+            mil *= AspSize; var l = new HudLight(p.Soft) { Glow = 0.014f }; float w = 0.42f * mil, a = ready >= 0.999f ? 1f : 0.45f; bool fine = 10f * mil > p.Soft * 7.5f;      // the short ticks only where they don't run together
+            l.Ring(x, y, 40f * mil, w, c); l.Ring(x, y, 15f * mil, w, c);
+            for (int q = 0; q < 4; q++)
+            {
+                float dx = q == 0 ? mil : q == 1 ? -mil : 0f, dy = q == 2 ? mil : q == 3 ? -mil : 0f, end = q == 2 ? 50f : q == 3 ? 95f : 79f; l.Line(x + dx * 15f, y + dy * 15f, x + dx * end, y + dy * end, w, c); l.Line(x + dx * 4f, y + dy * 4f, x + dx * 15f, y + dy * 15f, w, c, a);
+                for (int t = 2; t * 10f < end; t++) { bool big = t % 4 == 2 || t == 8; if (t == 4 || !big && !fine) continue; float h = big ? 6f : 2.8f; l.Line(x + dx * t * 10f - dy * h, y + dy * t * 10f - dx * h, x + dx * t * 10f + dy * h, y + dy * t * 10f + dx * h, w, c); }
+            }
+            l.Dot(x, y, 0.6f * mil, c);
+            float far = range > 0f ? Math.Max(60f, Math.Min(ArcRange, range)) : ArcRange, from = rocket ? RocketNear : GunNear, to = Math.Min(far, rocket ? RocketFar : GunFar), r = ArcR * mil; l.Arc(x, y, r, Turn(0f), Turn(far), w, c); if (to > from) l.Arc(x, y, r, Turn(from), Turn(to), Math.Max(w * 3.2f, p.Soft * 1.7f), c);
+            if (fine) for (float m = ArcStep; m <= far + 1f; m += ArcStep) { float t = Turn(m), u = (float)Math.Cos(t), v = (float)Math.Sin(t); l.Line(x + u * (r - 4f * mil), y + v * (r - 4f * mil), x + u * r, y + v * r, w, c); }
+            l.Into(p);
+        }
+        // Where you really fly: a circle with wings and a fin. r = the circle's radius.
+        public static void Path(ScopePicture p, float r, float x, float y, float[] c)
+        {
+            var l = new HudLight(p.Soft); float w = Math.Max(0.0028f, r * 0.10f); l.Ring(x, y, r, w, c); foreach (int s in new[] { -1, 1 }) l.Line(x + s * r, y, x + s * 2.3f * r, y, w, c); l.Line(x, y + r, x, y + 1.9f * r, w, c); l.Into(p);
         }
         // The level: the true horizon left and right of the nose, its short ends to the ground. at: as for VehicleSightModel.Pilot.
-        public static void Level(ScopePicture p, Func<float, float, float[]> at, float[] c, bool dark)
+        public static void Level(ScopePicture p, Func<float, float, float[]> at, float[] c)
         {
-            float w = Math.Max(0.0021f, p.Soft * 0.5f);
+            var l = new HudLight(p.Soft); float w = 0.0030f;
             foreach (int k in new[] { -1, 1 })
             {
-                var a = at(k * 7f, 0f); var b = at(k * 14f, 0f); var e = at(k * 7f, -1f); if (a == null || b == null || e == null || Math.Abs(a[0]) > 1.1f || Math.Abs(a[1]) > 0.62f) continue;
-                if (dark) p.Line(a[0], a[1], b[0], b[1], w + 0.0015f, VehicleSightModel.Dark, 0.5f); p.Line(a[0], a[1], b[0], b[1], w, c, 0.9f); p.Line(a[0], a[1], e[0], e[1], w, c, 0.9f);
+                var a = at(k * 7f, 0f); var b = at(k * 14f, 0f); var e = at(k * 7f, -1.2f); if (a == null || b == null || e == null || Math.Abs(a[0]) > 1.1f || Math.Abs(a[1]) > 0.62f) continue; l.Path(new[] { e[0], a[0], b[0] }, new[] { e[1], a[1], b[1] }, false, w, c);
             }
+            l.Into(p);
         }
 
         public static string Heading(float d) { int n = (int)Math.Round(d); return ((n % 360 + 360) % 360).ToString("000"); }
@@ -99,6 +89,7 @@ namespace RavenfieldController
         public static ScopePicture Clip(ScopePicture p, float[][] edge)
         {
             var o = new ScopePicture { Soft = p.Soft }; if (edge == null || edge.Length < 3) return o; float area = 0f; for (int i = 0; i < edge.Length; i++) { var a = edge[i]; var b = edge[(i + 1) % edge.Length]; area += a[0] * b[1] - b[0] * a[1]; } if (Math.Abs(area) < 1e-7f) return o; float way = Math.Sign(area);
+            bool all = true; for (int e = 0; e < edge.Length && all; e++) { var a = edge[e]; var b = edge[(e + 1) % edge.Length]; float nx = -(b[1] - a[1]) * way, ny = (b[0] - a[0]) * way; foreach (var q in p.Points) if ((q.X - a[0]) * nx + (q.Y - a[1]) * ny < 0f) { all = false; break; } } if (all) return p;      // nothing to cut: most of the time
             var now = new List<ScopePoint>(); var next = new List<ScopePoint>();
             for (int t = 0; t + 2 < p.Triangles.Count; t += 3)
             {
