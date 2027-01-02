@@ -424,6 +424,26 @@ public class GunLab : BaseUnityPlugin
         AccessTools.Method(type, "Dress").Invoke(null, new object[] { his, foe, e, AccessTools.Field(AccessTools.TypeByName("RavenfieldController.GrenadeSpec"), "Rgd5").GetValue(null) }); W("his: " + his.displayName + ", " + his.configuration.projectilePrefab.name); yield return Shot("gr-f-enemy-1"); yield return new WaitForSeconds(.6f); yield return Shot("gr-f-enemy-2");
     }
 
+    // Our Ka-Bar (GUNLAB=knife): an enemy with his back to you, one who is alert and faces you (two stabs), a quiet kill with a second man 4 m away whose back is turned, then the kick with nobody there. The button is the game's own Kick.
+    IEnumerator Knife(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- knife"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Knife"); var kick = AccessTools.Method(typeof(FpsActorController), "Kick"); Pick(from); from = stand; var look = facing;
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } Face(ctrl, look); yield return new WaitForSeconds(2.5f);
+        var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(2).ToArray(); if (foes.Length < 2) { W("NOBODY TO STAB"); yield break; }
+        foreach (var how in new[] { "back", "faces", "two", "nobody" })
+        {
+            foreach (var a in ActorManager.AliveActorsInRange(from, 60f).ToArray()) if (a != me) a.KillSilently(); yield return new WaitForSeconds(1.2f); ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); var foe = foes[0]; var other = foes[1];
+            if (how != "nobody") foe.SpawnAt(from + look * Vector3.forward * 1.5f + Vector3.up * .3f, how == "faces" ? look * Quaternion.Euler(0f, 180f, 0f) : look); if (how == "two") other.SpawnAt(from + look * new Vector3(1.5f, .3f, 5f), look); yield return new WaitForSeconds(.3f);
+            if (how != "nobody") { var ai = (AiActorController)foe.controller; if (how == "faces") ai.SetAlert(); else ai.SetNotAlert(false); } yield return new WaitForSeconds(.15f); W(how + ": prompt " + (AccessTools.Property(type, "Prompt").GetValue(null, null) ?? "none")); yield return Shot("kn-" + how + "-a-before");
+            for (int n = 0; n < (how == "faces" ? 2 : 1); n++)
+            {
+                ctrl.StartCoroutine((IEnumerator)kick.Invoke(ctrl, null)); float t = 0f; int k = 0; while (t < .75f) { yield return null; t += Time.deltaTime; if (t > k * .09f && k < 7) yield return Shot("kn-" + how + "-" + (n + 1) + "-" + (++k)); }
+                W("  stab " + (n + 1) + ": " + (how == "nobody" ? "knife out " + AccessTools.Property(type, "Busy").GetValue(null, null) : foe.dead ? "dead" : "health " + foe.health.ToString("0") + ", down " + foe.fallenOver)); yield return new WaitForSeconds(.5f);
+            }
+            if (how == "two") W("  the other man alert " + ((AiActorController)other.controller).IsAlert()); yield return Shot("kn-" + how + "-z-after"); W("  gun hidden after it: " + (me.activeWeapon != null && me.activeWeapon.GetComponentsInChildren<MeshRenderer>().All(r => r.forceRenderingOff)));
+        }
+    }
+
     // Our squad kit (GUNLAB=kit): each of the four in the hand, thrown and lying there; the yellow M18; the tool box beside a damaged jeep.
     IEnumerator SquadKit(Vector3 from)
     {
@@ -728,6 +748,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("igla")) { guns.Value = true; yield return Igla(from); }
         if (only != null && only.Split(',').Contains("igla-heli")) { guns.Value = true; yield return IglaHeli(from); }
+        if (only != null && only.Split(',').Contains("knife")) { guns.Value = true; yield return Knife(from); }
         if (only != null && only.Split(',').Contains("kit")) { guns.Value = true; yield return SquadKit(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
