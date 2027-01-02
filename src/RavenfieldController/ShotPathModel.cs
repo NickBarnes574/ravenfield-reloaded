@@ -112,6 +112,15 @@ namespace RavenfieldController
             return SwayKind.Rocket;
         }
 
+        // Only what has a motor leaves smoke. The game's anti-air and aircraft guns bring a smoke trail for every shell (Nick, 2 Jan 2027: "as if
+        // they were rockets"). What is carried or has no gun (our strikes, Workshop launchers made from plain shells) keeps its own.
+        public static bool Smokes(string type, string weapon, float range, float speed, bool mounted, bool fuse)
+        {
+            if (fuse) return false;
+            if (!mounted || type == "TargetSeekingMissile" || type == "WireGuidedMissile" || type == "Rocket" && speed < 30f) return true;
+            return KindOf(type, weapon, range, speed) != SwayKind.None;
+        }
+
         // Least scatter of a mounted gun, in the game's own unit (random point in a ball of this radius added to the aim):
         // .005 puts the average round about 30 cm off at 100 m and 60 cm at 200 m.
         public static float LeastSpread(string type, bool auto, float cooldown, float speed, bool falls)

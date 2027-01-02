@@ -224,8 +224,9 @@ namespace RavenfieldController
 
         static void Launch(Projectile p)
         {
-            var type = p.GetType(); if (type != typeof(Projectile) && !(type == typeof(ExplodingProjectile) && p.configuration.speed > 150f)) return;
+            var type = p.GetType(); if (type != typeof(Projectile) && !((type == typeof(ExplodingProjectile) || type == typeof(ProximityFuzeProjectile)) && p.configuration.speed > 150f)) return;
             Round x; if (flying.TryGetValue(p, out x)) Land(x);
+            foreach (var l in lines) if (ReferenceEquals(l.P, p)) l.P = null;      // rounds are reused: the old line fades by itself
             if (!On) { Own was; if (own.TryGetValue(p, out was) && was.R != null) { foreach (var r in was.R) if (r != null) r.enabled = true; own.Remove(p); } return; }
             var o = Its(p); if (o.Leave || !Ready()) return;
             foreach (var r in o.R) if (r != null) r.enabled = false;
@@ -236,10 +237,57 @@ namespace RavenfieldController
             if (x == null) { if (rounds.Count >= 160) return; x = new Round(); x.Go = Piece("Round", thin, out x.Mesh, out x.Look); x.Go.SetActive(false); rounds.Add(x); }
             x.P = p; x.Tracer = tracer; x.From = p.transform.position; x.Mesh.sharedMesh = tracer ? RoundMesh(o.Ramp) : streak; x.Look.sharedMaterial = tracer ? LowPolyFx.Painted() : Faint();
             flying[p] = x;
+            if (type != typeof(Projectile) && w is MountedWeapon) { var kind = Of(w).Kind; if (GunFxModel.LineLife(kind, p.configuration.speed) > 0f) Draw(p, kind); }
         }
         static Material faint;
         static Material Faint() { if (faint == null) { Color c = Color.white; c.g = .95f; c.b = .84f; c.a = .75f; faint = new Material(thin.shader) { name = "RL bullet streak", color = c, hideFlags = HideFlags.HideAndDontSave }; } return faint; }      // in-world color, not UI
         static void Land(Round x) { if (!ReferenceEquals(x.P, null)) flying.Remove(x.P); x.P = null; if (x.Go != null) x.Go.SetActive(false); }
+
+        // ---------------------------------------------------------------- the line a shell leaves
+        // Nick, 2 Jan 2027: no rocket smoke behind turret shots, at most something like the sniper's trail in Halo. A thin pale line from the
+        // muzzle to the round, as wide on the screen near and far, that thins out within a second. Numbers: GunFxModel.Line*.
+        sealed class Line { public GameObject Go; public LineRenderer R; public Projectile P; public GunFlash Kind; public float Life; public readonly List<Vector3> At = new List<Vector3>(); public readonly List<float> Born = new List<float>(); }
+        static readonly List<Line> lines = new List<Line>(); static Material pale; static readonly Keyframe[] wide3 = new Keyframe[3];
+        static void Draw(Projectile p, GunFlash kind)
+        {
+            Line l = null; foreach (var i in lines) if (i.At.Count == 0) { l = i; break; }
+            if (l == null)
+            {
+                if (lines.Count >= 48) return;
+                if (pale == null) pale = new Material(thin.shader) { name = "RL shell line", hideFlags = HideFlags.HideAndDontSave };
+                l = new Line { Go = new GameObject("Shell line") }; l.Go.transform.SetParent(root.transform, false); l.R = l.Go.AddComponent<LineRenderer>(); l.R.sharedMaterial = pale; l.R.useWorldSpace = true; l.R.alignment = LineAlignment.View;
+                l.R.shadowCastingMode = ShadowCastingMode.Off; l.R.receiveShadows = false; l.R.lightProbeUsage = LightProbeUsage.Off; l.R.reflectionProbeUsage = ReflectionProbeUsage.Off; lines.Add(l);
+            }
+            l.P = p; l.Kind = kind; l.Life = GunFxModel.LineLife(kind, p.configuration.speed); l.R.enabled = false; var at = p.transform.position;
+            l.At.Add(at); l.At.Add(at); l.Born.Add(Time.time); l.Born.Add(Time.time);      // the last point is where the round is now
+        }
+        static void Lines(Vector3 eye, float zoom, float now)
+        {
+            bool any = false; foreach (var l in lines) if (l.At.Count > 0) { any = true; break; }
+            if (!any) return; Light();
+            foreach (var l in lines)
+            {
+                int n = l.At.Count; if (n == 0) continue;
+                if (!ReferenceEquals(l.P, null))
+                {
+                    if (l.P == null) l.P = null;
+                    else
+                    {
+                        l.At[n - 1] = l.P.transform.position; l.Born[n - 1] = now; if (!l.P.isActiveAndEnabled) l.P = null;      // it has gone off: this is where
+                        else if ((l.At[n - 1] - l.At[n - 2]).sqrMagnitude > 225f) { l.At.Add(l.At[n - 1]); l.Born.Add(now); n++; }
+                    }
+                }
+                while (n > 1 && now - l.Born[1] >= l.Life) { l.At.RemoveAt(0); l.Born.RemoveAt(0); n--; }
+                if (n < 2 || now - l.Born[n - 1] >= l.Life) { l.At.Clear(); l.Born.Clear(); l.P = null; l.R.enabled = false; continue; }
+                Vector3 a = l.At[0], b = l.At[n - 1], ab = b - a; float len = ab.magnitude; if (len < .5f) { l.R.enabled = false; continue; }
+                l.R.positionCount = n; for (int i = 0; i < n; i++) l.R.SetPosition(i, l.At[i]);
+                // As wide as its distance asks for at both ends and where it passes the eye, straight in between.
+                float mid = Mathf.Clamp(Vector3.Dot(eye - a, ab) / (len * len), .01f, .99f), old = now - l.Born[0], young = now - l.Born[n - 1];
+                float w0 = GunFxModel.LineWide(Vector3.Distance(eye, a) * zoom, old), w1 = GunFxModel.LineWide(Vector3.Distance(eye, a + ab * mid) * zoom, Mathf.Lerp(old, young, mid)), w2 = GunFxModel.LineWide(Vector3.Distance(eye, b) * zoom, young);
+                float s1 = (w1 - w0) / mid, s2 = (w2 - w1) / (1f - mid); wide3[0] = new Keyframe(0f, w0, s1, s1); wide3[1] = new Keyframe(mid, w1, s1, s2); wide3[2] = new Keyframe(1f, w2, s2, s2); l.R.widthCurve = new AnimationCurve(wide3);
+                Color c = lit; c.a = GunFxModel.LineThick(l.Kind, old, l.Life); l.R.startColor = c; c.a = GunFxModel.LineThick(l.Kind, young, l.Life); l.R.endColor = c; l.R.enabled = true;
+            }
+        }
 
         // ---------------------------------------------------------------- every frame, after everything has moved
         public static void Tick()
@@ -266,6 +314,7 @@ namespace RavenfieldController
                     float wide = GunFxModel.Wide(x.Tracer, Vector3.Distance(eye, t.position) * zoom); me.localScale = new Vector3(wide, wide, GunFxModel.Long(x.Tracer, x.P.velocity.magnitude, flown));
                     if (!x.Go.activeSelf) x.Go.SetActive(true);
                 }
+                Lines(eye, zoom, now);
                 if (dt > 0f) { Wisps(eye, now, dt); gas.Step(dt); }
                 Draw(eye);
             }
@@ -288,16 +337,18 @@ namespace RavenfieldController
         }
 
         static float litAt = -9f; static Color lit;
+        static void Light()
+        {
+            if (Time.time - litAt <= 1f && Time.time >= litAt) return;
+            litAt = Time.time; var sun = RenderSettings.sun; lit = RenderSettings.ambientLight; if (RenderSettings.ambientMode != AmbientMode.Flat) lit = RenderSettings.ambientSkyColor * RenderSettings.ambientIntensity;
+            lit *= .8f; if (sun != null && sun.isActiveAndEnabled) lit += sun.color * sun.intensity * .75f;
+            float top = Mathf.Max(lit.r, Mathf.Max(lit.g, lit.b)); if (top > 1f) lit *= 1f / top;
+            lit.r = Mathf.Max(lit.r, .05f); lit.g = Mathf.Max(lit.g, .05f); lit.b = Mathf.Max(lit.b, .06f);
+        }
         static void Draw(Vector3 eye)
         {
             if (gas.Count == 0 && !drew) return;
-            if (Time.time - litAt > 1f || Time.time < litAt)
-            {
-                litAt = Time.time; var sun = RenderSettings.sun; lit = RenderSettings.ambientLight; if (RenderSettings.ambientMode != AmbientMode.Flat) lit = RenderSettings.ambientSkyColor * RenderSettings.ambientIntensity;
-                lit *= .8f; if (sun != null && sun.isActiveAndEnabled) lit += sun.color * sun.intensity * .75f;
-                float top = Mathf.Max(lit.r, Mathf.Max(lit.g, lit.b)); if (top > 1f) lit *= 1f / top;
-                lit.r = Mathf.Max(lit.r, .05f); lit.g = Mathf.Max(lit.g, .05f); lit.b = Mathf.Max(lit.b, .06f);
-            }
+            Light();
             for (int i = 0; i < gas.Count; i++)
             {
                 var p = gas.P[i]; GasSim.LookAt(ref gas.P[i], look); float size = GasSim.SizeAt(ref gas.P[i]), near = Vector3.Distance(eye, new Vector3(p.At.X, p.At.Y, p.At.Z)); float g = look[3]; Color c = lit;
@@ -312,7 +363,7 @@ namespace RavenfieldController
         static void Clear()
         {
             foreach (var o in own.Values) if (o.R != null) foreach (var r in o.R) if (r != null) r.enabled = true;
-            own.Clear(); guns.Clear(); flying.Clear(); flames.Clear(); rounds.Clear(); gas.Count = 0; drew = false; litAt = -9f;
+            own.Clear(); guns.Clear(); flying.Clear(); flames.Clear(); rounds.Clear(); lines.Clear(); gas.Count = 0; drew = false; litAt = -9f;
             if (root != null) UnityEngine.Object.Destroy(root); root = null; cloud = null;
         }
         static void Stop(Exception e) { failed = true; try { Clear(); } catch { } Plugin.Log.LogWarning("[FX] guns stopped, the game's own flashes from now on: " + e); }
