@@ -58,7 +58,7 @@ namespace RavenfieldController
     internal sealed class HeliFan { public P3 At; public float Yaw, Pitch; }      // middle of its blades; turned to the right and down, degrees
     // Eye: the gunner's, which swings with his gun about At. Further than some 45 cm behind it, it sweeps into the door's or the window's frame (0.85.20.589); Aside: how far the gun turns each way, until that frame is all he would see.
     internal sealed class HeliGun { public VehiclePart Who; public string Name, Piece; public P3 At, Eye; public float SightY = .135f, SightZ = -.45f;      // the eye when aiming, from the gun's axis
-        public float Turn, Muzzle, Cooldown, Aside = 65f, Up = 25f, Down = 55f; }
+        public float Turn, Muzzle, Cooldown, Aside = 65f, Up = 25f, Down = 55f; public P3[] Hands; }      // Hands: left, right, from the gun's axis; null = on upright grips behind it
 
     internal sealed partial class VehicleSpec
     {
