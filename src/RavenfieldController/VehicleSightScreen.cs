@@ -17,7 +17,7 @@ namespace RavenfieldController
     internal sealed class PilotFacts
     {
         public float Pitch, Climb, Speed, Height; public Func<float, float, float[]> At; public Vector2 Path, Nose; public bool PathShown, NoseShown, Slow; public float Right, Ahead; public string Flares = "", Ammo = ""; public bool FlaresReady;
-        public bool Plain, Sighted; public Vector2 Aim; public float Mil, Lit;      // Plain: no numbers, no horizon lines, nothing over the panel. Sighted: the eye is in the sight, only its lit ring (at Aim, Lit = how bright) and the ammunition show
+        public PilotLook Look; public bool Sighted, AimShown, Rocket; public Vector2 Aim; public float Mil, Lit, Loaded = 1f, Range, Heading; public float[][] Glass;      // Sighted: the eye is in the Huey's sight, only its lit ring (at Aim, Lit = how bright) shows. Glass: its corners, null = not seen
     }
 
     internal static class VehicleSightScreen
@@ -65,11 +65,11 @@ namespace RavenfieldController
         }
         static void Show(Component g, bool on) { if (g.gameObject.activeSelf != on) g.gameObject.SetActive(on); }
 
-        static void Kind(bool sight, bool numbers = true)
+        static void Kind(bool sight)
         {
             Build(); if (!root.activeSelf) root.SetActive(true);
-            foreach (var g in new Component[] { worn, around, shade, range, gun, state }) Show(g, sight); foreach (var g in new Component[] { lines, band, smoke, dust }) if (!sight) Show(g, false); if (!sight) foreach (var t in steps) Show(t, false);
-            foreach (var g in new Component[] { speed, kmh, height, metres }) Show(g, !sight && numbers); foreach (var g in new Component[] { flares, ammo }) Show(g, !sight); if (sight) { Show(drift, false); marks.rectTransform.anchoredPosition = Vector2.zero; }
+            foreach (var g in new Component[] { worn, around, shade, range, gun, state }) Show(g, sight); foreach (var g in new Component[] { lines, band, smoke, dust }) if (!sight) Show(g, false);
+            if (sight) { foreach (var g in new Component[] { speed, kmh, height, metres, flares, ammo }) Show(g, false); Show(drift, false); marks.rectTransform.anchoredPosition = Vector2.zero; }
         }
 
         public static void Gunner(GunnerFacts f)
@@ -106,11 +106,33 @@ namespace RavenfieldController
 
         public static void Pilot(PilotFacts f)
         {
-            Kind(false, !f.Plain); words = f.Plain ? M.PlainWords : M.PilotWords; all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius;
-            var p = f.Sighted ? M.Reflex(1f / u, f.Mil, f.Lit) : f.Plain ? new ScopePicture { Soft = 1f / u } : M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (!f.Sighted && f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); marks.Set(p); marks.rectTransform.anchoredPosition = f.Sighted ? f.Aim * u : Vector2.zero;
-            bool slow = f.Slow && f.NoseShown && !f.Sighted; Show(drift, slow); if (slow) { var d = new ScopePicture { Soft = 1f / u }; M.Drift(d, f.Right, f.Ahead); drift.Set(d); drift.rectTransform.anchoredPosition = f.Nose * u; }
-            if (!f.Plain) { Say(speed, f.Speed.ToString("0"), -0.64f, 0f, 0.095f, 0, Bright); Say(kmh, "km/h", -0.64f, -0.075f, 0.042f, 0, Small); Say(height, f.Height.ToString("0"), 0.70f, 0f, 0.095f, 0, Bright); Say(metres, "m", 0.70f, -0.075f, 0.042f, 0, Small); }
-            Say(flares, f.Flares, f.Plain ? 0.70f : -0.64f, f.Plain ? -0.13f : -0.20f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, f.Plain ? -0.06f : -0.20f, 0.054f, 0, Bright);
+            bool full = f.Look == PilotLook.Full, eye = f.Look == PilotLook.Eye, cobra = f.Look == PilotLook.Cobra && f.Glass != null; Kind(false); Show(speed, full || eye || cobra); Show(height, full || eye || cobra); Show(kmh, full); Show(metres, full || cobra); words = full ? M.PilotWords : eye || string.IsNullOrEmpty(f.Ammo + f.Flares) ? null : M.PlainWords; all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius; var c = PilotLooks.Green;
+            var p = new ScopePicture { Soft = 1f / u }; bool slow = f.Slow && f.NoseShown && (full || eye);
+            switch (f.Look)
+            {
+                case PilotLook.Full: p = M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); break;
+                case PilotLook.Bare: if (f.Sighted) p = M.Reflex(1f / u, f.Mil, f.Lit); break;
+                case PilotLook.Open: PilotLooks.Level(p, f.At, M.White, true); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); break;
+                case PilotLook.Cobra: if (f.AimShown) PilotLooks.Aim(p, f.Mil, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, c); if (f.PathShown) PilotLooks.Path(p, f.Mil, f.Path.x, f.Path.y, c); p = PilotLooks.Clip(p, f.Glass); break;
+                case PilotLook.Hind: if (f.AimShown) PilotLooks.Asp(p, f.Mil, f.Aim.x, f.Aim.y, f.Range, f.Loaded, ScopeModel.Lit); p = PilotLooks.Clip(p, f.Glass); break;
+                case PilotLook.Eye: PilotLooks.Helmet(p, f.Heading, f.Climb, c); PilotLooks.Level(p, f.At, c, false); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y, 1f, c); if (f.NoseShown) PilotLooks.Nose(p, f.Nose.x, f.Nose.y, c); if (f.AimShown) PilotLooks.Aim(p, f.Mil, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, c); break;
+            }
+            marks.Set(p); marks.rectTransform.anchoredPosition = f.Sighted ? f.Aim * u : Vector2.zero;
+            Show(drift, slow); if (slow) { var d = new ScopePicture { Soft = 1f / u }; M.Drift(d, f.Right, f.Ahead, eye ? c : null); drift.Set(d); drift.rectTransform.anchoredPosition = f.Nose * u; }
+            if (full) { Say(speed, f.Speed.ToString("0"), -0.64f, 0f, 0.095f, 0, Bright); Say(kmh, "km/h", -0.64f, -0.075f, 0.042f, 0, Small); Say(height, f.Height.ToString("0"), 0.70f, 0f, 0.095f, 0, Bright); Say(metres, "m", 0.70f, -0.075f, 0.042f, 0, Small); }
+            var g = Tone(c); var tape = eye ? PilotLooks.Tape(f.Heading) : null; for (int i = tape != null ? tape.Count : 0; i < steps.Length; i++) Show(steps[i], false);
+            if (eye)
+            {
+                Say(speed, f.Speed.ToString("0"), -PilotLooks.SideX, 0f, 0.055f, 0, g); Say(height, f.Height.ToString("0"), PilotLooks.SideX, 0f, 0.055f, 0, g);
+                for (int i = 0; i < tape.Count && i < steps.Length; i++) Say(steps[i], tape[i].Key, tape[i].Value, PilotLooks.TapeY + 0.045f, 0.038f, 0, g);
+            }
+            if (cobra)
+            {
+                // On the real one: heading low on the left, height low on the right, distance high on the right.
+                var r = PilotLooks.Around(f.Glass); float k = (r[2] - r[0]) / 0.42f, h = 0.038f * k; Say(speed, PilotLooks.Heading(f.Heading), r[0] + 0.060f * k, r[1] + 0.040f * k, h, 0, g); Say(height, f.Height.ToString("0"), r[2] - 0.060f * k, r[1] + 0.040f * k, h, 0, g); Say(metres, f.Range > 0f ? f.Range.ToString("0") : "----", r[2] - 0.090f * k, r[3] - 0.050f * k, h, 0, g);
+            }
+            float side = full ? -0.20f : -0.06f; if (eye) { Say(ammo, f.Ammo, 0f, PilotLooks.StoresY, 0.046f, 0, g); Say(flares, f.Flares, 0f, PilotLooks.StoresY - 0.06f, 0.038f, 0, g); return; }
+            Say(flares, f.Flares, full ? -0.64f : 0.70f, full ? side : side - 0.07f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, side, 0.054f, 0, Bright);
         }
     }
 

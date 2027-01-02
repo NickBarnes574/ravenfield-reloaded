@@ -78,9 +78,9 @@ namespace RavenfieldController
         // How far under the line of the barrel a shell is at that distance, in thousandths of it. The game: a straight shot that falls.
         public static float Drop(float metres, float speed, float gravity) { float t = metres / Math.Max(1f, speed); return metres < 1f ? 0f : 0.5f * 9.81f * gravity * t * t / metres * 1000f; }
 
-        static void Both(ScopePicture p, float x0, float y0, float x1, float y1, float half, float a = 1f)
+        static void Both(ScopePicture p, float x0, float y0, float x1, float y1, float half, float a = 1f, float[] tint = null)
         {
-            p.Line(x0, y0, x1, y1, half + 0.0032f, Dark, 0.5f * a); p.Line(x0, y0, x1, y1, half, White, a);
+            p.Line(x0, y0, x1, y1, half + 0.0032f, Dark, 0.5f * a); p.Line(x0, y0, x1, y1, half, tint ?? White, a);
         }
 
         // The gunner's marks. mil: a thousandth in units (ScopeModel.Mil). loaded 0..1. straight: a missile, it doesn't fall. land: where it hits at the distance measured right now, null = nothing came back.
@@ -122,17 +122,18 @@ namespace RavenfieldController
         }
 
         // Where the helicopter really flies, whatever its nose does: a small closed circle with wings and a fin. The game's own display has it (HeadingGuide), for landing and turns.
-        public static void FlightPath(ScopePicture p, float x, float y, float a = 1f)
+        public static void FlightPath(ScopePicture p, float x, float y, float a = 1f, float[] tint = null)
         {
-            const float R = 0.034f, W = 0.0036f; var c = new ScopePicture { Soft = p.Soft }; float turn = 2f * (float)Math.PI; c.Arc(R, 0f, turn, W + 0.0032f, Dark, 0.5f * a); c.Arc(R, 0f, turn, W, White, a);
+            var White = tint ?? VehicleSightModel.White; const float R = 0.034f, W = 0.0036f; var c = new ScopePicture { Soft = p.Soft }; float turn = 2f * (float)Math.PI; c.Arc(R, 0f, turn, W + 0.0032f, Dark, 0.5f * a); c.Arc(R, 0f, turn, W, White, a);
             int n = p.Points.Count; foreach (var q in c.Points) { var t = q; t.X += x; t.Y += y; p.Points.Add(t); } foreach (int i in c.Triangles) p.Triangles.Add(i + n);
-            foreach (int s in new[] { -1, 1 }) Both(p, x + s * R, y, x + s * (R + 0.042f), y, W * 0.9f, a); Both(p, x, y + R, x, y + R + 0.030f, W * 0.9f, a);
+            foreach (int s in new[] { -1, 1 }) Both(p, x + s * R, y, x + s * (R + 0.042f), y, W * 0.9f, a, White); Both(p, x, y + R, x, y + R + 0.030f, W * 0.9f, a, White);
         }
         // Slow, for landing: which way it slides over the ground, as seen from above (up = forward). right and ahead in metres a second.
-        public static void Drift(ScopePicture p, float right, float ahead)
+        public static void Drift(ScopePicture p, float right, float ahead, float[] tint = null)
         {
+            var White = tint ?? VehicleSightModel.White;
             float l = (float)Math.Sqrt(right * right + ahead * ahead), k = l > 8f ? 8f / l : 1f, x = right * k * 0.030f, y = ahead * k * 0.030f; if (l < 0.2f) return;
-            Both(p, 0f, 0f, x, y, 0.0042f); p.Dot(x, y, 0.0165f, Dark, 0.55f); p.Dot(x, y, 0.0125f, White);
+            Both(p, 0f, 0f, x, y, 0.0042f, 1f, White); p.Dot(x, y, 0.0165f, Dark, 0.55f); p.Dot(x, y, 0.0125f, White);
         }
 
         // Before the pilot's eyes: the horizon and a step every ten degrees, where they really are. The nose and where the weapon hits are drawn by TurretSight.
@@ -178,7 +179,6 @@ namespace RavenfieldController
 
         // The flight path stays in the picture: out of it, it waits at the edge.
         public static void Keep(ref float x, ref float y) { float l = (float)Math.Sqrt(x * x / (0.95f * 0.95f) + y * y / (0.72f * 0.72f)); if (l > 1f) { x /= l; y /= l; } }
-        public const float PlainLow = 12f;              // degrees under the nose: in the Huey the flight path waits there, above the panel
         public const float SlowBelow = 8f;              // metres a second over the ground: below it the drift line shows
 
         // What is wrong with a camera, or null. m..: its picture's own numbers (width, height, depth, depth, perspective); one of them zero and nothing can be drawn.
@@ -191,7 +191,7 @@ namespace RavenfieldController
 
         // Where the views have numbers and words, each as left, bottom, right, top in units. What else is drawn over the world keeps its own text off them.
         public static readonly float[][] PilotWords = { new[] { -0.82f, -0.24f, -0.46f, 0.06f }, new[] { 0.56f, -0.24f, 0.88f, 0.06f } };
-        public static readonly float[][] PlainWords = { new[] { 0.52f, -0.17f, 0.88f, -0.02f } };      // the Huey's: on the right in its windshield, off the panel
+        public static readonly float[][] PlainWords = { new[] { 0.52f, -0.17f, 0.88f, -0.02f } };      // ours, while the HUD with the same words is off: on the right in the windshield, off the panel
         public static float[][] GunnerWords(int steps, float wordY, float rangeY) { float half = (steps - 1) * 0.13f + 0.115f; return new[] { new[] { -half, wordY - 0.055f, half, wordY + 0.055f }, new[] { -0.13f, rangeY - 0.055f, 0.13f, rangeY + 0.055f } }; }
         public static bool Covers(float[][] words, float left, float bottom, float right, float top)
         {

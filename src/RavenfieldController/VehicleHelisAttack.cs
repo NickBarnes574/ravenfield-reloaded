@@ -93,7 +93,7 @@ namespace RavenfieldController
             Id = "cobra", Name = "AH-1W SUPERCOBRA", Model = "cobra", Under = 1.9f, Health = 2000f, Crew = 2, Panes = 6, Windows = new VehicleWindow[0], Zones = CobraZones(), Boxes = CobraBoxes(), Wide = 2f, Long = 13.9f, Smoke = new P3(.64f, 2.1f, -2.4f), AmmoFire = new P3(0f, .9f, 2.4f),
             Heli = new HeliSpec
             {
-                Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner }, Inside = "cobra_in", SecondPilot = VehiclePart.Gunner, Seats = new[] { new P3(0f, 1.51f, 1.5f), new P3(0f, 1.36f, 2.84f) }, Roofs = new[] { 2.485f, 2.36f }, SeatTurn = new[] { 0f, 0f }, PilotEye = new P3(0f, 2.35f, 1.59f), SecondEye = new P3(0f, 2.13f, 2.93f),
+                Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner }, Inside = "cobra_in", SecondPilot = VehiclePart.Gunner, Seats = new[] { new P3(0f, 1.51f, 1.5f), new P3(0f, 1.36f, 2.84f) }, Roofs = new[] { 2.485f, 2.36f }, SeatTurn = new[] { 0f, 0f }, PilotEye = new P3(0f, 2.35f, 1.59f), HudGlass = new[] { new P3(.078f, 2.228f, 2.239f), new P3(.078f, 2.348f, 2.277f), new P3(.046f, 2.388f, 2.29f), new P3(-.046f, 2.388f, 2.29f), new P3(-.078f, 2.348f, 2.277f), new P3(-.078f, 2.228f, 2.239f) }, SecondEye = new P3(0f, 2.13f, 2.93f),
                 Engines = 2, Hub = new P3(0f, 4.095f, 0f), TailHub = new P3(.44f, 2.828f, -8.884f), RotorR = 7.315f, TailR = 1.485f, FuelHolds = 20f, FuelFire = new P3(0f, 1f, -1.5f), Gear = new[] { 1.9f, .3f, 2.5f, -.8f, .3f, 2.5f }, Agile = 4.8f, Attack = true,
                 Pods = new[] { new P3(1.01f, 1.13f, .86f), new P3(-1.01f, 1.13f, .86f) },
                 NoseGun = new HeliNose

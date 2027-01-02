@@ -2,8 +2,8 @@
 // and shows one of three things instead of the game's own displays:
 //   - at the gun of a closed turret, and as a helicopter's gunner: its sight, every vehicle its own (SightStyle). While you aim it zooms in;
 //     D-pad up and down or the mouse wheel change the step, as with the scopes.
-//   - at the controls of a helicopter: horizon, where the nose points, where you really fly, speed and height, where the weapon hits. The Huey has no numbers (Nick);
-//     while you aim, its sight comes down from the roof (OwnHelis) and you look through it. The zoom itself is SeatZoom.cs.
+//   - at the controls of a helicopter: what the real one shows its pilot (PilotLooks.cs); the game's own ones have horizon, nose, flight path, speed and height over the view.
+//     In the Huey, while you aim, the sight comes down from the roof (OwnHelis) and you look through it. The zoom itself is SeatZoom.cs.
 //   - at an open gun: the crosshair you have on foot, until you look over the real sights.
 // Third person is TurretSight.cs. Looks: VehicleSightModel.cs and VehicleSightScreen.cs.
 using System;
@@ -181,24 +181,32 @@ namespace RavenfieldController
             foreach (var m in all) if (m != null) { at += m.position; way += m.forward; n++; } return n == 0 ? new Ray(one.position, one.forward) : new Ray(at / n, way.normalized);
         }
         static Vector2 Units(Vector3 screen) { return new Vector2(screen.x - Screen.width / 2f, screen.y - Screen.height / 2f) / ScopeGraphic.Radius; }
-        static void SightStep()
+        static void LookStep()
         {
-            var spec = SeatZoom.Spec(seat); var h = spec != null ? spec.Heli : null; p.Plain = h != null && h.SightR > 0f; p.Sighted = p.Plain && PilotAim > 0.5f; p.Lit = 0f; if (!p.Sighted || gun == null || !SeatCaps.IsWeapon(gun)) return;
-            float near; var hit = cam.WorldToScreenPoint(Extras.HitPoint(seat.vehicle, Aim(gun), 800f, out near)); var place = seat.vehicle.transform.TransformPoint(new Vector3(h.SightGlass.X, h.SightGlass.Y - spec.Under, h.SightGlass.Z)); var glass = cam.WorldToScreenPoint(place); if (hit.z <= 0f || glass.z <= 0f) return;
-            p.Mil = ScopeModel.Mil(cam.fieldOfView); p.Aim = Units(hit); float r = h.SightR / glass.z / (Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * ScopeModel.LensHeight);
-            p.Lit = M.InGlass((p.Aim - Units(glass)).magnitude, r, M.SightRing * p.Mil) * Mathf.Clamp01((PilotAim - 0.8f) / 0.2f);
+            var spec = SeatZoom.Spec(seat); var h = spec != null ? spec.Heli : null; p.Look = PilotLooks.Of(spec != null ? spec.Id : null); p.Sighted = PilotAim > 0.5f; p.Lit = 0f; p.Mil = ScopeModel.Mil(cam.fieldOfView); p.AimShown = false; p.Glass = null;
+            if (PilotLooks.OnGlass(p.Look) && h.HudGlass != null)
+            {
+                // The corners of the glass where the eye sees them. One of them behind it: he looks elsewhere.
+                var edge = new float[h.HudGlass.Length][]; for (int i = 0; i < edge.Length; i++) { var q = cam.WorldToScreenPoint(Inside(spec, h.HudGlass[i])); if (q.z <= 0.05f) { edge = null; break; } var e = Units(q); edge[i] = new[] { e.x, e.y }; } p.Glass = edge;
+            }
+            if (gun == null || !SeatCaps.IsWeapon(gun)) return;
+            float near; var hit = cam.WorldToScreenPoint(Extras.HitPoint(seat.vehicle, Aim(gun), 800f, out near)); if (hit.z <= 0f) return; p.AimShown = true; p.Aim = Units(hit); p.Range = near >= 2000f ? 0f : near; p.Loaded = Reticles.ReadyFraction(gun); var kind = Reticles.KindOf(gun, seat.vehicle); p.Rocket = kind == VehicleWeaponKind.Rocket || kind == VehicleWeaponKind.Missile;
+            if (!p.Sighted) return; var glass = cam.WorldToScreenPoint(Inside(spec, h.SightGlass)); if (glass.z <= 0f) return; float r = h.SightR / glass.z / (Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * ScopeModel.LensHeight);
+            p.Lit = M.InGlass((p.Aim - Units(glass)).magnitude, r, M.SightRing * p.Mil) * Mathf.Clamp01((PilotAim - 0.9f) / 0.1f);      // not before the glass is there
         }
+        static Vector3 Inside(VehicleSpec s, P3 at) { return seat.vehicle.transform.TransformPoint(new Vector3(at.X, at.Y - s.Under, at.Z)); }
 
         static void PilotStep()
         {
-            SightStep();
+            LookStep();
             var v = (Helicopter)seat.vehicle; var t = v.transform; var f = t.forward; var vel = v.rigidbody != null ? v.rigidbody.velocity : Vector3.zero; if (new Vector2(f.x, f.z).sqrMagnitude > 0.01f) heading = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-            p.Pitch = Mathf.Asin(Mathf.Clamp(f.y, -1f, 1f)) * Mathf.Rad2Deg; p.At = ladder; p.Climb = vel.y; p.Speed = vel.magnitude * 3.6f; p.Height = Mathf.Max(0f, v.altitude);
+            p.Pitch = Mathf.Asin(Mathf.Clamp(f.y, -1f, 1f)) * Mathf.Rad2Deg; p.At = ladder; p.Climb = vel.y; p.Heading = heading; p.Speed = vel.magnitude * 3.6f; p.Height = Mathf.Max(0f, v.altitude);
             var n = Place(f); noseShown = p.NoseShown = n != null; if (n != null) p.Nose = nose = new Vector2(n[0], n[1]);
-            var flown = Place(vel.sqrMagnitude > 0.04f ? vel.normalized : f); p.PathShown = flown != null; if (flown != null) { float x = flown[0], y = flown[1]; M.Keep(ref x, ref y); if (p.Plain) { var low = Place(Quaternion.AngleAxis(M.PlainLow, t.right) * f); if (low != null) y = Mathf.Max(y, low[1]); } p.Path = new Vector2(x, y); }
+            var flown = Place(vel.sqrMagnitude > 0.04f ? vel.normalized : f); p.PathShown = flown != null; if (flown != null) { float x = flown[0], y = flown[1]; M.Keep(ref x, ref y); p.Path = new Vector2(x, y); }
             var level = Quaternion.Euler(0f, -heading, 0f) * vel; p.Right = level.x; p.Ahead = level.z; p.Slow = new Vector2(level.x, level.z).magnitude < M.SlowBelow && v.IsAirborne();
             p.FlaresReady = v.hasCountermeasures && v.CountermeasuresAreReady(); p.Flares = !v.hasCountermeasures ? null : p.FlaresReady ? "FLARES READY" : "FLARES LOADING"; p.Ammo = null;
             if (gun != null && SeatCaps.IsWeapon(gun)) { var w = gun.GetActiveSubWeapon() ?? gun; var kind = Reticles.KindOf(gun, v); p.Ammo = M.AmmoWord(kind) + (w.reloading ? " LOADING" : w.configuration.ammo > 0 ? " " + w.ammo : ""); }
+            if (p.Look != PilotLook.Full && Hud.VehicleHudShown) { p.Flares = null; if (p.Look != PilotLook.Eye) p.Ammo = null; }      // the HUD says it already; the Apache's helmet has the weapon in it
             if (MenuNav.MenuMode) VehicleSightScreen.Hide(); else VehicleSightScreen.Pilot(p);
         }
 
@@ -221,8 +229,8 @@ namespace RavenfieldController
                 }
                 if (view == View.Pilot)
                 {
-                    if (p.Sighted) return;      // the sight's own ring is the mark. One mark at a time: the nose's only where no weapon has one (two dots a degree apart, Nick's recordings of 0.85.20.579)
-                    if (noseShown && !seen) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
+                    if (p.Sighted || PilotLooks.OnGlass(p.Look) || p.Look == PilotLook.Eye) return;      // the sight's own ring is the mark, or the one on the glass. One mark at a time: the nose's only where no weapon has one (two dots a degree apart, Nick's recordings of 0.85.20.579)
+                    if (noseShown && !seen && p.Look == PilotLook.Full) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
                     if (seen) TurretSight.DrawMark(hit, s * 1.3f, Reticles.ReadyFraction(gun), kind); return;
                 }
                 // At an open gun: not for the ones with a sight of their own to look through.

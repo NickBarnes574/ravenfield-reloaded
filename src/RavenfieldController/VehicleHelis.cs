@@ -16,6 +16,7 @@ namespace RavenfieldController
         public P3 PilotEye, SecondEye;
         // The pilot's own reflex sight, in a file of its own (pieces "bracket", "sight", "sightglass", zero on its hinge, as it hangs in front of his eye). Folded up it is turned by SightTwist about its arm, then by SightFold about a line to the nose; VehicleSights.PilotAim brings it down.
         // SightGlass: the middle of its glass when it is down, SightR its radius; 0 = no such sight. The lit ring is VehicleSights'.
+        public P3[] HudGlass;      // the glass its pilot's display or gun sight shines on: its corners in order, convex (PilotLooks.cs); null = none
         public string Sight; public P3 SightHinge, SightGlass; public float SightR, SightFold, SightTwist;
         public float Folded(float down, bool twist) { return (twist ? SightTwist : SightFold) * (1f - Math.Max(0f, Math.Min(1f, down))); }
         public int Engines = 1; public P3 Hub, TailHub, TailAxis = new P3(1f, 0f, 0f); public float RotorR, TailR;
