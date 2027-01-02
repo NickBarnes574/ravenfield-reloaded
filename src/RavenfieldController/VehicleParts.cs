@@ -51,7 +51,7 @@ namespace RavenfieldController
     }
 
     // A box that shots and the world meet. On: what it turns with. Pass: only shots meet it. Tilt: its front lower (degrees), about its middle.
-    internal enum VehicleOn { Hull, Turret, Gun, Launcher }
+    internal enum VehicleOn { Hull, Turret, Gun, Launcher, Side }      // Side: on each of its SideGuns, from that gun's axis
     internal sealed class VehicleBox
     {
         public string Name; public VehicleOn On; public float X0, X1, Y0, Y1, Z0, Z1, Tilt; public bool Pass; public int Thin;      // Thin, on cars: 1 = a .50 goes through, 2 = any bullet. On the gun and the launcher: from its pivot; else from the ground
@@ -199,7 +199,7 @@ namespace RavenfieldController
             TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
-        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Grad, Stryker, Btr80, Shilka, BlackHawk, Huey, Apache, Cobra, Mi24, LittleBird, Mi17, Titan, A1, Bl680 }); } }      // not a field: the cars' file may be set up after this one
+        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Grad, Stryker, Btr80, Shilka, BlackHawk, Huey, Apache, Cobra, Mi24, LittleBird, Mi17, Titan, A1, Bl680, Socr }); } }      // not a field: the cars' file may be set up after this one
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 
@@ -213,7 +213,7 @@ namespace RavenfieldController
         public VehicleState(VehicleSpec s) { Spec = s; Glass = new bool[Math.Max(s.Windows.Length, s.Panes)]; Wheel = new bool[s.WheelCount]; worn = new float[Math.Max(SledTrack + 1, Wheel.Length)]; Men = s.Crew; DriverAt = GunnerAt = -1f; }
 
         public bool Track { get { return TrackL || TrackR; } }
-        public bool Drives(float now) { return !Track && (Spec.Sled || Spec.Boat || WheelsOff == 0 || WheelsOff * 2 < Wheel.Length) && !Engine && Men > 0 && now >= DriverAt; }
+        public bool Drives(float now) { return !Track && (Spec.Sled || Spec.Boat && !Spec.Jets || WheelsOff == 0 || WheelsOff * 2 < Wheel.Length || Spec.Jets && WheelsOff == 1) && !Engine && Men > 0 && now >= DriverAt; }
         // One man alone drives; the gun needs a second.
         public bool Shoots(float now) { return !Gun && !Ammo && Men > 1 && now >= GunnerAt; }
         public bool Aims(float now) { return Men > 1 && now >= GunnerAt; }
@@ -226,7 +226,7 @@ namespace RavenfieldController
         }
         string Do(VehiclePart p, float now, int window)
         {
-            if (VehicleSpec.IsWheel(p)) { int w = p - VehiclePart.Wheel0; if (w >= Wheel.Length || Wheel[w]) return null; Wheel[w] = true; return WheelName(w) + (Spec.Boat ? " flat" : " off"); }
+            if (VehicleSpec.IsWheel(p)) { int w = p - VehiclePart.Wheel0; if (w >= Wheel.Length || Wheel[w]) return null; Wheel[w] = true; return WheelName(w) + (Spec.Jets ? " broken" : Spec.Boat ? " flat" : " off"); }
             switch (p)
             {
                 case VehiclePart.Fuel: if (Fire) return null; Fire = true; return "Fuel tank on fire";
@@ -261,7 +261,7 @@ namespace RavenfieldController
             if (TrackL) { TrackL = false; worn[Spec.Sled ? SledTrack : 0] = 0f; return VehiclePart.TrackL; } if (TrackR) { TrackR = false; worn[1] = 0f; return VehiclePart.TrackR; }
             if (MainRotor || TailRotor) return HeliMended(); if (Engine) { Engine = false; engineWorn = 0f; return VehiclePart.Engine; } if (EngineR) return HeliMended(); if (Gun) { Gun = false; gunWorn = 0f; return VehiclePart.Gun; } Radar = false; return VehiclePart.Radar;
         }
-        public static string Ready(VehiclePart p, bool sled = false, bool boat = false) { return VehicleSpec.IsWheel(p) ? boat ? "Collar patched" : sled ? "Ski back on" : "Wheel back on" : p == VehiclePart.TrackL || p == VehiclePart.TrackR ? "Track repaired" : p == VehiclePart.Engine || p == VehiclePart.EngineR ? "Engine repaired" : p == VehiclePart.MainRotor ? "Main rotor repaired" : p == VehiclePart.TailRotor ? "Tail rotor repaired" : p == VehiclePart.Gun ? "Main gun repaired" : p == VehiclePart.Radar ? "Radar repaired" : p == VehiclePart.Ammo ? "Fire put out" : null; }
+        public static string Ready(VehiclePart p, bool sled = false, bool boat = false, bool jets = false) { return VehicleSpec.IsWheel(p) ? jets ? "Waterjet repaired" : boat ? "Collar patched" : sled ? "Ski back on" : "Wheel back on" : p == VehiclePart.TrackL || p == VehiclePart.TrackR ? "Track repaired" : p == VehiclePart.Engine || p == VehiclePart.EngineR ? "Engine repaired" : p == VehiclePart.MainRotor ? "Main rotor repaired" : p == VehiclePart.TailRotor ? "Tail rotor repaired" : p == VehiclePart.Gun ? "Main gun repaired" : p == VehiclePart.Radar ? "Radar repaired" : p == VehiclePart.Ammo ? "Fire put out" : null; }
         VehiclePart Next { get { return WheelsOff > 0 ? VehiclePart.Wheel0 : TrackL ? VehiclePart.TrackL : TrackR ? VehiclePart.TrackR : Engine ? VehiclePart.Engine : Gun ? VehiclePart.Gun : Radar ? VehiclePart.Radar : VehiclePart.None; } }
 
         // The one line under the outline: what holds you up and for how long. Empty = all well.
@@ -271,7 +271,7 @@ namespace RavenfieldController
             if (Fire) return stands ? "On fire, putting it out " + Left(PutOut) : "On fire, stop to put it out";
             if (Men > 0 && now < DriverAt) return "New driver in " + Seconds(DriverAt - now);
             if (Men > 1 && now < GunnerAt) return "New gunner in " + Seconds(GunnerAt - now);
-            var n = Next; if (n != VehiclePart.None) { string what = n == VehiclePart.Wheel0 ? Spec.Boat ? "Collar flat" : Spec.Sled ? "Ski off" : "Wheel off" : n == VehiclePart.Engine ? "Engine" : n == VehiclePart.Gun ? "Main gun" : n == VehiclePart.Radar ? "Radar" : "Track"; return what + (stands ? ", repair " + Left(RepairSeconds) : ", stop to repair"); }
+            var n = Next; if (n != VehiclePart.None) { string what = n == VehiclePart.Wheel0 ? Spec.Jets ? "Waterjet broken" : Spec.Boat ? "Collar flat" : Spec.Sled ? "Ski off" : "Wheel off" : n == VehiclePart.Engine ? "Engine" : n == VehiclePart.Gun ? "Main gun" : n == VehiclePart.Radar ? "Radar" : "Track"; return what + (stands ? ", repair " + Left(RepairSeconds) : ", stop to repair"); }
             return Ammo ? "No ammunition left" : Men == 1 && !(Spec.Carrier && Spec.MainGun == null) ? "Nobody left to fire the gun" : "";
         }
         string Left(float of) { return Seconds(of - Work); }

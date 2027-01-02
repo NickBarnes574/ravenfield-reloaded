@@ -169,7 +169,7 @@ namespace RavenfieldController
         }
         protected virtual void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
 
-        internal override float TurretYaw { get { return turn != null ? Mathf.DeltaAngle(0f, turn.localEulerAngles.y) : 0f; } }
+        internal override float TurretYaw { get { return turn != null ? Mathf.DeltaAngle(0f, turn.localEulerAngles.y + s.RoofTurn) : 0f; } }
         VehicleBox BoxOf(Collider c) { foreach (var b in s.Boxes) if (c.name.Length == b.Name.Length + 9 && c.name.EndsWith(b.Name)) return b; return null; }
 
         // ---------- hits ----------

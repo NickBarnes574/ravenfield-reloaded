@@ -325,7 +325,7 @@ namespace RavenfieldController
             if (lost && s.Car) { v.Die(lit); return; }
             if ((someone || mechanic) && !lost)
             {
-                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat);
+                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled, s.Boat, s.Jets);
                 if (done == VehiclePart.Ammo) { ownFire = false; float h = v.health; for (int i = 0; i < 3 && v.burning; i++) v.Repair(0f); v.health = h; v.burnTime = burn; } else if (done != VehiclePart.None) Mended(done);
                 if (ready != null) Say(ready);
             }
