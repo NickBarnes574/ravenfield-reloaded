@@ -532,7 +532,7 @@ namespace RavenfieldController
             {
                 info = GameManager.instance.gameInfo.team[so.defendingTeam].vehicleSlot[type].RollVehicle(RarityTier.Common, RarityTier.Common, RarityTier.Rare, rollHigherTiers: true);
                 var v = info != null && info.prefab != null ? info.prefab.GetComponent<Vehicle>() : null;
-                if (v != null && !(v is Helicopter) && !(v is Airplane) && !(v is Boat) && v.seats != null && v.seats.Count > 0 && v.seats.All(x => x != null)) return v;
+                if (v != null && !(v is Helicopter) && !(v is Airplane) && !(v is Boat) && v.seats != null && v.seats.Count > 0 && v.seats.All(x => x != null)) { info = new VehicleInfo(OwnVehicles.Ours(info.prefab, so.defendingTeam), info.sourceMod); return info.prefab.GetComponent<Vehicle>(); }      // our own car instead of the game's
             }
             info = null;
             return null;

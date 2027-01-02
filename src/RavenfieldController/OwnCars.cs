@@ -1,0 +1,200 @@
+// Our own cars on our own maps (Nick, 2 Jan 2027): the Humvee for your side, the UAZ for the enemy's, in place of the game's jeep with a gun. Wheels that can be shot off, people who are
+// hit through doors and glass, an engine in front, fuel that burns. The game's jeep stays underneath: driving, seats, sound. Rules and numbers: VehicleCars.cs; recipe: docs/VEHICLES.md.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static partial class OwnVehicles
+    {
+        static bool TheirJeep(GameObject prefab, bool gun) { var v = prefab != null ? prefab.GetComponent<ArcadeCar>() : null; return v != null && !v.tankTurning && v.name == "RAZORBACK" && v.seats.Count > 1 && v.seats.Any(x => x != null && x.weapons.Length > 0 && x.weapons[0] is MountedStabilizedTurret) == gun; }
+
+        // A car with a gun is made from the game's jeep with one, a car without from the plain one.
+        static GameObject MakeCar(VehicleSpec s)
+        {
+            bool gun = s.RoofGunMount != null; var all = ActorManager.instance.defaultVehiclePrefabs; var from = all[(int)(gun ? VehicleSpawner.VehicleSpawnType.JeepMachineGun : VehicleSpawner.VehicleSpawnType.Jeep)]; if (!TheirJeep(from, gun)) throw new Exception("another kind of jeep: " + (from != null ? from.name : "none"));
+            var go = GunKit.CopyRound(from, s.Name); go.name = "Reloaded " + s.Name; go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity;
+            try { DressCar(s, go, gun); return go; } catch { UnityEngine.Object.DestroyImmediate(go); throw; }
+        }
+
+        static void DressCar(VehicleSpec s, GameObject go, bool gun)
+        {
+            var root = go.transform; var v = go.GetComponent<ArcadeCar>(); var turret = gun ? v.seats.First(x => x.weapons.Length > 0).weapons[0] as MountedStabilizedTurret : null; if (gun && v.seats[1].weapons.Length == 0) throw new Exception("its gunner has another seat");
+            Func<P3, Vector3> at = p => root.TransformPoint(new Vector3(p.X, p.Y - s.Under, p.Z));
+
+            // Its look and its colliders off, except what the gun and the seats need; its windshield's see-through paint is ours now.
+            var box = root.Find("Hitbox"); var slip = box != null && box.GetComponent<Collider>() != null ? box.GetComponent<Collider>().sharedMaterial : null; var old = root.Find("Jeep_Windshield"); var clear = old != null ? old.GetComponent<Renderer>().sharedMaterial : null;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer || r is SkinnedMeshRenderer) { var f = r.GetComponent<MeshFilter>(); if (f != null) f.sharedMesh = null; r.enabled = false; }
+            foreach (var n in new[] { "Hitbox Windshield", "Hitbox", "Hitbox Cans", "Hitbox Wheel", "Hitbox Wheel 2" }) { var t = root.Find(n); if (t != null) t.gameObject.SetActive(false); }
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) if (c.GetComponent<Seat>() == null && (!gun || !c.transform.IsChildOf(turret.pitchTransform))) UnityEngine.Object.DestroyImmediate(c);
+            v.teamColorMaterials = new MaterialTarget[0]; v.name = s.Name; v.maxHealth = s.Health; v.avoidanceSize = new Vector2(s.Wide / 2f + .2f, s.Long / 2f + .25f); v.ramSize = new Vector3(s.Wide / 2f + .02f, .8f, s.Long / 2f); v.ramOffset = new Vector3(0f, .9f - s.Under, 0f);
+            v.canFireAtOwnVehicle = false;      // whoever shoots from it shoots past its own pillars and plates
+
+            // ---- our look
+            var body = Empty("body", root, new Vector3(0f, -s.Under, 0f)); var near = new List<Renderer>(); var far = new List<Renderer>(); Transform top = null;
+            foreach (var n in new[] { "hull", "grilles", "grilles_burnt", "spare" }.Concat(s.Extras)) near.Add(Hang(s, n, body, Vector3.zero)); body.Find("Reloaded grilles_burnt").gameObject.SetActive(false); far.Add(Hang(s, "far_hull", body, Vector3.zero));
+            for (int i = 0; i < s.Panes; i++) { var g = Hang(s, "glass" + i, body, Vector3.zero, "pane" + i); if (clear != null) g.sharedMaterial = clear; near.Add(g); }
+
+            // Its wheels and their springs where ours are; more axles than two get copies. Ours hang under what the game turns and steers.
+            int axles = s.Axles.Length; var wheelOf = new CarWheel[axles * 2]; var ends = go.GetComponentsInChildren<CarWheel>(true); if (ends.Length != 4) throw new Exception(ends.Length + " wheels");
+            for (int i = 0; i < axles * 2; i++)
+            {
+                bool left = i < axles; int a = i % axles; var w = ends.First(q => q.transform.localPosition.x < 0f == left && q.transform.localPosition.z > 0f == (a < s.Steered && a < axles - 1)); if (a > 0 && a < axles - 1) { w = UnityEngine.Object.Instantiate(w.gameObject, root).GetComponent<CarWheel>(); w.name = "Wheel (" + i + ")"; v.disableOnDeath = v.disableOnDeath.Concat(new[] { w.gameObject }).ToArray(); } wheelOf[i] = w;
+            }
+            for (int i = 0; i < axles * 2; i++)
+            {
+                var w = wheelOf[i]; bool left = i < axles; string side = left ? "L" : "R"; var z = s.WheelAt(i); w.suspensionAcceleration *= 2f / axles; w.wheelRadius = s.WheelR; w.transform.localPosition = new Vector3(z.X, -s.Under + Rest * (w.suspensionHeight + s.WheelR) - w.suspensionHeight, z.Z);
+                foreach (var n in new[] { "wheel", "hub" }) { var r = Hang(s, n + side, w.wheelModel, Vector3.zero, n + i); r.transform.rotation = Quaternion.identity; near.Add(r); }
+            }
+
+            // ---- seats: driver, gunner, the others. The game's jeep has two more in the back, switched off.
+            var seats = v.seats.Where(x => x != (gun ? v.seats[1] : null)).ToList(); foreach (var n in new[] { "Back Seat", "Back Seat 2" }) { var t = root.Find(n); var x = t != null ? t.GetComponent<Seat>() : null; if (x != null && !seats.Contains(x)) seats.Add(x); }
+            while (seats.Count < s.Seats.Length) { var x = UnityEngine.Object.Instantiate(seats[seats.Count - 1].gameObject, root).GetComponent<Seat>(); x.name = "Seat " + seats.Count; seats.Add(x); }
+            for (int i = 0; i < seats.Count; i++)
+            {
+                bool used = i < s.Seats.Length; seats[i].gameObject.SetActive(used); if (!used) continue; var x = seats[i]; var p = s.Seats[i]; x.transform.position = at(p); x.transform.rotation = Quaternion.Euler(0f, s.SeatTurn != null ? s.SeatTurn[i] : 0f, 0f); x.exitOffset = Quaternion.Inverse(x.transform.rotation) * new Vector3((p.X < 0f ? -1f : 1f) * (s.Wide / 2f + .6f - Mathf.Abs(p.X)), 0f, 0f);
+                if (s.Cabin) { x.enclosed = true; x.enclosedDamagedByDirectFire = true; x.soundMuffle = Seat.SoundMuffle.Off; }
+                var door = x.GetComponent<BoxCollider>(); if (door != null) { door.center = new Vector3(p.X < 0f ? -.3f : .3f, .18f, .05f); door.size = new Vector3(1.1f, 1.6f, .9f); }
+            }
+            var list = seats.Take(s.Seats.Length).ToList(); if (gun) list.Insert(1, v.seats[1]); v.seats = list; var wheel = root.Find("Steering_Wheel"); if (wheel != null) wheel.position = at(s.Steering);
+
+            // ---- the gun and who stands at it
+            if (gun)
+            {
+                var seat = v.seats[1]; foreach (var m in seat.GetComponents<MonoBehaviour>()) if (m != null && !(m is Seat)) UnityEngine.Object.DestroyImmediate(m);      // it followed the game's gun; ours carries it along
+                var eyes = seat.camera; var idle = Mounts.Find(turret.transform, "Camera Idle"); var aim = Mounts.Find(turret.transform, "Camera Aim"); var rig = eyes != null ? eyes.transform.parent : null; seat.camera = null;      // the game moves its camera between those two places: we move the places
+                RoofGun(s, v, turret, root, at, null, s.Ring); seat.camera = eyes; seat.exitOffset = new Vector3(s.Wide / 2f + .6f, 0f, 0f); turret.clampX.enabled = s.Aside > 0f; turret.clampX.min = -s.Aside; turret.clampX.max = s.Aside; turret.clampY.min = -s.GunUp; turret.clampY.max = s.GunDown;
+                var use = seat.GetComponent<BoxCollider>(); if (use != null) { use.center = new Vector3(0f, .9f, 0f); use.size = new Vector3(1f, 1.8f, .9f); }
+                var mount = MountSpec.All.First(x => x.Id == s.RoofGunMount); var hold = Mounts.Find(turret.pitchTransform, Mounts.Hold); var eye = hold.TransformPoint(new Vector3(0f, mount.SightY, mount.EyeZ));
+                if (aim != null) { aim.SetParent(turret.pitchTransform, false); aim.position = eye; aim.rotation = Quaternion.identity; }
+                if (idle != null) { foreach (var m in idle.GetComponents<MonoBehaviour>()) UnityEngine.Object.DestroyImmediate(m); idle.SetParent(turret.pitchTransform, false); idle.position = eye + new Vector3(0f, s.EyeUp, -.06f); idle.rotation = Quaternion.identity; }
+                if (rig != null) { rig.position = idle != null ? idle.position : eye; rig.rotation = Quaternion.identity; }
+
+                top = Empty("turret", turret.bearingTransform, Vector3.zero); top.position = new Vector3(at(s.Ring).x, -s.Under, at(s.Ring).z); near.Add(Hang(s, "turret", top, Vector3.zero)); far.Add(Hang(s, "far_turret", top, Vector3.zero)); var port = Hang(s, "port", top, Vector3.zero); if (port != null && clear != null) port.sharedMaterial = clear; near.Add(port);
+            }
+            var lod = go.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.055f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) }); lod.localReferencePoint = new Vector3(0f, .4f, 0f); lod.size = 5f;
+
+            // ---- what a shot and the world meet
+            foreach (var b in s.Boxes) { if (b.On != VehicleOn.Hull && top == null) continue; var c = Box(b.Name, b.On == VehicleOn.Hull ? body : top, b.X0, b.X1, b.Y0, b.Y1, b.Z0, b.Z1, slip, b.Pass); if (b.Tilt != 0f) c.transform.localRotation = Quaternion.Euler(b.Tilt, 0f, 0f); }
+
+            // Smoke over the engine; the jeep never burns, so the fire is the tank's.
+            if (v.smokeParticles != null) v.smokeParticles.transform.position = at(s.Smoke); var tank = all_(VehicleSpawner.VehicleSpawnType.Tank); if (v.fireParticles == null && tank != null && tank.fireParticles != null)
+            {
+                var f = UnityEngine.Object.Instantiate(tank.fireParticles.gameObject, root); f.name = "Reloaded fire"; f.transform.position = at(s.Smoke); f.transform.localScale = tank.fireParticles.transform.localScale * .6f; v.fireParticles = f.GetComponent<ParticleSystem>();
+            }
+            go.AddComponent<OwnCar>().Id = s.Id;
+            Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
+        }
+        const float Rest = .902f;      // how much of a spring and its wheel is left under the car's weight: 9.81 over four springs of 25
+        static Vehicle all_(VehicleSpawner.VehicleSpawnType type) { var go = ActorManager.instance.defaultVehiclePrefabs[(int)type]; return go != null ? go.GetComponent<Vehicle>() : null; }
+    }
+
+    // Lives on each car: its wheels, glass, fuel and fire.
+    internal class OwnCar : OwnParts
+    {
+        CarWheel[] springs; GameObject[] wheels; GameObject spare; Transform turn; Projectile last; float lastAt = -1f; GameObject shatter;
+
+        void Awake()
+        {
+            Start_(); int n = State.Wheel.Length; springs = new CarWheel[n]; wheels = new GameObject[n]; foreach (var w in GetComponentsInChildren<CarWheel>(true)) for (int i = 0; i < n; i++) { var t = Mounts.Find(w.transform, "Reloaded wheel" + i); if (t != null) { springs[i] = w; wheels[i] = t.gameObject; } }
+            var x = body.Find("Reloaded spare"); spare = x != null ? x.gameObject : null; x = transform.Find("Windshield Shatter Effect"); shatter = x != null ? x.gameObject : null; if (s.RoofGunMount != null) turn = ((MountedStabilizedTurret)v.seats[1].weapons[0]).bearingTransform;
+        }
+        void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
+
+        internal override float TurretYaw { get { return turn != null ? Mathf.DeltaAngle(0f, turn.localEulerAngles.y) : 0f; } }
+        VehicleBox BoxOf(Collider c) { foreach (var b in s.Boxes) if (c.name.Length == b.Name.Length + 9 && c.name.EndsWith(b.Name)) return b; return null; }
+
+        // ---------- hits ----------
+        // A bullet at one of its boxes: true = it goes on through it.
+        internal bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
+        {
+            if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
+            bool first = !(ReferenceEquals(last, p) && Time.time - lastAt < .2f); var info = InfoOf(p, hit, way); if (b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info); if (!first) return true;
+            Count(p, hit, way, kind, info);
+            if (v.IsDamagedByRating(p.armorDamage)) { frame = Time.frameCount; v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Projectile, p.killCredit, p.sourceWeapon) { healthDamage = p.Damage() * v.GetDamageMultiplier(p.armorDamage), point = hit.point, direction = way }); }
+            return true;
+        }
+
+        // The game is about to let it burst or stop here.
+        internal override void Shot(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
+        {
+            if (dead || v.dead) return; frame = Time.frameCount; times = 1f; bool small = kind <= VehicleShot.Heavy; if (small && ReferenceEquals(last, p) && Time.time - lastAt < .2f) { times = 0f; return; }      // counted where it came in
+            var b = BoxOf(hit.collider); if (small && (b == null || b.Thin > 0 || !b.Pass || b.On != VehicleOn.Hull)) return;      // the metal stopped it; only the engine and the wheels are open to it
+            var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info); if (b != null && b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info);
+        }
+
+        void Count(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind, DamageInfo info)
+        {
+            last = p; lastAt = Time.time; var h = s.Meet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), TurretYaw, kind); times = h.Times;
+            if (kind >= VehicleShot.Heavy) Plugin.Log.LogInfo("[Vehicles] " + v.name + " hit by a " + kind.ToString().ToLowerInvariant() + ", " + hit.collider.name.Replace("Reloaded ", "") + ", damage x" + h.Times + (h.Parts.Count > 0 ? ", " + string.Join(" and ", h.Parts.Select(x => x.ToString()).ToArray()) : ""));
+            foreach (var part in h.Parts) { if (v.dead) return; if (VehicleSpec.IsMan(part)) Man(part, info); else Break(part, State.Wear(part, kind, Time.time), info); }
+        }
+
+        internal override void Damaged(ref DamageInfo info)
+        {
+            if (dead || v.dead) return; bool now = frame == Time.frameCount;
+            if (info.type == DamageInfo.DamageSourceType.Projectile) { if (now) info.healthDamage *= times; return; }
+            bool mine = info.type == DamageInfo.DamageSourceType.StickyExplosive; if (!mine && (info.type != DamageInfo.DamageSourceType.Explosion || now || info.healthDamage < 100f)) return;
+            var wheel = s.WheelNear(P(body.InverseTransformPoint(OwnVehicles.LastExplosion)), mine ? 3f : .6f); if (wheel != VehiclePart.None) Break(wheel, State.Wear(wheel, VehicleShot.Shell, Time.time), info);
+        }
+
+        // A shell went through where somebody sits.
+        void Man(VehiclePart part, DamageInfo info) { int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied()) return; Tell(part == VehiclePart.Driver ? "Driver hit" : part == VehiclePart.Gunner ? "Gunner hit" : "Passenger hit", info, "Your car: "); Kill(v.seats[i], info); }
+
+        void Crack(int i, Collider pane, DamageInfo info)
+        {
+            pane.enabled = false; if (i >= State.Glass.Length || State.Glass[i]) return; State.Glass[i] = true; body.Find("Reloaded pane" + i).GetComponent<MeshFilter>().sharedMesh = OwnVehicles.Piece(s, "glass" + i + "x"); Plugin.Log.LogInfo("[Vehicles] " + v.name + ": windshield broken");
+            if (shatter != null) { shatter.SetActive(false); shatter.transform.position = pane.transform.position; shatter.SetActive(true); }
+        }
+
+        void Break(VehiclePart part, string say, DamageInfo info)
+        {
+            if (say == null) return; Tell(say, info, "Your car: "); if (VehicleSpec.IsWheel(part)) { Off_(part - VehiclePart.Wheel0); return; }
+            if (part == VehiclePart.Engine) { body.Find("Reloaded grilles").gameObject.SetActive(false); body.Find("Reloaded grilles_burnt").gameObject.SetActive(true); }
+            if (State.Fire && v.fireParticles != null) { var p = part == VehiclePart.Engine ? s.Smoke : s.AmmoFire; v.fireParticles.transform.position = body.TransformPoint(OwnVehicles.V(p)); } Light(info);
+        }
+
+        // The wheel flies off and the car stands on what is left: the game's spring reaches down only as far as that.
+        void Off_(int i)
+        {
+            var w = wheels[i]; if (w == null) return; w.SetActive(false); springs[i].wheelRadius = s.HubR; Ground(i, false);
+            FlyingPart.Throw(w.GetComponent<MeshFilter>().sharedMesh, GunKit.LoosePaint(s.Model), w.transform, v.Velocity() + body.right * (i < s.Axles.Length ? -1f : 1f) * UnityEngine.Random.Range(2f, 4f) + Vector3.up * UnityEngine.Random.Range(2f, 4f));
+        }
+        void Ground(int i, bool on) { var t = body.Find("Reloaded wheel box" + i); if (t != null) t.GetComponent<Collider>().enabled = on; }
+        protected override void Mended(VehiclePart p)
+        {
+            if (!VehicleSpec.IsWheel(p)) return; int i = p - VehiclePart.Wheel0; if (wheels[i] == null) return; wheels[i].SetActive(true); springs[i].wheelRadius = s.WheelR; Ground(i, true); if (spare != null) spare.SetActive(false);      // the first one is the spare
+        }
+
+        // ---------- each frame ----------
+        void Update()
+        {
+            if (dead || Time.deltaTime <= 0f) return;
+            try
+            {
+                if (v.dead) { if (!wreck) Wreck(); return; } float now = Time.time; Tend(v.HasDriver(), now - MechanicAt < 3f, Stands, now); if (v.dead) return;
+                float go = State.Drives(now) ? State.Pace : 0f; bool steers = !State.Wheel[0] && !State.Wheel[s.Axles.Length]; Drive(go, steers ? 1f : .5f); Smoke();
+            }
+            catch (Exception e) { Off(e); }
+        }
+
+        // A bare hub drags: it pulls to that side and slows down. With half the wheels gone it is stuck; without an engine it rolls out.
+        void FixedUpdate()
+        {
+            if (dead || v == null || v.dead || v.rigidbody == null) return; int off = State.WheelsOff, n = s.Axles.Length; if (off == 0 && !State.Engine) return; var w = v.rigidbody.velocity; w.y = 0f; v.rigidbody.AddForce(-w * (off == 0 ? .3f : State.Pace <= 0f ? 2.5f : 2f * off / (n * 2)), ForceMode.Acceleration);
+            if (off == 1) { bool left = Array.IndexOf(State.Wheel, true) < n; v.rigidbody.AddRelativeTorque(0f, (left ? -1f : 1f) * Mathf.Clamp(v.LocalVelocity().z, -6f, 6f) * .12f, 0f, ForceMode.Acceleration); }
+        }
+
+        // Burnt out: dark, on its hubs (the game takes the wheels away).
+        void Wreck()
+        {
+            Sooty(); for (int i = 0; i < State.Wheel.Length; i++)
+            {
+                var at = OwnVehicles.V(s.WheelAt(i)); var r = OwnVehicles.Hang(s, i < s.Axles.Length ? "hubL" : "hubR", body, at, "burnt hub" + i); if (r != null) r.sharedMaterial = OwnVehicles.Burnt(s);
+                var g = OwnVehicles.Empty("hub box" + i, body, at); var c = g.gameObject.AddComponent<SphereCollider>(); c.radius = s.HubR;
+            }
+        }
+    }
+}

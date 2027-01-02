@@ -214,7 +214,7 @@ namespace RavenfieldController
             foreach (var slot in slots)
                 foreach (var info in team.vehicleSlot[slot].All())
                 {
-                    var v = info.prefab != null ? info.prefab.GetComponent<Vehicle>() : null;
+                    var v = info.prefab != null ? OwnVehicles.Ours(info.prefab, so.defendingTeam).GetComponent<Vehicle>() : null;      // our own car instead of the game's
                     if (v == null || v.isTurret || v.IsAircraft() || v.IsWatercraft() || v.seats == null || v.seats.Any(x => x == null)) continue;
                     prefabs.Add(v);
                     facts.Add(new So08Vehicle { Name = info.name, Slot = slot.ToString(), Armored = v.armorDamagedBy == Vehicle.ArmorRating.AntiTank, Seats = v.seats.Count, Armed = v.seats.Any(x => x.HasAnyMountedWeapons()) });

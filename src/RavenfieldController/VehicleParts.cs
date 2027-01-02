@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum VehiclePart { None, TrackL, TrackR, Engine, Gun, Ammo, Driver, Gunner, Commander, Loader, Window }
+    internal enum VehiclePart { None, TrackL, TrackR, Engine, Gun, Ammo, Driver, Gunner, Commander, Loader, Window, Fuel, Wheel0, Wheel1, Wheel2, Wheel3, Wheel4, Wheel5, Wheel6, Wheel7, Passenger1, Passenger2, Passenger3, Passenger4, Passenger5, Passenger6, Passenger7, Passenger8, Passenger9, Passenger10, Passenger11 }      // from Fuel on: only on cars, VehicleCars.cs
     internal enum VehicleSide { Front, Side, Back, Roof }
     // What hit it: a rifle's bullet, a .50 caliber, a shaped charge (rockets, missiles), a tank's shell.
     internal enum VehicleShot { Bullet, Heavy, Rocket, Shell }
@@ -54,14 +54,14 @@ namespace RavenfieldController
     internal enum VehicleOn { Hull, Turret, Gun }
     internal sealed class VehicleBox
     {
-        public string Name; public VehicleOn On; public float X0, X1, Y0, Y1, Z0, Z1, Tilt; public bool Pass;      // on the gun: from its pivot; else from the ground
-        public VehicleBox(string name, VehicleOn on, float x0, float x1, float y0, float y1, float z0, float z1, bool pass = false, float tilt = 0f) { Name = name; On = on; X0 = x0; X1 = x1; Y0 = y0; Y1 = y1; Z0 = z0; Z1 = z1; Pass = pass; Tilt = tilt; }
+        public string Name; public VehicleOn On; public float X0, X1, Y0, Y1, Z0, Z1, Tilt; public bool Pass; public int Thin;      // Thin, on cars: 1 = a .50 goes through, 2 = any bullet. On the gun: from its pivot; else from the ground
+        public VehicleBox(string name, VehicleOn on, float x0, float x1, float y0, float y1, float z0, float z1, bool pass = false, float tilt = 0f, int thin = 0) { Name = name; On = on; X0 = x0; X1 = x1; Y0 = y0; Y1 = y1; Z0 = z0; Z1 = z1; Pass = pass; Tilt = tilt; Thin = thin; }
     }
 
     // One of the driver's windows: middle and the way it looks.
     internal struct VehicleWindow { public P3 At, Out; public VehicleWindow(P3 at, P3 look) { At = at; Out = look.Unit; } }
 
-    internal sealed class VehicleSpec
+    internal sealed partial class VehicleSpec
     {
         public string Id, Name, Model, GunName; public float Health = 4000f;
         // the look: where its pieces go
@@ -129,7 +129,7 @@ namespace RavenfieldController
         // From its boxes: where the drawing on screen puts a part. turret: from the ring.
         public bool Middle(VehiclePart part, out float x, out float z)
         {
-            x = z = 0f; foreach (var b in Zones) if (b.Part == part) { x = (b.X0 + b.X1) / 2f; z = (b.Z0 + b.Z1) / 2f - (b.Turns ? Ring.Z : 0f); return true; } return false;
+            x = z = 0f; if (Car && part == VehiclePart.Driver) { x = Seats[0].X; z = Seats[0].Z; return true; } if (Car && part == VehiclePart.Gunner && RoofGunMount != null) { x = RoofGunner.X; z = RoofGunner.Z - Ring.Z; return true; } foreach (var b in Zones) if (b.Part == part) { x = (b.X0 + b.X1) / 2f; z = (b.Z0 + b.Z1) / 2f - (b.Turns ? Ring.Z : 0f); return true; } return false;
         }
         static VehicleBox[] AbramsBoxes()
         {
@@ -185,25 +185,25 @@ namespace RavenfieldController
             TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
-        public static readonly VehicleSpec[] All = { Abrams, T72 };
+        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Humvee, Uaz }); } }      // not a field: the cars' file may be set up after this one
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 
     internal sealed class VehicleHit { public VehicleSide Side; public float Times = 1f; public int Window = -1; public readonly List<VehiclePart> Parts = new List<VehiclePart>(); }
 
     // What is left of one vehicle.
-    internal sealed class VehicleState
+    internal sealed partial class VehicleState
     {
-        public const float Swap = 10f, RepairSeconds = 20f, Quiet = 5f, FireSeconds = 20f, PutOut = 10f, FireHurts = 80f;      // it costs the tank 80 of its health a second while it burns
+        public const float Swap = 10f, RepairSeconds = 20f, Quiet = 5f, FireSeconds = 20f, PutOut = 10f;
         public readonly VehicleSpec Spec; public bool TrackL, TrackR, Engine, Fire, Gun, Ammo; public readonly bool[] Glass; public int Men; public float DriverAt, GunnerAt, Work, Hurt = -100f;      // true = broken, lost, burnt
-        public VehicleState(VehicleSpec s) { Spec = s; Glass = new bool[s.Windows.Length]; Men = s.Crew; DriverAt = GunnerAt = -1f; }
+        public VehicleState(VehicleSpec s) { Spec = s; Glass = new bool[Math.Max(s.Windows.Length, s.Panes)]; Wheel = new bool[s.Car ? s.Axles.Length * 2 : 0]; worn = new float[Wheel.Length]; Men = s.Crew; DriverAt = GunnerAt = -1f; }
 
         public bool Track { get { return TrackL || TrackR; } }
-        public bool Drives(float now) { return !Track && !Engine && Men > 0 && now >= DriverAt; }
+        public bool Drives(float now) { return !Track && (WheelsOff == 0 || WheelsOff * 2 < Wheel.Length) && !Engine && Men > 0 && now >= DriverAt; }
         // One man alone drives; the gun needs a second.
         public bool Shoots(float now) { return !Gun && !Ammo && Men > 1 && now >= GunnerAt; }
         public bool Aims(float now) { return Men > 1 && now >= GunnerAt; }
-        public bool Broken { get { return Track || Engine || Gun; } }
+        public bool Broken { get { return Track || WheelsOff > 0 || Engine || Gun; } }
 
         // Does it, and says what it was in a few words; null = nothing (there was nobody, or it was broken already).
         public string Break(VehiclePart p, float now, int window = -1)
@@ -212,8 +212,10 @@ namespace RavenfieldController
         }
         string Do(VehiclePart p, float now, int window)
         {
+            if (VehicleSpec.IsWheel(p)) { int w = p - VehiclePart.Wheel0; if (w >= Wheel.Length || Wheel[w]) return null; Wheel[w] = true; return WheelName(w) + " wheel off"; }
             switch (p)
             {
+                case VehiclePart.Fuel: if (Fire) return null; Fire = true; return "Fuel tank on fire";
                 case VehiclePart.TrackL: if (TrackL) return null; TrackL = true; return "Left track broken";
                 case VehiclePart.TrackR: if (TrackR) return null; TrackR = true; return "Right track broken";
                 case VehiclePart.Engine: if (!Engine) { Engine = true; return "Engine hit"; } if (Fire) return null; Fire = true; return "Engine on fire";
@@ -237,14 +239,15 @@ namespace RavenfieldController
         // The crew mends one thing after the other while it stands still and nobody has hit it for a moment; with a mechanic outside it takes half the time. Returns what is ready.
         public VehiclePart Mend(float dt, float now, bool stands, bool mechanic)
         {
-            if (Fire) { if (!stands || Men < 1 && !mechanic) Work = 0f; else if ((Work += dt) >= PutOut) { Work = 0f; Fire = false; return VehiclePart.Ammo; } return VehiclePart.None; }      // Ammo = the fire is out, see Ready
+            if (Fire) { if (!stands || Men < 1 && !mechanic) Work = 0f; else if ((Work += dt) >= PutOut) { Work = 0f; Fire = false; fuelWorn = 0f; return VehiclePart.Ammo; } return VehiclePart.None; }      // Ammo = the fire is out, see Ready
             if (!Broken || !stands || now - Hurt < Quiet || Men < 1 && !mechanic) { if (!stands) Work = 0f; return VehiclePart.None; }
             Work += mechanic ? dt * 2f : dt; if (Work < RepairSeconds) return VehiclePart.None; Work = 0f;
+            for (int i = 0; i < Wheel.Length; i++) if (Wheel[i]) { Wheel[i] = false; worn[i] = 0f; return VehiclePart.Wheel0 + i; }
             if (TrackL) { TrackL = false; return VehiclePart.TrackL; } if (TrackR) { TrackR = false; return VehiclePart.TrackR; }
-            if (Engine) { Engine = false; return VehiclePart.Engine; } Gun = false; return VehiclePart.Gun;
+            if (Engine) { Engine = false; engineWorn = 0f; return VehiclePart.Engine; } Gun = false; return VehiclePart.Gun;
         }
-        public static string Ready(VehiclePart p) { return p == VehiclePart.TrackL || p == VehiclePart.TrackR ? "Track repaired" : p == VehiclePart.Engine ? "Engine repaired" : p == VehiclePart.Gun ? "Main gun repaired" : p == VehiclePart.Ammo ? "Fire put out" : null; }
-        VehiclePart Next { get { return TrackL ? VehiclePart.TrackL : TrackR ? VehiclePart.TrackR : Engine ? VehiclePart.Engine : Gun ? VehiclePart.Gun : VehiclePart.None; } }
+        public static string Ready(VehiclePart p) { return VehicleSpec.IsWheel(p) ? "Wheel back on" : p == VehiclePart.TrackL || p == VehiclePart.TrackR ? "Track repaired" : p == VehiclePart.Engine ? "Engine repaired" : p == VehiclePart.Gun ? "Main gun repaired" : p == VehiclePart.Ammo ? "Fire put out" : null; }
+        VehiclePart Next { get { return WheelsOff > 0 ? VehiclePart.Wheel0 : TrackL ? VehiclePart.TrackL : TrackR ? VehiclePart.TrackR : Engine ? VehiclePart.Engine : Gun ? VehiclePart.Gun : VehiclePart.None; } }
 
         // The one line under the outline: what holds you up and for how long. Empty = all well.
         public string Line(float now, bool stands)
@@ -252,7 +255,7 @@ namespace RavenfieldController
             if (Fire) return stands ? "On fire, putting it out " + Left(PutOut) : "On fire, stop to put it out";
             if (Men > 0 && now < DriverAt) return "New driver in " + Seconds(DriverAt - now);
             if (Men > 1 && now < GunnerAt) return "New gunner in " + Seconds(GunnerAt - now);
-            var n = Next; if (n != VehiclePart.None) { string what = n == VehiclePart.Engine ? "Engine" : n == VehiclePart.Gun ? "Main gun" : "Track"; return what + (stands ? ", repair " + Left(RepairSeconds) : ", stop to repair"); }
+            var n = Next; if (n != VehiclePart.None) { string what = n == VehiclePart.Wheel0 ? "Wheel off" : n == VehiclePart.Engine ? "Engine" : n == VehiclePart.Gun ? "Main gun" : "Track"; return what + (stands ? ", repair " + Left(RepairSeconds) : ", stop to repair"); }
             return Ammo ? "No ammunition left" : Men == 1 ? "Nobody left to fire the gun" : "";
         }
         string Left(float of) { return Seconds(of - Work); }

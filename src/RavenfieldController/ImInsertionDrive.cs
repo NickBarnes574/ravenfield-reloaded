@@ -37,7 +37,7 @@ namespace RavenfieldController
             foreach (var slot in new[] { VehicleSpawner.VehicleSpawnType.Jeep, VehicleSpawner.VehicleSpawnType.JeepMachineGun, VehicleSpawner.VehicleSpawnType.Apc })
                 foreach (var info in team.vehicleSlot[slot].All())
                 {
-                    var v = info != null && info.prefab != null ? info.prefab.GetComponent<Vehicle>() : null;
+                    var v = info != null && info.prefab != null ? OwnVehicles.Ours(info.prefab, so.attackingTeam).GetComponent<Vehicle>() : null;      // our own car instead of the game's
                     if (v == null || v.isTurret || v.IsAircraft() || v.IsWatercraft() || v.seats == null || v.seats.Count < 2 || v.seats.Any(s => s == null) || found.Contains(v)) continue;
                     found.Add(v);
                 }

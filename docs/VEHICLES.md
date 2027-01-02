@@ -1,6 +1,6 @@
 # Our own vehicles
 
-Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy (look and weak spots approved the same day). This page is also the recipe for the next ones.
+Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day). This page is also the recipe for the next ones.
 
 **Status: Implemented, Built, Automated-test verified (rules, model file). UNTESTED IN GAME.**
 
@@ -8,14 +8,19 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | --- | --- |
 | `VehicleParts.cs` | pure: what a shot meets, what that breaks, crew, repairs, and every number and measure of a vehicle (`VehicleSpec`). `tests/VehiclePartsTests.cs` |
 | `OwnVehicles.cs` | `OwnVehicles`: copies the game's tank once and puts our look, boxes and numbers on it. `OwnTank`, on each of them: hits, crew, repairs, tracks, wreck |
+| `VehicleCars.cs` | pure: what cars have and tanks don't (wheels, fuel, thin metal, seats), and the numbers of each car |
+| `OwnCars.cs` | the same for cars as `OwnVehicles.cs` for tanks, on the game's jeep. `OwnCar`, on each of them: wheels, glass, fire, wreck. What tanks and cars share (repairs, fire, messages) is `OwnParts` in `OwnVehicles.cs` |
 | `VehicleOutline.cs` | the small drawing beside the vehicle panel, and the line that says what holds you up |
 | `assets/weapons/abrams.bin` | the model. `expabrams.py` from `abramsgame.py` and `abrams.py` (project files, docs/vehicles/source), then `fixfaces.py` |
 | `assets/weapons/t72.bin` | the T-72. `expt72.py` from `t72.py`, same folder, then `fixfaces.py` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `GUNLAB=vehicle-t72` (`vehicle-<Id>` for the next ones) |
+| `assets/weapons/humvee.bin`, `uaz.bin` | `expcar.py humvee` or `uaz` on `car.py`, same folder, then `fixcar.py` |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-humvee`, `-uaz` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
 Only on our own maps, in single player, with our guns on. For your side, whatever asks for the game's RHINO gets the Abrams: map spawners, the vehicle spawner, vehicle drops. For the enemy's side a map spawner for tanks gets the T-72. A map can ask for one by name: `OwnVehicles.Named("abrams")` or `("t72")`, like `Mounts.Named`. Mountain Base does not place a tank yet, and no Spec Ops event (convoy, flares, encounters) calls one, so the T-72 does not turn up there by itself. Everywhere else, and in co-op, the game's tank stays.
+
+The Humvee and the UAZ take the place of the game's jeep with a machine gun (RAZORBACK, `JeepMachineGun`) in the same way, and also in the enemy's convoys and vehicle support and when your squad drives in. The game's jeep without a gun stays until we have our own.
 
 ## What a hit does
 
@@ -42,9 +47,22 @@ Same rules, three differences, each one shown to Nick in pictures first:
 
 The gun on the roof is our DShK; the real one has an NSVT. The model file also holds the armor bricks (`era_hull`, `turret_era`), which Nick left off ("plain as in the big picture"); nothing uses them yet.
 
+## Cars
+
+The Humvee (five people, M2 in a ring with plates) and the UAZ (three people, DShK on a post, no roof). All numbers are our choices.
+
+- **Bullets go through thin metal** and on along their way, so the game itself hits whoever sits there. Each box says what it lets through (`Thin`): a .50 goes through the Humvee's body, a rifle does not; the side windows are open. A rifle goes through the UAZ's doors. The Humvee's plates stop both.
+- **Windshield:** two panes of glass. The first round breaks one and flies on.
+- **Wheels:** 8 rifle bullets, 2 of a .50, or a rocket, a blast of 100 or more close by, or a mine. The wheel flies off and the car stands on its hub. One of four gone: half the power, and it pulls to that side. Half of them gone: it lies there. The first one put back is the spare.
+- **Engine, in front:** 16 rifle bullets through the grille or 4 of a .50 stop it, as many again light it. A hit there costs half as much health again.
+- **Fuel:** 10 rifle bullets or 3 of a .50 light it. The UAZ carries it on both sides under the seats, the Humvee low in the back.
+- **Fire** costs 50 health a second; the driver or a mechanic has it out after 10 s standing still, otherwise the car goes up.
+- **People** are the ones really sitting there, nobody is replaced. A rocket or a shell kills who it finds behind the place it hits. Blasts outside don't hurt those inside the Humvee.
+- Repairs as in the tanks.
+
 ## On screen
 
-The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. Breaking something, or having it broken, also gives a short message.
+The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
 
 ## A new tank
 
@@ -54,10 +72,20 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 4. Its side and kind in `OwnVehicles.For`. Look up which prefab the game gives that side: only the RHINO is known to us.
 5. `./tests/run.sh` tells what is missing. Then `GUNLAB=vehicle-<Id>`.
 
+## A new car
+
+1. Model: same space, zero midway between front and rear axle (any place will do for more than two, `Axles` has the numbers). Pieces: `hull` (doors, seats and steering wheel in it), `grilles`, `grilles_burnt`, `glass0`, `glass1` (left, right) and broken `glass0x`, `glass1x`, `wheelL`, `wheelR`, `hubL`, `hubR` (zero in the hub, outer side away from the car), `far_hull` with the wheels in it. If there are any: `turret` (turns with the gun: y from the ground, x and z from `Ring`), `port` (glass in it), `far_turret`, `spare`, and others by name in `Extras`. Under 20,000 triangles near, 1,000 far.
+2. A `VehicleSpec` with `Car = true` in `VehicleCars.cs`, and into `All`. `Axles` front to rear (two to four), `Steered` how many of them steer, `Seats` driver first and without the gunner, `SeatTurn` for benches, `Cabin` for people behind armor, `RoofGunMount = null` for a car without a gun (it is made from the game's plain jeep).
+3. Wheels are numbered left from front to rear, then right. Boxes need these names: `wheel box0`..., `glass0`..., `engine box` (`Pass`, and only the glass thin). `binlookcar.py <car> box` draws them over the model.
+4. Its side and kind in `OwnVehicles.For`, and the game's vehicle it replaces in `KindOf`.
+5. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>` (the list of cars is in `GunLab.cs`).
+
+More than two axles, more seats than the jeep's four and turned seats are written but no car uses them yet.
+
 ## Not there yet
 
-- Wheels do not move on their springs; the hull does.
-- Wheeled vehicles: wheels that come off, passengers, fuel.
+- A tank's wheels do not move on their springs; the hull does.
+- Our own jeep without a gun.
 - Co-op: needs the breaking sent to the others, so it keeps the game's tank.
 
 ## To check in the game
@@ -68,3 +96,4 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 - Every part in the lab's list, the messages, the drawing and its line, the repaired track.
 - The lid of the driver's hatch and his head, the lying track on a slope, the wreck.
 - Frame time with three of them in sight.
+- Cars: they stand on their wheels (the lab says 0.73 m), steer, don't tip over; hands on the steering wheel; nobody sticks through roof, doors or the steering wheel; the gunner's feet on the deck, his view over the gun and through the thick glass; clear glass from inside; a missing wheel sinks that corner; the soldiers drive on with three wheels.
