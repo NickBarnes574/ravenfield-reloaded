@@ -29,11 +29,19 @@ namespace RavenfieldController
         public VehicleHit Meet(P3 p, P3 d, float yaw, VehicleShot k)
         {
             d = d.Unit; var h = new VehicleHit { Side = SideOf(d), Window = -1 }; bool small = k <= VehicleShot.Heavy; float reach = small ? 3f : Depth(k); var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true);
-            var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
+            var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach && !(small && IsWheel(z.Part) && FromInside(z, p, d, at))) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
             met.Sort((a, b) => a.Key.CompareTo(b.Key));
             foreach (var m in met) { if (h.Parts.Count > 1) break; if (!h.Parts.Contains(m.Value)) h.Parts.Add(m.Value); if (small && (IsWheel(m.Value) || m.Value == VehiclePart.Engine || StopsHeavy)) break; }      // no bullet goes on through thick armor
             if (h.Parts.Contains(VehiclePart.Engine)) h.Times = 1.5f; return h;
         }
+        // A bullet that reaches a wheel from under the car: axles, springs and frame are in its way. So a burst that took one wheel off doesn't take the one across from it as well.
+        static bool FromInside(VehicleZone z, P3 p, P3 d, float at) { float x = p.X + d.X * at; return z.X0 > 0f ? d.X > 0f && x < z.X0 + .03f : z.X1 < 0f && d.X < 0f && x > z.X1 - .03f; }
+        // Under how high a roof a seat is, by the metal boxes over it; none = -1. And how much smaller somebody must be to fit: tall = from his hips to the top of his helmet.
+        public float RoofOver(P3 seat)
+        {
+            float low = -1f; foreach (var b in Boxes) if (b.On == VehicleOn.Hull && !b.Pass && !b.Name.StartsWith("cover") && b.Y0 > seat.Y + .6f && seat.X > b.X0 && seat.X < b.X1 && seat.Z > b.Z0 && seat.Z < b.Z1 && (low < 0f || b.Y0 < low)) low = b.Y0; return low;
+        }
+        public static float Shrink(float hips, float tall, float roof) { return Math.Max(.8f, Math.Min(1f, (roof - .01f - hips) / tall)); }
         public P3 WheelAt(int i) { int n = Axles.Length; return new P3(i < n ? -WheelX : WheelX, WheelY, Axles[i % n]); }
         // The wheel an explosion takes: the nearest one whose tire is within reach.
         public VehiclePart WheelNear(P3 p, float reach)
@@ -50,7 +58,7 @@ namespace RavenfieldController
             return new[]
             {
                 Zone(VehiclePart.Engine, -480, 480, 645, 1175, 880, 2120), Zone(VehiclePart.Fuel, -540, 540, 625, 945, -2300, -1900), Zone(VehiclePart.Gunner, -240, 240, 965, 2725, -690, -310, true),
-                Zone(VehiclePart.Driver, -900, -470, 805, 1695, -120, 420), Zone(VehiclePart.Passenger1, 470, 900, 805, 1695, -120, 420), Zone(VehiclePart.Passenger2, -900, -470, 805, 1695, -1000, -460), Zone(VehiclePart.Passenger3, 470, 900, 805, 1695, -1000, -460),
+                Zone(VehiclePart.Driver, -900, -470, 760, 1710, -120, 420), Zone(VehiclePart.Passenger1, 470, 900, 760, 1710, -120, 420), Zone(VehiclePart.Passenger2, -900, -470, 760, 1710, -1000, -460), Zone(VehiclePart.Passenger3, 470, 900, 760, 1710, -1000, -460),
                 Zone(VehiclePart.Wheel0, -1068, -750, 0, 940, 1181, 2121), Zone(VehiclePart.Wheel1, -1068, -750, 0, 940, -2121, -1181), Zone(VehiclePart.Wheel2, 750, 1068, 0, 940, 1181, 2121), Zone(VehiclePart.Wheel3, 750, 1068, 0, 940, -2121, -1181),
             };
         }
@@ -60,7 +68,7 @@ namespace RavenfieldController
             {
                 new VehicleBox("floor", h, -.74f, .74f, .56f, .78f, -2.35f, 2.1f, thin: 1), new VehicleBox("side L", h, -1.08f, -.95f, .5f, 1.25f, -1.12f, .98f, thin: 1), new VehicleBox("side R", h, .95f, 1.08f, .5f, 1.25f, -1.12f, .98f, thin: 1),
                 new VehicleBox("front post L", h, -1.06f, -.92f, 1.25f, 1.7f, .55f, .8f, thin: 1), new VehicleBox("front post R", h, .92f, 1.06f, 1.25f, 1.7f, .55f, .8f, thin: 1), new VehicleBox("middle post L", h, -1.06f, -.95f, 1.25f, 1.7f, -.34f, -.05f, thin: 1), new VehicleBox("middle post R", h, .95f, 1.06f, 1.25f, 1.7f, -.34f, -.05f, thin: 1),
-                new VehicleBox("rear post L", h, -1.06f, -.95f, 1.25f, 1.7f, -1.12f, -.85f, thin: 1), new VehicleBox("rear post R", h, .95f, 1.06f, 1.25f, 1.7f, -1.12f, -.85f, thin: 1), new VehicleBox("roof", h, -1.02f, 1.02f, 1.69f, 1.8f, -1.07f, .81f, thin: 1),
+                new VehicleBox("rear post L", h, -1.06f, -.95f, 1.25f, 1.7f, -1.12f, -.85f, thin: 1), new VehicleBox("rear post R", h, .95f, 1.06f, 1.25f, 1.7f, -1.12f, -.85f, thin: 1), new VehicleBox("roof", h, -1.02f, 1.02f, 1.735f, 1.84f, -1.07f, .81f, thin: 1),
                 new VehicleBox("hood", h, -1.06f, 1.06f, 1.04f, 1.17f, 1.25f, 2.11f, thin: 1), new VehicleBox("hood back", h, -1.06f, 1.06f, 1.04f, 1.26f, .8f, 1.25f, thin: 1), new VehicleBox("cowl", h, -1f, 1f, 1.2f, 1.33f, .76f, .85f, thin: 1), new VehicleBox("grille", h, -.58f, .58f, .76f, 1.07f, 2.11f, 2.22f, thin: 2),
                 new VehicleBox("fender L", h, -1.07f, -.74f, .84f, 1.05f, 2f, 2.11f, thin: 2), new VehicleBox("fender R", h, .74f, 1.07f, .84f, 1.05f, 2f, 2.11f, thin: 2), new VehicleBox("bumper", h, -.4f, .4f, .54f, .71f, 2.22f, 2.33f),
                 new VehicleBox("load", h, -1.07f, 1.07f, 1f, 1.4f, -2.38f, -1.12f, thin: 1), new VehicleBox("load low", h, -.56f, .56f, .78f, 1f, -2.38f, -1.12f, thin: 1), new VehicleBox("lid", h, -1f, 1f, 1.44f, 1.56f, -2.31f, -1.07f, tilt: -12.4f, thin: 1), new VehicleBox("rear bumper", h, -.74f, .74f, .56f, .71f, -2.5f, -2.38f),
@@ -73,7 +81,7 @@ namespace RavenfieldController
         {
             Id = "humvee", Name = "HUMVEE", Model = "humvee", Car = true, Under = .734f, Health = 1300f, FireHurts = 50f, Cabin = true, Crew = 5,
             WheelX = .909f, WheelY = .47f, Axles = new[] { 1.651f, -1.651f }, WheelR = .47f, HubR = .145f, Panes = 2, Windows = new VehicleWindow[0], Steering = new P3(-.69f, 1.165f, .56f),
-            Seats = new[] { new P3(-.69f, .815f, .09f), new P3(.69f, .815f, .09f), new P3(-.69f, .815f, -.79f), new P3(.69f, .815f, -.79f) },
+            Seats = new[] { new P3(-.69f, .77f, .09f), new P3(.69f, .77f, .09f), new P3(-.69f, .77f, -.79f), new P3(.69f, .77f, -.79f) },
             Ring = new P3(0f, 1.8f, -.19f), RoofGun = new P3(0f, 2.21f, .24f), RoofGunner = new P3(0f, .965f, -.51f), RoofGunMount = "m2", EyeUp = .05f,
             TurretY = 1.85f, Zones = HumveeZones(), Boxes = HumveeBoxes(), Wide = 2.16f, Long = 4.8f, Smoke = new P3(0f, 1.25f, 1.5f), AmmoFire = new P3(0f, 1f, -2.1f),
         };
@@ -162,7 +170,7 @@ namespace RavenfieldController
         {
             return new[]
             {
-                Zone(VehiclePart.Engine, -400, 400, 850, 1740, 1400, 2700), Zone(VehiclePart.Driver, -920, -460, 1685, 2585, 1600, 2060), Zone(VehiclePart.Fuel, 700, 1200, 640, 1120, 170, 1210), Zone(VehiclePart.Passenger1, 460, 920, 1685, 2585, 1600, 2060),
+                Zone(VehiclePart.Engine, -400, 400, 850, 1740, 1400, 2700), Zone(VehiclePart.Driver, -920, -460, 1580, 2590, 1600, 2060), Zone(VehiclePart.Fuel, 700, 1200, 640, 1120, 170, 1210), Zone(VehiclePart.Passenger1, 460, 920, 1580, 2590, 1600, 2060),
                 Zone(VehiclePart.Passenger2, -1130, -670, 1775, 2675, -145, 315), Zone(VehiclePart.Passenger3, -1130, -670, 1775, 2675, -795, -335), Zone(VehiclePart.Passenger4, -1130, -670, 1775, 2675, -1445, -985), Zone(VehiclePart.Passenger5, -1130, -670, 1775, 2675, -2095, -1635), Zone(VehiclePart.Passenger6, -1130, -670, 1775, 2675, -2745, -2285),
                 Zone(VehiclePart.Passenger7, 670, 1130, 1775, 2675, -145, 315), Zone(VehiclePart.Passenger8, 670, 1130, 1775, 2675, -795, -335), Zone(VehiclePart.Passenger9, 670, 1130, 1775, 2675, -1445, -985), Zone(VehiclePart.Passenger10, 670, 1130, 1775, 2675, -2095, -1635), Zone(VehiclePart.Passenger11, 670, 1130, 1775, 2675, -2745, -2285),
                 Zone(VehiclePart.Wheel0, -1158, -762, 0, 1180, 1360, 2540), Zone(VehiclePart.Wheel1, -1158, -762, 0, 1180, -2540, -1360), Zone(VehiclePart.Wheel2, 762, 1158, 0, 1180, 1360, 2540), Zone(VehiclePart.Wheel3, 762, 1158, 0, 1180, -2540, -1360),
@@ -185,9 +193,9 @@ namespace RavenfieldController
         {
             return new[]
             {
-                Zone(VehiclePart.Engine, -420, 420, 900, 1780, 1720, 3080), Zone(VehiclePart.Driver, -790, -330, 1620, 2520, 700, 1160), Zone(VehiclePart.Fuel, -1205, -715, 700, 1170, -470, 560), Zone(VehiclePart.Fuel, 760, 1180, 760, 1160, 20, 520), Zone(VehiclePart.Passenger1, 330, 790, 1620, 2520, 700, 1160),
-                Zone(VehiclePart.Passenger2, -1140, -680, 1785, 2685, -935, -475), Zone(VehiclePart.Passenger3, -1140, -680, 1785, 2685, -1585, -1125), Zone(VehiclePart.Passenger4, -1140, -680, 1785, 2685, -2235, -1775), Zone(VehiclePart.Passenger5, -1140, -680, 1785, 2685, -2885, -2425), Zone(VehiclePart.Passenger6, -1140, -680, 1785, 2685, -3535, -3075),
-                Zone(VehiclePart.Passenger7, 680, 1140, 1785, 2685, -935, -475), Zone(VehiclePart.Passenger8, 680, 1140, 1785, 2685, -1585, -1125), Zone(VehiclePart.Passenger9, 680, 1140, 1785, 2685, -2235, -1775), Zone(VehiclePart.Passenger10, 680, 1140, 1785, 2685, -2885, -2425), Zone(VehiclePart.Passenger11, 680, 1140, 1785, 2685, -3535, -3075),
+                Zone(VehiclePart.Engine, -420, 420, 900, 1780, 1720, 3080), Zone(VehiclePart.Driver, -790, -330, 1470, 2450, 700, 1160), Zone(VehiclePart.Fuel, -1205, -715, 700, 1170, -470, 560), Zone(VehiclePart.Fuel, 760, 1180, 760, 1160, 20, 520), Zone(VehiclePart.Passenger1, 330, 790, 1470, 2450, 700, 1160),
+                Zone(VehiclePart.Passenger2, -1140, -680, 1760, 2660, -935, -475), Zone(VehiclePart.Passenger3, -1140, -680, 1760, 2660, -1585, -1125), Zone(VehiclePart.Passenger4, -1140, -680, 1760, 2660, -2235, -1775), Zone(VehiclePart.Passenger5, -1140, -680, 1760, 2660, -2885, -2425), Zone(VehiclePart.Passenger6, -1140, -680, 1760, 2660, -3535, -3075),
+                Zone(VehiclePart.Passenger7, 680, 1140, 1760, 2660, -935, -475), Zone(VehiclePart.Passenger8, 680, 1140, 1760, 2660, -1585, -1125), Zone(VehiclePart.Passenger9, 680, 1140, 1760, 2660, -2235, -1775), Zone(VehiclePart.Passenger10, 680, 1140, 1760, 2660, -2885, -2425), Zone(VehiclePart.Passenger11, 680, 1140, 1760, 2660, -3535, -3075),
                 Zone(VehiclePart.Wheel0, -1188, -812, 0, 1260, 1482, 2742), Zone(VehiclePart.Wheel1, -1188, -812, 0, 1260, -2043, -783), Zone(VehiclePart.Wheel2, -1188, -812, 0, 1260, -3443, -2183), Zone(VehiclePart.Wheel3, 812, 1188, 0, 1260, 1482, 2742), Zone(VehiclePart.Wheel4, 812, 1188, 0, 1260, -2043, -783), Zone(VehiclePart.Wheel5, 812, 1188, 0, 1260, -3443, -2183),
             };
         }
@@ -213,13 +221,13 @@ namespace RavenfieldController
         {
             Id = "lmtv", Name = "LMTV", Model = "lmtv", Car = true, Under = .734f, Health = 1500f, FireHurts = 60f, Crew = 12, Cover = true, Pull = .75f, Turning = .8f,
             WheelX = .96f, WheelY = .59f, Axles = new[] { 1.95f, -1.95f }, WheelR = .59f, HubR = .215f, Panes = 3, Windows = new VehicleWindow[0], Steering = new P3(-.69f, 2.08f, 2.29f),
-            Seats = Benches(.69f, 1.725f, 1.83f, .9f, 1.815f, .085f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = LmtvZones(), Boxes = LmtvBoxes(), Wide = 2.44f, Long = 6.6f, Smoke = new P3(0f, 1.45f, 3.25f), AmmoFire = new P3(.95f, 1.1f, .7f),
+            Seats = Benches(.69f, 1.62f, 1.83f, .9f, 1.815f, .085f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = LmtvZones(), Boxes = LmtvBoxes(), Wide = 2.44f, Long = 6.6f, Smoke = new P3(0f, 1.45f, 3.25f), AmmoFire = new P3(.95f, 1.1f, .7f),
         };
         public static readonly VehicleSpec Ural = new VehicleSpec
         {
             Id = "ural", Name = "URAL-4320", Model = "ural", Car = true, Under = .734f, Health = 1500f, FireHurts = 60f, Crew = 12, Cover = true, Pull = .7f, Turning = .8f,
             WheelX = 1f, WheelY = .63f, Axles = new[] { 2.112f, -1.413f, -2.813f }, Carry = new[] { 1.5f, .75f, .75f }, WheelR = .63f, HubR = .225f, Panes = 3, Windows = new VehicleWindow[0], Steering = new P3(-.56f, 2f, 1.29f),
-            Seats = Benches(.56f, 1.66f, .93f, .91f, 1.825f, -.705f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = UralZones(), Boxes = UralBoxes(), Wide = 2.5f, Long = 7.37f, Smoke = new P3(0f, 1.95f, 2.5f), AmmoFire = new P3(-.96f, 1.1f, .05f),
+            Seats = Benches(.56f, 1.51f, .93f, .91f, 1.77f, -.705f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = UralZones(), Boxes = UralBoxes(), Wide = 2.5f, Long = 7.37f, Smoke = new P3(0f, 1.95f, 2.5f), AmmoFire = new P3(-.96f, 1.1f, .05f),
         };
     }
 
