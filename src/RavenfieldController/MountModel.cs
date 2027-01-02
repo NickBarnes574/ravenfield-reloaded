@@ -15,6 +15,9 @@ namespace RavenfieldController
         public float Bore = .09f;                                  // the bore over the axis
         public float Muzzle;                                       // z of the end of the barrel
         public float GripX, GripY, GripZ;                          // middle of the right grip, the left one mirrors it
+        public bool Flat;                                          // the grips lie sideways instead of standing: thumbs towards the trigger between them
+        public bool Mirror;                                        // fed from the right: the can goes off that way and the hands change their work. LatchX and KnobX are then given for the other side
+        public float SightX;                                       // a sight beside the gun
         public float SightY, EyeZ;                                 // line of sight, and where the eye sits behind it
         public float HingeY, HingeZ;                               // the cover's hinge: its model has its zero there
         public float LatchZ = -.44f, BoxZ = -.05f;                 // where the left hand goes in the reload: the cover's latch, behind the hinge; the back of the can
@@ -83,6 +86,17 @@ namespace RavenfieldController
             Rocket = new GunRocket { Direct = 180f, Blast = 120f, BlastRange = 5f, Zero = 200f, Kill = 3f, End = 7f },
             Shots = new GunShots { Damage = 180f, Balance = 300f, Push = 350f, Speed = 230f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 350f, Auto = true, Reach = 600f, Rounds = 48, Spare = -2, Reload = 7f, Hard = true },
         };
+        // The enemy's answer to it, for a place a map asks for by name: the DShK stays his first. 30 mm grenades, weaker and slower ones, and after five seconds the drum is empty: the moment to move.
+        // The marks in its sight are for 200 to 600 m. The real one fires 350 to 400 a minute, 185 m/s, 29 rounds.
+        public static readonly MountSpec Ags17 = new MountSpec
+        {
+            Id = "ags17", Name = "AGS-17", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "ags17", Bore = .115f, Flat = true, Mirror = true,
+            Muzzle = .47f, GripX = .092f, GripY = -.062f, GripZ = -.385f, SightX = -.096f, SightY = .1f, EyeZ = -.482f, HingeY = .05f, HingeZ = .152f, LatchX = .05f, LatchY = .035f, LatchZ = -.28f, BoxZ = -.065f,
+            KnobX = -.05f, KnobY = .028f, KnobZ = -.53f, Kickback = .008f, CaseX = 0f, CaseY = -.1f, CaseZ = .03f, HeatShot = .02f, HeatLost = .2f, Up = 35f, Down = 20f, AimFov = 24f,
+            RocketFrom = "Thumper", Fires = "grenade", Reload = new MountReload { Draw = .12f },      // the gunner stands close behind it
+            Rocket = new GunRocket { Direct = 130f, Blast = 90f, BlastRange = 4.5f, Zero = 200f, Kill = 2.4f, End = 6f },
+            Shots = new GunShots { Damage = 130f, Balance = 250f, Push = 280f, Speed = 185f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 360f, Auto = true, Reach = 500f, Rounds = 29, Spare = -2, Reload = 7f, Hard = true },
+        };
         // Anti-air guns. Their shells burst beside an aircraft by themselves, as the game's (ProximityFuzeProjectile), but much nearer to it: 6 m instead of 20. More of them, each one weaker.
         // The enemy's: two barrels that take turns, strong shells, but after 9 s both boxes are empty. The real one fires up to 2,000 a minute.
         public static readonly MountSpec Zu23 = new MountSpec
@@ -99,7 +113,7 @@ namespace RavenfieldController
             Shots = new GunShots { Damage = 25f, Balance = 80f, Push = 80f, Speed = 1030f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 1200f, Auto = true, Reach = 600f, Rounds = 300, Spare = -2, Reload = 9f, Hard = true },
             Flak = new MountFlak { Axis = 1.15f, AxisZ = .42f, Barrels = 1, Spin = 1200f, SeatY = 1.12f, SeatZ = -.62f, SightZ = -.33f, EyeY = .102f, GunW = .5f, BodyW = 1.3f, BodyTop = 1f, BodyBack = -.9f, BodyFront = .6f, Blast = 16f, BlastRange = 5f, Soldiers = .5f, Fuse = 6f, Ends = 650f, SoundFrom = FlakSound.Helicopter, SoundRpm = 1200f },
         };
-        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Tow, Kornet, Zu23, M167 };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Tow, Kornet, Zu23, M167 };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.

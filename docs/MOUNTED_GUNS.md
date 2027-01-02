@@ -6,10 +6,10 @@ Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc."
 | --- | --- |
 | `MountModel.cs` | which gun stands where, its numbers and measures, the reload as a timeline, when a guard goes to it (pure, `tests/MountTests.cs`) |
 | `Mounts.cs` | `Mounts`: copies the game's emplacement once and hangs our model and numbers on it. `MountedGun`: barrel, belt, reload and hands. `MountCrews`: sends guards to the guns |
-| `assets/weapons/m2.bin`, `dshk.bin`, `mk19.bin` | the models, each with its own list of colors. Written by `expm2.py` from `m2.py` and `expdshk.py` from `dshk.py`, `expmk19.py` from `mk19.py` (project files, docs/weapons/source), then `fixfaces.py` |
+| `assets/weapons/m2.bin`, `dshk.bin`, `mk19.bin`, `ags17.bin` | the models, each with its own list of colors. Written by `expm2.py` from `m2.py` and `expdshk.py` from `dshk.py`, `expmk19.py` from `mk19.py`, `expags17.py` from `ags17.py` (project files, docs/weapons/source), then `fixfaces.py` |
 | `MountTubes.cs`, `MountFlak.cs` | the missile launchers and the anti-air guns, which the game builds differently |
 | `assets/weapons/zu23.bin`, `m167.bin` | the anti-air guns, written by `expzu23.py` and `expm167.py` from `zu23.py`, `m167.py` and `aakit.py`, then `fixfaces.py` |
-| `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk`, `GUNLAB=mount-tow`, `GUNLAB=mount-kornet`, `GUNLAB=mount-mk19`, `GUNLAB=mount-zu23`, `GUNLAB=mount-m167` (`mount-<Id>` for the next ones) |
+| `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk`, `GUNLAB=mount-tow`, `GUNLAB=mount-kornet`, `GUNLAB=mount-mk19`, `GUNLAB=mount-ags17`, `GUNLAB=mount-zu23`, `GUNLAB=mount-m167` (`mount-<Id>` for the next ones) |
 
 ## How it works
 
@@ -63,6 +63,27 @@ Yours: an automatic launcher for 40 mm grenades, on the M2's stand with a cradle
 - **Sound.** One shot of the game's `Thumper` for each round, instead of the machine gun's loop.
 - **Empty cases** are our 40 mm ones (piece `empty`).
 - Every number is our choice and meant to be tuned. Change the speed or the 200 m, and the lines on the leaf must be drawn again (`ladder()` in `mk19.py`; a test watches it).
+
+## The AGS-17
+
+The enemy's answer to the Mk 19 (2 Jan 2027): an automatic launcher for 30 mm grenades. Measured from a side photo (840 mm in all). The DShK stays the enemy's first, so the AGS-17 stands only where a map asks for `ags17`.
+
+| | Mk 19 | AGS-17 |
+| --- | --- | --- |
+| Direct hit | 180 | 130 |
+| Blast | 120, 5 m | 90, 4.5 m |
+| Soldiers die up to, are hurt up to | 3 m, 7 m | 2.4 m, 6 m |
+| Rate | 350 a minute | 360 (the real one 350 to 400) |
+| Speed | 230 m/s | 185 m/s, falls 5.7 m at 200 m |
+| Ammunition | 48, 7 s reload | 29 in the drum, 7 s reload |
+
+So the enemy fires for about 5 s and then loads for 7 s: that is the moment to move.
+
+- **Stand.** The real one is low, for a gunner who sits. The game's gunner stands, so ours has the real one's beams, knees and scoop feet on longer legs that slide out. It tips 35 up and 20 down, or its rear end would meet the knees.
+- **Sight.** The PAG-17 stands left of the gun (`SightX`). You look through a real opening in the model, no overlay: the chevron is for 200 m, the lines below it for 300, 400, 500 and 600 m. Change the speed or the eye, and they must be drawn again (`ladder()` in `ags17.py`; a test watches it).
+- **Fed from the right** (`Mirror`): the drum goes off that way, and the hands change their work: the right one opens the cover and takes the drum, the left one draws the T-handle at the back.
+- **Grips that lie sideways** (`Flat`): the hands are turned a quarter round, thumbs at the trigger.
+- **A thin pale line** behind each grenade, also those of the Mk 19, so that you see where they come from (`GunFxModel.LineLife`, from 150 m/s on; before, from 300).
 
 ## The TOW and the Kornet
 
@@ -128,7 +149,7 @@ Both do about 330 a second if every shell bursts at the target; the game's does 
    | `handle` | drawn back in the reload | modeled where it rests |
    | `can`, `belt0`... | the can comes off in the reload, the belts take turns with each shot | `BeltSteps` = how many |
 3. **`MountSpec`.** Add one next to `M2`, and to `MountSpec.All`. `Name` must be unique: a gun finds its spec by it. The tests check every spec in `All`.
-4. **Reload.** `MountReload` is a timeline in shares of `Shots.Reload`; a slower gun only needs more seconds. The points the hands go to (latch, can, knob) are in `MountedGun.LateUpdate`; `LatchX`, `LatchY`, `LatchZ` and `BoxZ` in the spec move the left hand's two, `KnobX`, `KnobY`, `KnobZ` the right wrist at the cocking handle. Another way of loading needs its own timeline and points.
+4. **Reload.** `MountReload` is a timeline in shares of `Shots.Reload`; a slower gun only needs more seconds. The points the hands go to (latch, can, knob) are in `MountedGun.LateUpdate`; `LatchX`, `LatchY`, `LatchZ` and `BoxZ` in the spec move the left hand's two, `KnobX`, `KnobY`, `KnobZ` the right wrist at the cocking handle. Another way of loading needs its own timeline and points. A gun fed from the right sets `Mirror`, grips that lie sideways set `Flat`, a sight beside the gun sets `SightX`.
 5. **Launchers.** Set `Rocket` (what the round does), `RocketFrom` (the game's launcher whose round and sound it takes, by prefab name) and `Fires` (a word for the explosions and flight paths: `FxRecipes.WeaponKind` and `ShotPathModel.KindOf` read it in the gun's name), and add the piece `round`, `empty` if it throws cases out. `Mounts.Launches` does the rest. It takes any `ExplodingProjectile`, homing and wire-guided ones too, but sets their gravity to 1 and the arc to `Zero`: a guided missile needs both left alone, so those have their own way (below, `MountTube`).
 6. **Check** with `GUNLAB=mount-<Id>`.
 
@@ -139,4 +160,4 @@ What is not there yet:
 
 ## Status
 
-Implemented, built, and the pure parts automated-test verified. **All of them untested in the game.** What to look at first: hands on the grips and during the reload, the line of sight while aiming, whether the barrel glows, the gun level when nobody uses it, guards reaching it on Mountain Base, and the sound at 480 a minute. For the Mk 19 also: a shot's sound at 350 a minute, the size and way of the empty cases, where the rounds land at 200 m and with the lines further out, and whether it is too strong. For the TOW and the Kornet: whether the missile leaves the tube without touching the launcher, follows the sight and hits a driving vehicle, the picture through the sight, hands on the knobs, the gunner beside the tube, the container's way out, and the smoke at the rear. For the ZU-23-2 and the M167: the gunner on the seat with his hands on the wheels or grips, the picture through the sight level and raised, both ZU barrels firing in turns, the Vulcan's barrels turning, the sound, whether the bursts hit a helicopter and how fast it goes down, the frame time with 20 shells a second, and guards going to the ZU.
+Implemented, built, and the pure parts automated-test verified. **All of them untested in the game.** What to look at first: hands on the grips and during the reload, the line of sight while aiming, whether the barrel glows, the gun level when nobody uses it, guards reaching it on Mountain Base, and the sound at 480 a minute. For the Mk 19 also: a shot's sound at 350 a minute, the size and way of the empty cases, where the rounds land at 200 m and with the lines further out, and whether it is too strong. For the AGS-17 the same, and: how the turned hands lie on its grips, the right hand at the drum and the left at the T-handle, the view through the sight (is the eye too near for the camera?), and the line behind the grenades. For the TOW and the Kornet: whether the missile leaves the tube without touching the launcher, follows the sight and hits a driving vehicle, the picture through the sight, hands on the knobs, the gunner beside the tube, the container's way out, and the smoke at the rear. For the ZU-23-2 and the M167: the gunner on the seat with his hands on the wheels or grips, the picture through the sight level and raised, both ZU barrels firing in turns, the Vulcan's barrels turning, the sound, whether the bursts hit a helicopter and how fast it goes down, the frame time with 20 shells a second, and guards going to the ZU.

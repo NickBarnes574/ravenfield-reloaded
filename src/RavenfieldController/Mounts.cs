@@ -98,12 +98,16 @@ namespace RavenfieldController
             }
 
             // The gunner: hands on our grips, and everything of his as much further back as our grips lie.
-            Func<float, Vector3> wrist = s => hold.TransformPoint(new Vector3(s * (m.GripX + MountSpec.WristOut), m.GripY, m.GripZ - MountSpec.WristBack));
-            if (seat.handTargetL != null) seat.handTargetL.position = wrist(-1f); if (seat.handTargetR != null) seat.handTargetR.position = wrist(1f);
+            Action<Transform, float> take = (t, s) =>
+            {
+                if (t == null) return; t.position = hold.TransformPoint(new Vector3(s * (m.GripX + (m.Flat ? 0f : MountSpec.WristOut)), m.GripY + (m.Flat ? MountSpec.WristOut : 0f), m.GripZ - MountSpec.WristBack));
+                if (m.Flat) t.rotation = Quaternion.AngleAxis(s * 90f, hold.forward) * t.rotation;      // round a grip that lies sideways
+            };
+            take(seat.handTargetL, -1f); take(seat.handTargetR, 1f);
             var behind = root.forward * m.GunnerBack; var feet = Find(tip, "StandTarget"); if (feet != null) feet.position += behind;
             if (seat.transform.IsChildOf(root)) seat.transform.position += behind;
             foreach (var n in new[] { "Camera Idle Bearing Parent", "Camera Parent" }) { var t = root.Find(n); if (t != null) t.position += behind; }
-            var eye = Find(tip, "Camera Aim"); if (eye != null) eye.position = hold.TransformPoint(new Vector3(0f, m.SightY, m.EyeZ));
+            var eye = Find(tip, "Camera Aim"); if (eye != null) eye.position = hold.TransformPoint(new Vector3(m.SightX, m.SightY, m.EyeZ));
 
             w.clampX.enabled = w.clampY.enabled = true; w.clampX.min = -m.Aside; w.clampX.max = m.Aside; w.clampY.min = -m.Up; w.clampY.max = m.Down;
             root.gameObject.AddComponent<MountedGun>();
@@ -192,7 +196,7 @@ namespace RavenfieldController
             {
                 w = GetComponent<MountedStabilizedTurret>(); m = Mounts.SpecOf(w); seat = w.seat; hold = Mounts.Find(w.pitchTransform, Mounts.Hold);
                 barrel = hold.Find("Reloaded barrel"); cover = hold.Find("Reloaded cover"); handle = hold.Find("Reloaded handle"); can = hold.Find("Reloaded can"); belts = Enumerable.Range(0, m.BeltSteps).Select(i => hold.Find("Reloaded belt" + i).gameObject).ToArray();
-                left = seat.handTargetL; right = seat.handTargetR; if (left != null) leftRest = hold.InverseTransformPoint(left.position); if (right != null) rightRest = hold.InverseTransformPoint(right.position); had = w.ammo;
+                left = m.Mirror ? seat.handTargetR : seat.handTargetL; right = m.Mirror ? seat.handTargetL : seat.handTargetR;      // left: the one for cover and can if (left != null) leftRest = hold.InverseTransformPoint(left.position); if (right != null) rightRest = hold.InverseTransformPoint(right.position); had = w.ammo;
             }
             catch (Exception e) { Off(e); }
         }
@@ -208,11 +212,11 @@ namespace RavenfieldController
                 back = Mathf.MoveTowards(back, 0f, Time.deltaTime / .07f);
                 if (w.reloading && !busy) { since = 0f; some = had > 0; }
                 busy = w.reloading; had = w.ammo; if (busy) since += Time.deltaTime;
-                var p = busy ? m.Reload.At(since / Mathf.Max(.1f, w.configuration.reloadTime), some) : MountReload.Rest(w.ammo); var r = m.Reload;
+                var p = busy ? m.Reload.At(since / Mathf.Max(.1f, w.configuration.reloadTime), some) : MountReload.Rest(w.ammo); var r = m.Reload; float side = m.Mirror ? 1f : -1f;
                 barrel.localPosition = new Vector3(0f, 0f, -back * m.Kickback); cover.localRotation = Quaternion.Euler(p.Cover * r.CoverAngle, 0f, 0f); handle.localPosition = new Vector3(0f, 0f, -p.Handle * r.Draw);
-                can.localPosition = new Vector3(-p.CanOut, -p.CanDown, 0f); if (can.gameObject.activeSelf != p.Can) can.gameObject.SetActive(p.Can);
+                can.localPosition = new Vector3(side * p.CanOut, -p.CanDown, 0f); if (can.gameObject.activeSelf != p.Can) can.gameObject.SetActive(p.Can);
                 for (int i = 0; i < belts.Length; i++) { bool on = p.Belt && i == step; if (belts[i].activeSelf != on) belts[i].SetActive(on); }
-                Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(m.LatchX, m.LatchY, m.LatchZ) - Vector3.forward * .12f, box = can.localPosition + new Vector3(-.2f, -.08f, m.BoxZ), knob = handle.localPosition + new Vector3(m.KnobX, m.KnobY, m.KnobZ);
+                Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(m.LatchX, m.LatchY, m.LatchZ) - Vector3.forward * .12f, box = can.localPosition + new Vector3(side * .2f, -.08f, m.BoxZ), knob = handle.localPosition + new Vector3(m.KnobX, m.KnobY, m.KnobZ);
                 if (left != null) left.position = hold.TransformPoint(Vector3.Lerp(leftRest, p.LeftAt == 1 ? box : latch, p.Left)); if (right != null) right.position = hold.TransformPoint(Vector3.Lerp(rightRest, knob, p.Right));
             }
             catch (Exception e) { Off(e); }

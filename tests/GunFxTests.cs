@@ -47,7 +47,7 @@ static class GunFxTests
         True(K(false, true, false, 2, 400, 90, 1, true, false, 200) == GunFlash.Heavy, "autocannon");
         True(GunFxModel.Wide(true, 0f) < .05f && GunFxModel.Wide(true, 60f) > .2f && GunFxModel.Wide(true, 900f) <= .56f && GunFxModel.Wide(false, 30f) > .04f, "tracer stays visible");
         True(GunFxModel.LineLife(GunFlash.Cannon, 400f) > GunFxModel.LineLife(GunFlash.Heavy, 970f) && GunFxModel.LineLife(GunFlash.Heavy, 970f) > 0f, "a tank's shell leaves the longest line");
-        True(GunFxModel.LineLife(GunFlash.Heavy, 230f) == 0f && GunFxModel.LineLife(GunFlash.Rocket, 400f) == 0f, "no line for grenades and rockets");
+        True(GunFxModel.LineLife(GunFlash.Heavy, 185f) > 0f && GunFxModel.LineLife(GunFlash.Launcher, 76f) == 0f && GunFxModel.LineLife(GunFlash.Rocket, 400f) == 0f, "a line for mounted launchers' grenades, none for carried ones and rockets");
         True(GunFxModel.LineThick(GunFlash.Cannon, 0f, 1f) <= .5f && GunFxModel.LineThick(GunFlash.Cannon, 1f, 1f) == 0f && GunFxModel.LineThick(GunFlash.Cannon, 2f, 1f) == 0f, "the line is see-through and fades away");
         True(GunFxModel.LineWide(1000f, 1.1f) < .6f && GunFxModel.LineWide(3f, 0f) <= .021f, "the line stays thin");
         True(GunFxModel.Long(true, 300f, 1f) == 1f && GunFxModel.Long(true, 300f, 50f) <= 5.41f, "tracer length");

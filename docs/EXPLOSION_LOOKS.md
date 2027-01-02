@@ -113,6 +113,6 @@ Nick: "a vehicle fire should have proper lighting effects at night where it cast
 ## Shells don't smoke (2 Jan 2027)
 Nick: "the turrets had smoke trails as if they were rockets ... I can see something like the sniper trail in Halo or something but not full on
 rocket smoke trails". Cause: the game's anti-air gun (our ZU-23-2 and M167) and aircraft autocannon carry a smoke trail on every shell, and ours
-replaced each with a rocket's. `ShotPathModel.Smokes`: only what has a motor smokes. Shells of mounted guns from 300 m/s on leave a thin pale
+replaced each with a rocket's. `ShotPathModel.Smokes`: only what has a motor smokes. Shells of mounted guns from 150 m/s on (so the grenades of the Mk 19 and the AGS-17 too) leave a thin pale
 line instead that fades in 0.45 s (1.1 s for a tank's main gun): `GunFxModel.Line*`, drawn by GunFx.cs. Anti-air shells also get our tracer now.
 Plain bullets of mounted machine guns keep their tracers and get no line; rockets and missiles are unchanged.

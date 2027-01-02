@@ -256,8 +256,8 @@ namespace RavenfieldController
 
         // A round in flight: how thick it has to be to stay about one dot of the screen wide.
         public static float Wide(bool tracer, float away) { return Math.Min(.55f, Math.Max(tracer ? .040f : .026f, away * (tracer ? .0046f : .0036f))); }
-        // The thin line a mounted gun's shell leaves. How long a piece of it stays, in seconds (0 = none: a grenade is too slow for one) ...
-        public static float LineLife(GunFlash k, float speed) { return speed < 300f ? 0f : k == GunFlash.Cannon ? 1.1f : k == GunFlash.Heavy || k == GunFlash.MachineGun ? .45f : 0f; }
+        // The thin line a mounted gun's shell leaves. How long a piece of it stays, in seconds (0 = none: too slow for one, or it has a motor). Also behind the grenades of the Mk 19 and the AGS-17, so that you see where they come from ...
+        public static float LineLife(GunFlash k, float speed) { return speed < 150f ? 0f : k == GunFlash.Cannon ? 1.1f : k == GunFlash.Heavy || k == GunFlash.MachineGun ? .45f : 0f; }
         // ... how well it can be seen (1 = solid), gone at the end of its life ...
         public static float LineThick(GunFlash k, float age, float life) { return life <= 0f ? 0f : (k == GunFlash.Cannon ? .5f : .3f) * Math.Max(0f, Math.Min(1f, 1f - age / life)); }
         // ... and how wide: about two dots of the screen, a little wider as it drifts apart.
