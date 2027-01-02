@@ -231,6 +231,10 @@ namespace RavenfieldController
                 RaycastHit next; __result = __instance.ProjectileRaycast(new Ray(from, ray.direction), out next, distance - gone, mask); hitInfo = next;      // comes by here again for the next wall
             }
 
+            [HarmonyPatch(typeof(Helicopter), "Awake")]
+            [HarmonyPostfix]
+            static void Appears(Helicopter __instance) { if (Here && __instance.GetComponent<OnItsWheels>() == null) __instance.gameObject.AddComponent<OnItsWheels>(); }
+
             // Who dies behind a helicopter's glass: the game puts his body outside, where it hangs at the shut cockpit, and the other pilot needs the seat. So it is put out of sight.
             [HarmonyPatch(typeof(Actor), "Die")]
             [HarmonyPrefix]

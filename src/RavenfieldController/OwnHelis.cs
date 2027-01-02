@@ -126,6 +126,27 @@ namespace RavenfieldController
         }
     }
 
+    // A helicopter's zero is 1.9 m above its wheels, and whoever puts one on the ground may not know: Mountain Base parked the Mi-24 more than a meter deep in its airfield, and there it was stuck (0.85.20.565, Nick, 2 Jan 2027).
+    // So every helicopter on our maps looks where its lowest parts are when it appears, and again when somebody takes the stick, and gets on its wheels.
+    internal class OnItsWheels : MonoBehaviour
+    {
+        const int Ground = 4194305; const float Above = 2.5f, Deepest = 4f;      // the game's own mask; from how high over its zero it looks down; deeper than that it isn't ours to fix
+        Helicopter v; bool manned;
+        void Start() { v = GetComponent<Helicopter>(); Lift(.05f); }
+        void FixedUpdate() { if (v == null || v.dead) return; bool now = v.HasDriver(); if (now && !manned) Lift(.25f); manned = now; }
+        void Lift(float least)
+        {
+            if (v == null || v.rigidbody == null || v.rigidbody.velocity.sqrMagnitude > 4f) return; Physics.SyncTransforms(); float from = transform.position.y + Above, deep = 0f;
+            foreach (var c in GetComponentsInChildren<Collider>())
+            {
+                if (!c.enabled || c.isTrigger || c.GetComponentInParent<Actor>() != null) continue; var b = c.bounds;
+                foreach (var hit in Physics.RaycastAll(new Vector3(b.center.x, from, b.center.z), Vector3.down, Above + Deepest, Ground, QueryTriggerInteraction.Ignore)) if (hit.collider.GetComponentInParent<Vehicle>() == null) deep = Mathf.Max(deep, hit.point.y - b.min.y);
+            }
+            if (deep < least || deep > Deepest) return; transform.position += Vector3.up * (deep + .05f); Physics.SyncTransforms();
+            foreach (var b in GetComponentsInChildren<Rigidbody>()) if (!b.isKinematic && b.GetComponentInParent<Actor>() == null) { b.velocity = Vector3.zero; b.angularVelocity = Vector3.zero; } Plugin.Log.LogInfo("[Vehicles] " + v.name + " was " + deep.ToString("0.00") + " m in the ground, set on its wheels");
+        }
+    }
+
     // Lives on each helicopter: what is broken and how it flies with that.
     internal class OwnHelicopter : OwnParts
     {
