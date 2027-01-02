@@ -1,5 +1,5 @@
-// Our own helicopters on our own maps (Nick, 2 Jan 2027): the UH-60L Black Hawk in place of your side's transport helicopter, the armed UH-1H Huey in place of its attack helicopter. Pilots behind glass, a copilot who takes over,
-// engines, rotors and tanks that can be shot. The game's transport helicopter stays underneath both: flying, seats, sound, flares, miniguns at the sides; the Huey's rockets come from its attack helicopter.
+// Our own helicopters on our own maps (Nick, 2 Jan 2027): the UH-60L Black Hawk in place of your side's transport helicopter, the armed UH-1H Huey, the Apache or the SuperCobra in place of its attack helicopter. Pilots behind glass, a copilot who takes over,
+// engines, rotors and tanks that can be shot. The game's transport helicopter stays underneath both: flying, seats, sound, flares, miniguns at the sides; the Huey's rockets come from its attack helicopter, and so does a gun under the nose (OwnHelisNose.cs).
 // Rules and numbers: VehicleHelis.cs; recipe: docs/VEHICLES.md.
 using System;
 using System.Collections.Generic;
@@ -48,14 +48,16 @@ namespace RavenfieldController
             float beside = s.Wide / 2f + 1.1f; for (int i = 0; i < v.seats.Count; i++)
             {
                 var x = v.seats[i]; if (i >= h.Crew.Length) { x.gameObject.SetActive(false); continue; } var p = h.Seats[i]; bool gun = h.DoorGuns.Any(g => g.Who == h.Crew[i]), pilot = h.Crew[i] == VehiclePart.Driver || h.Crew[i] == h.SecondPilot;
-                x.transform.SetParent(root, false); x.transform.position = at(p); x.transform.rotation = Quaternion.Euler(0f, h.SeatTurn[i], 0f); var unturn = Quaternion.Inverse(x.transform.rotation); float out_ = p.X < 0f ? -1f : 1f; x.exitOffset = unturn * new Vector3(out_ * beside - p.X, Mathf.Min(0f, .9f - p.Y), 0f); x.hud = null; x.animation = Seat.SitAnimation.Chair;
+                x.transform.SetParent(root, false); x.transform.position = at(p); x.transform.rotation = Quaternion.Euler(0f, h.SeatTurn[i], 0f); var unturn = Quaternion.Inverse(x.transform.rotation); bool middle = Mathf.Abs(p.X) < .15f; float out_ = p.X < 0f || middle && i % 2 == 1 ? -1f : 1f;      // in the middle, one behind the other: in from both sides, the pilot out to the right, the gunner to the left
+                 x.exitOffset = unturn * new Vector3(out_ * beside - p.X, Mathf.Min(0f, .9f - p.Y), 0f); x.hud = null; x.animation = Seat.SitAnimation.Chair;
                 if (pilot) { x.enclosed = true; x.enclosedDamagedByDirectFire = true; x.soundMuffle = Seat.SoundMuffle.On; } else if (gun) { x.enclosed = false; x.soundMuffle = Seat.SoundMuffle.Off; }
-                var door = x.GetComponent<BoxCollider>(); if (door != null) { var size = unturn * new Vector3(pilot || gun ? 1.5f : .8f, 1.8f, pilot || gun ? 1.2f : 1.4f); door.center = unturn * new Vector3(out_ * (pilot || gun ? .45f : .1f), .35f, pilot || gun ? 0f : .35f); door.size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)); }
+                var door = x.GetComponent<BoxCollider>(); if (door != null) { var size = unturn * new Vector3(middle ? beside * 2f - .4f : pilot || gun ? 1.5f : .8f, middle ? 2.6f : 1.8f, middle ? 1f : pilot || gun ? 1.2f : 1.4f); door.center = unturn * new Vector3(middle ? 0f : out_ * (pilot || gun ? .45f : .1f), middle ? -.25f : .35f, pilot || gun ? 0f : .35f); door.size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)); }
             }
-            v.seats = v.seats.Take(h.Crew.Length).ToList(); Eye(v.seats[0], at(h.PilotEye)); int second = s.SeatOf(h.SecondPilot); if (second > 0) Eye(v.seats[second], at(h.SecondEye)); var display = root.Find("Pilot HUD"); if (display != null) display.gameObject.SetActive(false);
+            foreach (var x in v.seats.Skip(h.Crew.Length)) { foreach (var w in x.weapons) if (w != null) UnityEngine.Object.DestroyImmediate(w.gameObject); x.weapons = new MountedWeapon[0]; }      // the gun of a seat we don't have
+            var riding = v.seats[3].type; v.seats = v.seats.Take(h.Crew.Length).ToList(); Eye(v.seats[0], at(h.PilotEye)); int second = s.SeatOf(h.SecondPilot); if (second > 0) Eye(v.seats[second], at(h.SecondEye)); var display = root.Find("Pilot HUD"); if (display != null) display.gameObject.SetActive(false);
             foreach (var g in h.DoorGuns) near.Add(DoorGun(s, v, g, at));
-            for (int i = 1; i <= 2 && i < v.seats.Count; i++) if (!h.DoorGuns.Any(g => g.Who == h.Crew[i])) { var x = v.seats[i]; var mount = x.weapons[0].transform; x.weapons = new MountedWeapon[0]; x.type = v.seats[3].type; x.handTargetL = x.handTargetR = null; if (x.camera != null && h.Crew[i] == h.SecondPilot) x.camera.transform.SetParent(root, true); else x.camera = null; UnityEngine.Object.DestroyImmediate(mount.gameObject); }      // no gun in that door
-            if (h.Attack) Attacks(s, v, attack, at);
+            for (int i = 1; i <= 2 && i < v.seats.Count; i++) if (!h.DoorGuns.Any(g => g.Who == h.Crew[i])) { var x = v.seats[i]; foreach (var m in x.GetComponents<MonoBehaviour>()) if (m != null && !(m is Seat)) UnityEngine.Object.DestroyImmediate(m); var mount = x.weapons[0].transform; x.weapons = new MountedWeapon[0]; x.type = riding; x.handTargetL = x.handTargetR = null; if (x.camera != null && h.Crew[i] == h.SecondPilot) x.camera.transform.SetParent(root, true); else x.camera = null; UnityEngine.Object.DestroyImmediate(mount.gameObject); }      // no gun in that door
+            if (h.Attack) Attacks(s, v, attack, at); if (h.NoseGun != null) NoseGun(s, v, attack, at, body, near);
 
             var lod = go.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.085f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) }); lod.localReferencePoint = new Vector3(0f, 0f, -3f); lod.size = s.Long;      // the far one from about 150 m
 
@@ -174,8 +176,8 @@ namespace RavenfieldController
         {
             if (say == null || v.isInvulnerable) return; who = info; Tell(say, info, "Your helicopter: ");
             if (part == VehiclePart.MainRotor) Lose(main, mainParts, true, Vector3.up * 5f); else if (part == VehiclePart.TailRotor) Lose(tail, tailParts, true, body.TransformDirection(OwnVehicles.V(h.TailAxis)) * 6f);
-            else if (v.smokeParticles != null && part != VehiclePart.Fuel) v.smokeParticles.transform.position = body.TransformPoint(new Vector3(part == VehiclePart.EngineR ? Mathf.Abs(s.Smoke.X) : h.Engines > 1 ? -Mathf.Abs(s.Smoke.X) : s.Smoke.X, s.Smoke.Y, s.Smoke.Z));
-            if (State.Fire && v.fireParticles != null) v.fireParticles.transform.position = part == VehiclePart.Fuel ? body.TransformPoint(OwnVehicles.V(h.FuelFire)) : v.smokeParticles != null ? v.smokeParticles.transform.position : body.TransformPoint(OwnVehicles.V(s.Smoke));
+            else if (v.smokeParticles != null && part != VehiclePart.Fuel && part != VehiclePart.Ammo) v.smokeParticles.transform.position = body.TransformPoint(new Vector3(part == VehiclePart.EngineR ? Mathf.Abs(s.Smoke.X) : h.Engines > 1 ? -Mathf.Abs(s.Smoke.X) : s.Smoke.X, s.Smoke.Y, s.Smoke.Z));
+            if (State.Fire && v.fireParticles != null) v.fireParticles.transform.position = part == VehiclePart.Fuel || part == VehiclePart.Ammo ? body.TransformPoint(OwnVehicles.V(part == VehiclePart.Ammo ? s.AmmoFire : h.FuelFire)) : v.smokeParticles != null ? v.smokeParticles.transform.position : body.TransformPoint(OwnVehicles.V(s.Smoke));
         }
         // A rotor comes off, or is put back on.
         void Lose(Rotor r, GameObject[] parts, bool gone, Vector3 push)
@@ -206,7 +208,7 @@ namespace RavenfieldController
         {
             if (v.HasDriver()) { pilot = v.Driver(); seen = true; pilotless = 0f; return; } if (!seen) return; if (pilot != null && !pilot.dead) { seen = false; return; }
             int i = s.SeatOf(h.SecondPilot); var x = i > 0 && i < v.seats.Count ? v.seats[i] : null; if (x == null || !x.IsOccupied()) { seen = false; return; } if (pilotless <= 0f) { pilotless = now; return; } if (now - pilotless < HeliSpec.TakeOver) return;
-            var next = x.occupant; seen = false; pilotless = 0f; if (next.SwitchSeat(0, false)) Say(next.aiControlled ? "The copilot takes over" : "You have the controls");
+            var next = x.occupant; seen = false; pilotless = 0f; if (next.SwitchSeat(0, false)) Say(next.aiControlled ? h.SecondPilot == VehiclePart.Gunner ? "The gunner takes over" : "The copilot takes over" : "You have the controls");
         }
 
         void Flies(float pull, float turn) { heli.rotorForce = force * pull; heli.groundEffectAcceleration = pull < 1f ? 0f : ground; heli.manouverability = agile * turn; heli.aerodynamicLift = State.MainRotor ? 0f : lift; }

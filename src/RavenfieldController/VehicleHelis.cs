@@ -19,6 +19,7 @@ namespace RavenfieldController
         public float Agile = 2.5f;                       // the game's manouverability
         public bool Attack;                              // soldiers use it as the game's attack helicopter, else as its transport
         public HeliGun[] DoorGuns = new HeliGun[0]; public P3[] Pods = new P3[0], FixedGuns = new P3[0];      // Pods, FixedGuns: where a rocket and a bullet leave
+        public HeliNose NoseGun; public HeliMissiles Missiles;      // the gunner's (VehiclePart.Gunner): VehicleHelisAttack.cs
 
         // ---------- how it flies with something broken ----------
         // What is left of the pull: one of two engines carries it, but hardly lifts it.
@@ -140,7 +141,7 @@ namespace RavenfieldController
             var h = Spec.Heli; float holds = p == VehiclePart.Fuel ? h.FuelHolds : p == VehiclePart.MainRotor ? h.RotorHolds : p == VehiclePart.TailRotor ? h.TailHolds : EngineHolds, add = k == VehicleShot.Bullet ? 1f : k == VehicleShot.Heavy ? 4f : k == VehicleShot.Cannon ? 6f : holds, had; Hurt = now;
             switch (p)
             {
-                case VehiclePart.Engine: had = engineWorn += add; break; case VehiclePart.EngineR: had = engineRWorn += add; break; case VehiclePart.Fuel: had = fuelWorn += add; break;
+                case VehiclePart.Engine: had = engineWorn += add; break; case VehiclePart.EngineR: had = engineRWorn += add; break; case VehiclePart.Fuel: had = fuelWorn += add; break; case VehiclePart.Ammo: had = ammoWorn += add; break;
                 case VehiclePart.MainRotor: had = rotorWorn += add; break; case VehiclePart.TailRotor: had = tailWorn += add; break; default: return null;
             }
             if (had < holds) return null; string s = HeliBreak(p); if (s != null) Work = 0f; return s;
@@ -153,6 +154,7 @@ namespace RavenfieldController
                 case VehiclePart.Engine: engineWorn = 0f; if (!Engine) { Engine = true; return two ? EngineR ? "Both engines out" : "Left engine out" : "Engine out"; } return Lit("Engine on fire");
                 case VehiclePart.EngineR: engineRWorn = 0f; if (!two) return null; if (!EngineR) { EngineR = true; return Engine ? "Both engines out" : "Right engine out"; } return Lit("Engine on fire");
                 case VehiclePart.Fuel: fuelWorn = 0f; return Lit("Fuel tank on fire");
+                case VehiclePart.Ammo: ammoWorn = 0f; return Lit("Ammunition on fire");
                 case VehiclePart.MainRotor: if (MainRotor) return null; MainRotor = true; return "Main rotor lost";
                 case VehiclePart.TailRotor: if (TailRotor) return null; TailRotor = true; return "Tail rotor lost";
             }

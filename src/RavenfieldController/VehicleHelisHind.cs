@@ -40,6 +40,12 @@ namespace RavenfieldController
                 Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner }, SecondPilot = VehiclePart.Gunner, Seats = new[] { new P3(0f, 1.775f, 3.6f), new P3(0f, 1.2f, 4.71f) }, SeatTurn = new[] { 0f, 0f },      // the real gunner has a stick too
                 PilotEye = new P3(0f, 2.48f, 3.66f), SecondEye = new P3(0f, 1.895f, 4.79f), Engines = 2, Hub = new P3(0f, 4.062f, 0f), TailHub = new P3(-.76f, 3.59f, -10.43f), RotorR = 8.65f, TailR = 1.954f, FuelHolds = 20f, FuelFire = new P3(0f, 1.7f, -1.8f),
                 Gear = new[] { 3.33f, .24f, .6f, -1.086f, .36f, 3.2f }, Agile = 2.8f, Attack = true, Pods = new[] { new P3(1.77f, 1.18f, .4f), new P3(-1.77f, 1.18f, .4f), new P3(2.38f, 1.085f, .4f), new P3(-2.38f, 1.085f, .4f) },
+                NoseGun = new HeliNose
+                {
+                    Gun = new VehicleGun { Name = "YAK-B 12.7 MM", Blast = 20f, BlastRange = 1.2f, AimFov = 20f, Shots = new GunShots { Damage = 25f, Balance = 120f, Push = 180f, Speed = 700f, Full = 600f, Far = 1300f, Least = .6f, Rpm = 900f, Auto = true, Reach = 750f, Rounds = 150, Spare = -2, Reload = 8f } },
+                    Turns = new P3(0f, .925f, 5.395f), At = new P3(0f, .925f, 5.48f), Sight = new P3(-.395f, .56f, 4.93f), Ahead = 1.15f, Muzzle = 1.03f, Aside = 60f, Up = 15f, Down = 60f, Speed = 80f,      // it looks out of the ball under the nose, past the gun's own belly
+                },
+                Missiles = new HeliMissiles { Name = "9M114 SHTURM", At = new[] { new P3(3.385f, 1f, -1f), new P3(-3.385f, 1f, -1f), new P3(3.085f, 1f, -1f), new P3(-3.085f, 1f, -1f) }, Nose = 1.05f },      // in tubes, part of the hull
             },
         };
 

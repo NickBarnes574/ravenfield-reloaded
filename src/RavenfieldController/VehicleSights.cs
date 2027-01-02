@@ -42,7 +42,7 @@ namespace RavenfieldController
             if (w == null || !SeatCaps.IsWeapon(w) || !(w is MountedStabilizedTurret || w is MountedTurret || w is TankTurret) || c != w.aimCamera && c != w.overrideCamera && c != s.camera) return View.None;
             bool mounted = Mounts.SpecOf(w) != null, looks = c == w.aimCamera || c == w.overrideCamera;
             if (!mounted && looks && (s.enclosed || ScreenHud(s))) return View.Gunner;
-            return s.enclosed ? View.None : View.Open;
+            return s.enclosed && OwnNose.On(s) == null ? View.None : View.Open;      // a gunner under glass with a gun at the nose looks out past it: his crosshair, as at an open gun
         }
         static bool ScreenHud(Seat s) { if (s.hud == null) return false; foreach (var q in s.hud.GetComponentsInChildren<Canvas>(true)) if (q.renderMode != RenderMode.WorldSpace) return true; return false; }
 
@@ -182,7 +182,7 @@ namespace RavenfieldController
                     if (seen) TurretSight.DrawMark(hit, s * 1.3f, Reticles.ReadyFraction(gun), kind); return;
                 }
                 // At an open gun: not for the ones with a sight of their own to look through.
-                if (!seen || kind == VehicleWeaponKind.Missile || Reticles.FootStyle == AimReticleStyle.None) return; float a = Reticles.FootWhenAiming ? 1f : 1f - Mathf.Clamp01((float)aimField.GetValue(gun) * 2f); if (a <= 0f) return;
+                if (!seen || kind == VehicleWeaponKind.Missile && OwnNose.On(seat) == null || Reticles.FootStyle == AimReticleStyle.None) return; float a = Reticles.FootWhenAiming ? 1f : 1f - Mathf.Clamp01((float)aimField.GetValue(gun) * 2f); if (a <= 0f) return;
                 float since = Reticles.SinceShot(gun.GetActiveSubWeapon() ?? gun); Crosshair.Render(hit, s, Reticles.FootStyle, kind == VehicleWeaponKind.Rocket ? CrosshairKind.Launcher : CrosshairKind.MachineGun, 2f + 5f * Mathf.Clamp01(1f - since / 0.25f), a);
             }
             catch (Exception e) { failed = true; Plugin.Log.LogError("[Sights] switched off: " + e); Leave(); }
