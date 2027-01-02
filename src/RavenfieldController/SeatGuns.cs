@@ -44,14 +44,14 @@ namespace RavenfieldController
         [HarmonyPatch]
         internal static class Patches
         {
-            static readonly AccessTools.FieldRef<FpsActorController, Transform> root = AccessTools.FieldRefAccess<FpsActorController, Transform>("fpCameraRoot");
+            static readonly System.Reflection.FieldInfo root = AccessTools.Field(typeof(FpsActorController), "fpCameraRoot");      // not a FieldRef: mcs never reads through the reference it returns, and the game crashes
             // The game puts the eyes of whoever sits .85 m over the seat and .2 m ahead of it: in a small car that is at the glass, and what is nearer than .2 m isn't drawn.
             [HarmonyPatch(typeof(FpsActorController), "StartSeated")]
             [HarmonyPostfix]
             static void Eyes(FpsActorController __instance, Seat seat)
             {
                 if (seat == null || seat.vehicle == null || seat.animation != Seat.SitAnimation.Chair) return; var t = OwnVehicles.Of(seat.vehicle); if (t == null || t.State == null || t.State.Spec.EyeAhead == VehicleSpec.EyeUsual) return;
-                var eyes = root(__instance);      // on its own line: mcs leaves out reading the reference when a member of it is set directly, and the game crashes
+                var eyes = root == null ? null : root.GetValue(__instance) as Transform; if (eyes == null) return;
                 eyes.localPosition = new Vector3(0f, VehicleSpec.EyeHigh, t.State.Spec.EyeAhead);
             }
         }
