@@ -69,9 +69,9 @@ namespace RavenfieldController
             var l = new List<VehicleZone>
             {
                 Zone(VehiclePart.Driver, -660, -200, 470, 1590, 1030, 1800), Zone(VehiclePart.Gunner, 200, 660, 500, 1800, 926, 1516, true), Zone(VehiclePart.Engine, -900, -60, 470, 1480, -250, 760), Zone(VehiclePart.Engine, -800, 800, 480, 1000, 2030, 2560),
-                Zone(VehiclePart.Fuel, -1000, -515, 465, 750, -2950, -1900), Zone(VehiclePart.Fuel, 515, 1000, 465, 750, -2950, -1900), Zone(VehiclePart.Fuel, -1160, -1000, 1070, 1420, -2950, -1900), Zone(VehiclePart.Fuel, 1000, 1160, 1070, 1420, -2950, -1900), Zone(VehiclePart.Gun, 340, 520, 1660, 1810, 1036, 1546, true),
+                Zone(VehiclePart.Fuel, -1000, -515, 465, 690, -2950, -1900), Zone(VehiclePart.Fuel, 515, 1000, 465, 690, -2950, -1900), Zone(VehiclePart.Fuel, -1160, -1000, 1070, 1420, -2950, -1900), Zone(VehiclePart.Fuel, 1000, 1160, 1070, 1420, -2950, -1900), Zone(VehiclePart.Gun, 340, 520, 1660, 1810, 1036, 1546, true),
             };
-            BenchZones(l, 690, 170, 460, 1570, new[] { -1010, -1560, -2110, -2660 }); return l.ToArray();
+            BenchZones(l, 780, 170, 460, 1570, new[] { -1010, -1560, -2110, -2660 }); return l.ToArray();
         }
         static VehicleBox[] MtlbBoxes()
         {
@@ -98,7 +98,7 @@ namespace RavenfieldController
             Hatch = new P3(-.43f, 1.625f, .87f), Head = new P3(-.43f, 1.77f, 1.2f), Ring = new P3(.43f, 1.605f, 1.186f), Trunnion = new P3(.43f, 1.735f, 1.441f), MuzzleZ = 2.141f, Sight = new P3(.43f, 1.99f, 1.3f), Up = 30f, Down = 5f, TurnSpeed = 60f, Recoil = 0f,
             TurretY = 1.62f, TrackTop = .88f, TrackIn = 1.05f, Zones = MtlbZones(), Boxes = MtlbBoxes(), Wide = 2.85f, Long = 6.45f, Smoke = new P3(-.5f, 1.65f, .25f), AmmoFire = new P3(.43f, 1.8f, 1.186f), FuelFire = new P3(.75f, 1.3f, -2.4f), Rear = new[] { new P3(-.806f, .862f, -3.105f), new P3(.806f, .862f, -3.105f) }, RearOpens = 112f,
             Windows = new[] { new VehicleWindow(new P3(-.536f, 1.448f, 1.825f), new P3(0f, .677f, .736f)), new VehicleWindow(new P3(.536f, 1.448f, 1.825f), new P3(0f, .677f, .736f)) }, WindowW = .36f, WindowH = .2f,
-            Seats = Benches(new P3(-.47f, .815f, 1.29f), .69f, .8f, new[] { -1.01f, -1.56f, -2.11f, -2.66f }), SeatTurn = FacingTurn,
+            Seats = Benches(new P3(-.47f, .65f, 1.29f), .78f, .65f, new[] { -1.01f, -1.56f, -2.11f, -2.66f }), SeatTurn = FacingTurn, Floor = .462f,      // low, because there is only 1.1 m between floor and roof
         };
     }
 }

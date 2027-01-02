@@ -137,6 +137,15 @@ static class VehiclePartsTests
         check("carriers: eight men in the back of both, and bullets from the MT-LB's gun", m1.Seats.Length == 9 && mt.Seats.Length == 9 && mt.SeatOf(V.Passenger8) == 8 && m1.SeatOf(V.Passenger8) == 9 && !mt.MainGun.Shells && !mt.MainGun.Shots.Hard);
         check("carriers: both tracks, from both sides", into(m1, P(1.27f, .4f, 0), P(-1, 0, 0), K.Rocket) == "Side TrackR" && into(mt, P(-1.425f, .4f, 0), P(1, 0, 0), K.Cannon) == "Side TrackL" && mt.TrackNear(P(1.3f, 0, 2), .6f) == V.TrackR);
 
+        // The game's soldier, estimated: hip joint .05 m over the seat, thigh .42, lower leg .43, 1.05 m from seat to helmet, all but the seat's height times his size.
+        float up_, out_; bool low_ = true; foreach (var q in mt.Seats)
+        {
+            float hips = q.Y + .07f, size = VehicleSpec.Shrink(hips, .98f, mt.RoofOver(q)), hip = hips - .03f * size, l = .43f * size; low_ &= size > .82f && hips + .98f * size < mt.RoofOver(q) && VehicleSpec.Legs(hip, .42f * size, l, mt.Floor, out up_, out out_);
+            VehicleSpec.Legs(hip, .42f * size, l, mt.Floor, out up_, out out_); low_ &= Math.Abs(hip + .42f * size * Math.Sin(up_) - l * Math.Cos(out_) - mt.Floor - .09f) < .002f; if (q.X != mt.Seats[0].X) low_ &= Math.Abs(q.X) - .42f * size * Math.Cos(up_) - l * Math.Sin(out_) > .05f;      // and his feet don't meet those across from him
+        }
+        check("carriers: nobody in the MT-LB reaches its roof, and their feet stand on its floor", low_ && mt.Seats.All(q => mt.RoofOver(q) == 1.56f));
+        check("carriers: on a high seat the legs stay as the game has them", !VehicleSpec.Legs(1.1f, .42f, .43f, .46f, out up_, out out_) && up_ == 0f && out_ == 0f);
+
         // Cars.
         var u = VehicleSpec.Uaz; var hv = VehicleSpec.Humvee; Func<VehicleSpec, P3, P3, K, string> meet = (c, p, d, k) => string.Join(",", c.Meet(p, d, 0, k).Parts.Select(x => x.ToString()).ToArray());
         check("cars: a bullet into the UAZ's tank, into the front wheel, through the radiator into the engine", meet(u, P(-.89f, .65f, 0), P(1, 0, 0), K.Bullet).StartsWith("Fuel") && meet(u, P(-.9f, .4f, 1.19f), P(1, 0, 0), K.Bullet) == "Wheel0" && meet(u, P(0, .9f, 1.84f), P(0, 0, -1), K.Bullet) == "Engine");
