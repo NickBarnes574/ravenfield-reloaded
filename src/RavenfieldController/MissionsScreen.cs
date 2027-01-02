@@ -116,6 +116,7 @@ namespace RavenfieldController
         public override void OnShown()
         {
             MatchScreen.EnsureLoaded();
+            MatchScreen.EndLook();
             string want = MatchScreen.PendingMap ?? MatchScreen.CurrentMap; MatchScreen.PendingMap = null;
             scenes = Scenes();
             sel = MissionModel.First(scenes, want);
@@ -206,7 +207,10 @@ namespace RavenfieldController
         void OpenOther()
         {
             if (OwnMaps.Is(MatchScreen.CurrentMap) || Lookup.Map(MatchScreen.CurrentMap) == null)
-                MatchScreen.PendingMap = MatchScreen.Recent.FirstOrDefault(r => Lookup.Map(r) != null && !OwnMaps.Is(r)) ?? Lookup.Maps().Where(m => !OwnMaps.Is(m)).Select(m => m.sceneName).FirstOrDefault();
+            {
+                string first = MatchScreen.Recent.FirstOrDefault(r => Lookup.Map(r) != null && !OwnMaps.Is(r)) ?? Lookup.Maps().Where(m => !OwnMaps.Is(m)).Select(m => m.sceneName).FirstOrDefault();
+                if (first != null) MatchScreen.Look(first);   // a look only: going back without a choice keeps the mission
+            }
             Kit.Swap(this, MatchScreen.Instance);
         }
 

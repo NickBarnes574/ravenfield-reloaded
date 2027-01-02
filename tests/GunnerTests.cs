@@ -15,8 +15,8 @@ static class GunnerTests
         var arm = SoldierMotionTests.Arms(); const int R = SoldierMotion.HandR, L = SoldierMotion.HandL; var hips0 = new V3(0f, .72f, 0f);
         var plain = new V3[19]; var r0 = SoldierMotionTests.Stand(); SoldierMotion.Place(hips0, r0, arm, plain); var gripR = plain[R - 2] + new V3(-.04f, -.15f, .36f); var gripL = plain[L - 2] + new V3(.04f, -.15f, .36f);
         r0[R] = SoldierMotionTests.Along(new V3(-.2f, .1f, 1f)); r0[L] = SoldierMotionTests.Along(new V3(.2f, .1f, 1f));
-        Func<GunnerState, float, V3, V3, int, Q4[]> go = null; V3[] p = null; V3 hips = hips0; float freeR = 0f, freeL = 0f;
-        go = (s, dt, a, b, n) => { Q4[] r = null; for (int i = 0; i < n; i++) { r = (Q4[])r0.Clone(); hips = hips0; p = new V3[19]; GunnerModel.Pose(s, dt, a, b, freeR, freeL, ref hips, r, arm, p); } return r; };
+        Func<GunnerState, float, V3, V3, int, Q4[]> go = null; V3[] p = null; V3 hips = hips0; float freeR = 0f, freeL = 0f, stoop = 1f;
+        go = (s, dt, a, b, n) => { Q4[] r = null; for (int i = 0; i < n; i++) { r = (Q4[])r0.Clone(); hips = hips0; p = new V3[19]; GunnerModel.Pose(s, dt, a, b, freeR, freeL, stoop, ref hips, r, arm, p); } return r; };
 
         var rest = new GunnerState(); var q = go(rest, 1f / 60f, gripR, gripL, 60); var held = p;
         check(rest.Lean == 0f && Gap(hips, hips0) < 1e-4f && Gap(p[SoldierMotion.Head], plain[SoldierMotion.Head]) < 1e-4f, "on the grips he stands as the game has him");
@@ -36,6 +36,13 @@ static class GunnerTests
         {
             var s = new GunnerState(); V3 last = new V3(); float most = 0f; for (int i = 0; i < 120; i++) { float t = Math.Min(1f, i / 30f); go(s, 1f / 60f, gripR, gripL + new V3(-.1f, -.45f, .55f) * t, 1); if (i > 0) most = Math.Max(most, Gap(p[L], last)); last = p[L]; }
             check(!float.IsNaN(last.X) && s.Lean <= 1f, "out of reach for good"); check(most < .05f, "the hand moves without a jump: " + most);
+        }
+        // A gun he may hardly lean for: the hand stops short, the other keeps its grip, the head stays up and no elbow rises over its shoulder.
+        foreach (float side in new[] { -1f, 1f })
+        {
+            stoop = .4f; freeL = side < 0f ? 1f : 0f; freeR = 1f - freeL; int h = side > 0f ? R : L, o = side > 0f ? L : R; var to = plain[h - 2] + new V3(side * .1f, -.4f, .6f); var s = new GunnerState(); q = go(s, 1f / 60f, side > 0f ? to : gripR, side > 0f ? gripL : to, 90); stoop = 1f; freeL = freeR = 0f;
+            check(s.Lean <= .401f && Gap(p[h], to) < Gap(plain[h - 2], to) - .48f + .01f, "goes toward the box: " + Gap(p[h], to)); check(Gap(p[o], side > 0f ? gripL : gripR) < .005f, "the other on its grip"); check(hips0.Y - hips.Y < .04f && p[SoldierMotion.Head].Y > plain[SoldierMotion.Head].Y - .1f, "not into his knees");
+            check(p[h - 1].Y < p[h - 2].Y && p[o - 1].Y < p[o - 2].Y, "elbows below the shoulders"); check(GunnerModel.Bend(q, arm, h, q[h]) < GunnerModel.Easy + .5f && GunnerModel.Bend(q, arm, o, q[o]) < GunnerModel.Most + .5f, "no sharp wrist");
         }
         // A grip near to him, held straight ahead with the forearm from below: the elbow goes out and up, the wrist is easier.
         {

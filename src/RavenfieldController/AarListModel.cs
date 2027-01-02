@@ -193,11 +193,11 @@ namespace RavenfieldController
         {
             switch (a)
             {
-                case AarAction.NextMap: case AarAction.ListSummary: return "→";
-                case AarAction.PauseCountdown: return c != null && c.Paused ? "▶" : "II";
-                case AarAction.EndList: case AarAction.EndSession: return "⏏";
-                case AarAction.ReplayList: return "↻";
-                case AarAction.EditList: return "⚙";
+                case AarAction.NextMap: case AarAction.ListSummary: return "chevron-right";
+                case AarAction.PauseCountdown: return c != null && c.Paused ? "play" : "II";
+                case AarAction.EndList: case AarAction.EndSession: return "x";
+                case AarAction.ReplayList: return "rotate-ccw";
+                case AarAction.EditList: return "settings";
             }
             return AarModel.Icon(a);
         }

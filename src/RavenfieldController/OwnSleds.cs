@@ -72,6 +72,8 @@ namespace RavenfieldController
     // Lives on each snowmobile: a car whose wheels are skis, with one track behind them.
     internal class OwnSled : OwnCar
     {
+        readonly Rider[] riders = { new Rider(), new Rider() };
+        static readonly Vector3 room = new Vector3(.2f, 0f, -.18f);      // while you drive and look out yourself, whoever rides behind sits this much out of the way: your eyes are where his gun and arms would be
         const float Aside = .24f, Over = .06f;      // while you ride behind, you sit this much to the right and higher: otherwise all you see is the driver's helmet
         MeshFilter track; Mesh[] links; GameObject lying; float run; int shown; Vector3 behind;
 
@@ -91,11 +93,24 @@ namespace RavenfieldController
             base.Update(); if (dead || v.dead || Time.deltaTime <= 0f) return;
             try
             {
-                bool you = v.seats[1].IsOccupied() && !v.seats[1].occupant.aiControlled; var to = behind + (you ? new Vector3(Aside, Over, 0f) : Vector3.zero); if (v.seats[1].transform.localPosition != to) v.seats[1].transform.localPosition = to;
+                bool you = v.seats[1].IsOccupied() && !v.seats[1].occupant.aiControlled; var to = behind + (you ? new Vector3(Aside, Over, 0f) : Yours0 ? room : Vector3.zero); if (v.seats[1].transform.localPosition != to) v.seats[1].transform.localPosition = to;
                 float speed = State.TrackL || v.rigidbody == null ? 0f : v.LocalVelocity().z; if (Mathf.Abs(speed) < .03f) return; run += speed * Time.deltaTime;
                 int k = (int)Mathf.Repeat(run / s.Pitch * s.Phases, s.Phases); if (k != shown) { shown = k; track.sharedMesh = links[k]; }
             }
             catch (Exception e) { Off(e); }
+        }
+
+        bool Yours0 { get { return ClearGlass.LooksOut(v) && LocalPlayer.actor.seat == v.seats[0]; } }      // you drive, and see it with your own eyes
+        void LateUpdate()
+        {
+            if (dead || v.dead) return; try { riders[0].Tick(v.seats[0], true, Yours0); riders[1].Tick(v.seats[1], false, false); } catch (Exception e) { Off(e); }
+        }
+
+        // The game drives only while three of its four springs touch the ground. Without a ski it is low in one corner and stood still on uneven ground (the A-1's first run, 0.85.20.622), so there its track pushes on by itself, at a crawl.
+        protected override void FixedUpdate()
+        {
+            base.FixedUpdate(); if (dead || v.dead || car == null || v.rigidbody == null || State.WheelsOff == 0 || !v.HasDriver() || !State.Drives(Time.time)) return;
+            float ask = v.Driver().controller.CarInput().y; int down = v.wheels.Count(w => w.isTouchingGround); float push = State.Crawls(down, ask, v.LocalVelocity().z, car.acceleration); if (push != 0f) v.rigidbody.AddForce(transform.forward * push, ForceMode.Acceleration);
         }
 
         // The track comes off and lies behind it in its rut.

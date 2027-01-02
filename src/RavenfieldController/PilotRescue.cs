@@ -422,7 +422,7 @@ namespace RavenfieldController
                 if (heli != null)
                     foreach (var s in heli.seats) { var a = s != null ? s.occupant : null; if (a != null && a.aiControlled && !a.dead) try { a.KillSilently(); } catch { } }
                 try { if (crew != null && !crew.dead) crew.KillSilently(); } catch { }
-                if (heli != null) UnityEngine.Object.Destroy(heli.gameObject);
+                VehicleStore.Remove(heli);
                 heli = null; crew = null; sq = null;
             }
 

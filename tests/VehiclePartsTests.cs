@@ -286,7 +286,14 @@ static class VehiclePartsTests
         {
             var eye = v.Seats[i] + P(0, VehicleSpec.EyeHigh, v.EyeAhead); float glass = v.GlassAhead(eye); check("cars: " + v.Id + ", the eyes of seat " + i + " are behind the windshield and not too close, " + glass.ToString("0.00") + " m", glass > .36f);
         }
-        foreach (var c in VehicleSpec.All) if (DriverView.Has(c))
+        foreach (var c in new[] { VehicleSpec.Titan, VehicleSpec.A1 })
+        {
+            const float high = 54.5f; float down = DriverView.Down(c, high), edge = down + high / 2f, wrists = DriverView.Hands(c); var eye = DriverView.Eye(c); float side = (float)(Math.Atan2(c.Grip.X, c.Bars.Z + c.Grip.Z - eye.Z) * 180 / Math.PI);
+            check("sleds: the driver of " + c.Id + " sees the bars and his hands (" + wrists.ToString("0.0") + " below level, " + side.ToString("0") + " to the side, the picture ends at " + edge.ToString("0.0") + ")", wrists < edge - .5f && side < 40f && down <= DriverView.Most && eye.Z > c.Seats[1].Z + .1f);
+            var st_ = new VehicleState(c); check("sleds: " + c.Id + " needs no push with both skis", st_.Crawls(4, 1f, 0f, 5f) == 0f); st_.Wear(V.Wheel0, K.Rocket, 0);
+            check("sleds: " + c.Id + " crawls without a ski, also when only two springs touch, and not in the air", st_.Crawls(2, 1f, 0f, 5f) > 5f && st_.Crawls(3, 1f, 0f, 5f) > 1f && st_.Crawls(2, -1f, 0f, 5f) < -5f && st_.Crawls(0, 1f, 0f, 5f) == 0f && st_.Crawls(3, 1f, 3f, 5f) == 0f && st_.Crawls(3, 0f, 0f, 5f) == 0f && st_.Drags(0f) == 0f && st_.Drags(5f) > .2f); st_.Wear(V.TrackL, K.Rocket, 0); check("sleds: " + c.Id + " doesn't without its track", st_.Crawls(3, 1f, 0f, 5f) == 0f);
+        }
+        foreach (var c in VehicleSpec.All) if (!c.Sled && DriverView.Has(c))
         {
             const float high = 54.5f; float down = DriverView.Down(c, high), edge = down + high / 2f, rim = DriverView.Below(c, c.SteerRim, 0f), wrists = DriverView.Hands(c);      // the game's usual picture, 54.5 degrees high
             check("cars: the driver of " + c.Id + " sees the upper rim (" + rim.ToString("0") + ") and his wrists (" + wrists.ToString("0") + ") over the picture's edge (" + edge.ToString("0") + " degrees below level) and looks down no more than " + down.ToString("0.0"), rim < edge - 2f && wrists < edge - .5f && down <= DriverView.Most);

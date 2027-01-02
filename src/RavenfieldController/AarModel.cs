@@ -167,15 +167,16 @@ namespace RavenfieldController
             return "Return to the menu";
         }
 
+        // Names of icons in the kit (not every screen's font has the signs this used to be); two letters are shown as text.
         public static string Icon(AarAction a)
         {
             switch (a)
             {
-                case AarAction.Retry: return "↻";
-                case AarAction.ChangeMap: return "⇄";
-                case AarAction.EditSettings: return "⚙";
+                case AarAction.Retry: return "rotate-ccw";
+                case AarAction.ChangeMap: return "map";
+                case AarAction.EditSettings: return "settings";
             }
-            return "⏏";
+            return "x";
         }
 
         // ---------- detailed tabs (AAR 8): only where the game has real data ----------

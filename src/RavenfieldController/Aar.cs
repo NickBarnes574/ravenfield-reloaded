@@ -752,6 +752,8 @@ namespace RavenfieldController
             Kit.Fill(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, -21), new Vector2(62, 21));
             Kit.Img(ic, Theme.Thumbnail, true);
             Kit.Label(ic.transform, "", TS.ItemTitle, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "Glyph";
+            var art = Kit.Child("Art", ic.transform).AddComponent<Image>(); art.raycastTarget = false; art.preserveAspect = true; art.color = Theme.TextPrimary;
+            Kit.Fill(art.gameObject, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-12, -12), new Vector2(12, 12));
             Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(80, 0), new Vector2(-16, -6)).name = "Label";
             Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(80, 4), new Vector2(-16, -2)).name = "Detail";
             b.onClick.AddListener(() => { int i = actions.IndexOf(go); if (i >= 0 && i < acts.Count) Aar.Act(acts[i]); });
@@ -765,7 +767,9 @@ namespace RavenfieldController
             var c = Aar.List;
             var label = go.transform.Find("Label").GetComponent<Text>();
             var detail = go.transform.Find("Detail").GetComponent<Text>();
-            go.transform.Find("Icon/Glyph").GetComponent<Text>().text = c != null || summary ? AarListModel.Icon(a, c) : AarModel.Icon(a);
+            string icon = c != null || summary ? AarListModel.Icon(a, c) : AarModel.Icon(a);
+            var art = go.transform.Find("Icon/Art").GetComponent<Image>(); art.sprite = icon.Length > 2 || icon == "x" ? Icons.Get(icon) : null; art.enabled = art.sprite != null;
+            go.transform.Find("Icon/Glyph").GetComponent<Text>().text = art.enabled || icon.Length > 2 ? "" : icon;
             label.text = c != null || summary ? AarListModel.Label(a, r, c) : AarModel.Label(a, r);
             detail.text = c != null || summary ? AarListModel.Detail(a, r, c) : AarModel.Detail(a, r);
             // A label without a detail line sits in the middle of the card (Pause countdown).

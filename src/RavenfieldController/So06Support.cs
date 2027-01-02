@@ -370,7 +370,7 @@ namespace RavenfieldController
         static void RemoveAll(List<Actor> made, Vehicle v)
         {
             foreach (var a in made) { try { if (a != null && !a.dead) a.KillSilently(); } catch { } }
-            try { if (v != null) UnityEngine.Object.Destroy(v.gameObject); } catch { }
+            try { if (v != null) VehicleStore.Remove(v); } catch { }
         }
 
         static void UpdateGroup(Group g, float t)

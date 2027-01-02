@@ -43,6 +43,7 @@ namespace RavenfieldController
         // The game's gunner: his wrists lie this far behind and outside of the grip, and he stands this far behind it (measured on the game's own gun).
         public const float WristBack = .14f, WristOut = .025f, StandBack = .11f;
         public const float GameGripZ = -.31f;                      // the grips of the game's own gun: everything that belongs to the gunner moves by the difference
+        public float Stoop = .4f;                                  // how far the soldier may lean to the box in the reload (GunnerModel.cs)
         public float GunnerBack { get { return GripZ - GameGripZ; } }
 
         public static readonly MountSpec M2 = new MountSpec
@@ -93,7 +94,7 @@ namespace RavenfieldController
         // The marks in its sight are for 200 to 600 m. The real one fires 350 to 400 a minute, 185 m/s, 29 rounds.
         public static readonly MountSpec Ags17 = new MountSpec
         {
-            Id = "ags17", Name = "AGS-17", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "ags17", Bore = .115f, Flat = true, Mirror = true,
+            Id = "ags17", Name = "AGS-17", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "ags17", Bore = .115f, Stoop = 1f, Flat = true, Mirror = true,
             Muzzle = .47f, GripX = .092f, GripY = -.062f, GripZ = -.385f, SightX = -.096f, SightY = .1f, EyeZ = -.482f, HingeY = .05f, HingeZ = .152f, LatchX = .05f, LatchY = .035f, LatchZ = -.28f, BoxZ = -.065f,
             KnobX = -.05f, KnobY = .028f, KnobZ = -.53f, Kickback = .008f, CaseX = 0f, CaseY = -.1f, CaseZ = .03f, HeatShot = .02f, HeatLost = .2f, Up = 35f, Down = 20f, AimFov = 24f,
             RocketFrom = "Thumper", Fires = "grenade", Reload = new MountReload { Draw = .12f },      // the gunner stands close behind it

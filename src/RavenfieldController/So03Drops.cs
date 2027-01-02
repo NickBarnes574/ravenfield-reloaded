@@ -689,7 +689,7 @@ namespace RavenfieldController
             catch (Exception e)
             {
                 try { if (pilot != null && !pilot.dead) pilot.KillSilently(); } catch { }
-                try { if (v != null) UnityEngine.Object.Destroy(v.gameObject); } catch { }
+                try { if (v != null) VehicleStore.Remove(v); } catch { }
                 Log("helicopter launch FAILED: " + e);
                 return "The helicopter couldn't take off";
             }

@@ -13,15 +13,15 @@ namespace RavenfieldController
         public const float Most = 11f, Spare = 3f;      // never look further down than that; that much picture is left below the wrists
         const double Deg = Math.PI / 180;
 
-        public static bool Has(VehicleSpec s) { return s.Car && !s.Sled && !s.Plates && s.SteerRim > 0f; }      // not behind armor: there the road matters more
+        public static bool Has(VehicleSpec s) { return s.Sled || s.Car && !s.Plates && s.SteerRim > 0f; }      // not behind armor: there the road matters more
         // The driver's eyes, in the vehicle.
-        public static P3 Eye(VehicleSpec s) { var p = s.Seats[0]; return new P3(p.X, p.Y + VehicleSpec.EyeHigh, p.Z + s.EyeAhead - (Has(s) ? Back : 0f)); }
+        public static P3 Eye(VehicleSpec s) { var p = s.Seats[0]; if (s.Sled) return p + s.Eyes; return new P3(p.X, p.Y + VehicleSpec.EyeHigh, p.Z + s.EyeAhead - (Has(s) ? Back : 0f)); }
         // How far below level something on the wheel is from there: `up` from its middle along the rim, `off` towards the driver.
         public static float Below(VehicleSpec s, float up, float off)
         {
             double t = s.SteerTilt * Deg; var e = Eye(s); double y = s.Steering.Y + up * Math.Cos(t) + off * Math.Sin(t), z = s.Steering.Z + up * Math.Sin(t) - off * Math.Cos(t); return (float)(Math.Atan2(e.Y - y, z - e.Z) / Deg);
         }
-        public static float Hands(VehicleSpec s) { return Below(s, s.SteerRim * (float)Math.Sin(HandsAt * Deg), Wrist); }
+        public static float Hands(VehicleSpec s) { if (s.Sled) { var e = Eye(s); var g = s.Bars + s.Grip; return (float)(Math.Atan2(e.Y - g.Y, g.Z - e.Z) / Deg); } return Below(s, s.SteerRim * (float)Math.Sin(HandsAt * Deg), Wrist); }
         // Degrees he looks down when he gets in, with a picture that is `high` degrees high: just enough for rim and hands, and the road stays in the middle of the windshield. He can look anywhere from there.
         public static float Down(VehicleSpec s, float high) { return Has(s) ? Math.Max(0f, Math.Min(Most, Hands(s) + Spare - high / 2f)) : 0f; }
 

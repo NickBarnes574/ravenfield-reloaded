@@ -176,14 +176,16 @@ Looks approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. T
 
 ## Snowmobiles: TITAN and A-1
 
-The Polaris Military 850 TITAN 155 (your side, white) and the Russian A-1 (the enemy, gray camouflage on the hood), for the Arctic radar map. Numbers and rules in `VehicleSleds.cs`, the vehicles in `OwnSleds.cs`. Shapes measured from photos; all numbers of damage and speed are our choices. Never run in the game yet.
+The Polaris Military 850 TITAN 155 (your side, white) and the Russian A-1 (the enemy, gray camouflage on the hood), for the Arctic radar map. Numbers and rules in `VehicleSleds.cs`, the vehicles in `OwnSleds.cs`. Shapes measured from photos; all numbers of damage and speed are our choices. First run in 0.85.20.622: they drive, turn, break and get repaired. How they sit, the driver's view and the crawl came after it: Built, Automated-test verified (numbers), UNTESTED IN GAME.
 
 - **Where:** only on a snow map. The map's plugin calls `OwnVehicles.SetSnowmobiles(sceneName, true)` once (public static, by reflection); then the game's quad (PROWLER, slot `Quad`) becomes the TITAN on your side and the A-1 on the enemy's, and the vehicle spawner lists the TITAN. On any of our maps `OwnVehicles.Named("titan")` or `("a1")` gives one.
 - **Built on the quad:** its four springs, engine sound, driving and both seats. The front springs stand under the bolts of the skis, which steer; the rear two under the track. They count as a car with one axle: the skis are its two wheels, `TrackL` is the one track.
 - **Two seats:** the driver at the handlebar, the passenger looks ahead and uses his own gun. While you ride behind, your seat moves a little to the right so that the driver's helmet isn't all you see. Both sit in the open: the bodies stop no rifle.
-- **Skis:** 6 rifle bullets each. One off: it turns half as well, pulls to that side and loses 15 % of its power. Both off: it hardly turns.
+- **How they sit** (`RiderModel.cs`, `Riders.cs`): the game's pose hangs the driver over the handlebar. He leans only as far as his arms need now; the passenger sits upright and his gun goes with him. No pack on the driver.
+- **The driver's own view:** eyes lower and further back than the game's (`Eyes`), looking 11 degrees down at first, so that handlebar, hands and windshield are in the picture. Only your arms are drawn in first person, so a camera outside films two arms without a body; in third person the whole soldier is there. While you drive in first person, whoever rides behind sits a little back and to the right.
+- **Skis:** 6 rifle bullets each. One off: it turns half as well, pulls to that side and loses 15 % of its power. Both off: it hardly turns. If it gets stuck with a ski off, its own track pushes it on at a crawl (`VehicleState.Crawls`).
 - **Track:** 12 rifle bullets on the TITAN, 14 on the A-1. It comes off, lies in the snow behind, and the snowmobile stops until it is repaired.
-- **Engine, under the hood:** 10 bullets stop it, 10 more light it. **Fuel, in front of the driver:** 8 bullets light it. Windshield: breaks, stops nothing.
+- **Engine, under the hood:** 10 bullets stop it, 10 more light it. **Fuel, in front of the driver:** 8 bullets light it; from the side a leg is usually in front of it. Windshield: breaks, stops nothing.
 - A blast close by takes a ski or the track, whichever is nearer. Repairs 20 s a part, as on the cars.
 - Health 600 and 700; they pull at 90 and 65 % of the quad (the quad's limit would be about 144 km/h on flat ground, worked out from its drag, not measured).
 

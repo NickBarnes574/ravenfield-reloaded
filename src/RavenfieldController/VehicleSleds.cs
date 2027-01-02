@@ -8,7 +8,7 @@ namespace RavenfieldController
     internal sealed partial class VehicleSpec
     {
         public bool Sled;
-        public float SpringX, SkiTurn = 28f, BarsTilt, Slide = 1f; public P3 Bars, Grip;      // where the two springs under the track are (from the middle); how far the skis turn; where the handlebar turns, how far its post leans back, the right grip from there; how well it holds sideways, as a share of the game's quad
+        public float SpringX, SkiTurn = 28f, BarsTilt, Slide = 1f; public P3 Bars, Grip, Eyes;      // where the two springs under the track are (from the middle); how far the skis turn; where the handlebar turns, how far its post leans back, the right grip from there; the driver's eyes from his seat, lower and further back than the game's, so that bars and hands come up in the picture; how well it holds sideways, as a share of the game's quad
         public float Belt = VehicleState.TrackHolds, Motor = VehicleState.EngineHolds, Tank = VehicleState.FuelHolds;      // points each of them stands, see VehicleState.Wear
 
         // What a blast beside it takes: the nearest wheel; on a snowmobile a ski or the track, whichever is nearer; on a boat a chamber of its collar.
@@ -42,8 +42,8 @@ namespace RavenfieldController
         public static readonly VehicleSpec Titan = new VehicleSpec
         {
             Id = "titan", Name = "TITAN 155", Model = "titan", Car = true, Sled = true, Under = .85f, Health = 600f, FireHurts = 35f, Crew = 2, Pull = .9f, Turning = 1f,
-            WheelX = .497f, WheelY = .15f, Axles = new[] { 1.009f }, WheelR = .4f, HubR = .28f, SpringX = .25f, Tires = 6f, Belt = 12f, Motor = 10f, Tank = 8f, Panes = 1, Windows = new VehicleWindow[0],
-            Bars = new P3(0f, 1.06f, .46f), BarsTilt = 26f, Grip = new P3(.325f, .034f, -.119f), Seats = new[] { new P3(0f, .832f, -.03f), new P3(0f, .92f, -.37f) }, TrackW = .508f, Pitch = .13979f,
+            WheelX = .497f, WheelY = .15f, Axles = new[] { 1.009f }, WheelR = .4f, HubR = .32f, SpringX = .25f, Tires = 6f, Belt = 12f, Motor = 10f, Tank = 8f, Panes = 1, Windows = new VehicleWindow[0],
+            Bars = new P3(0f, 1.06f, .46f), BarsTilt = 26f, Grip = new P3(.325f, .034f, -.119f), Seats = new[] { new P3(0f, .832f, -.03f), new P3(0f, .92f, -.37f) }, Eyes = new P3(0f, .638f, -.13f), TrackW = .508f, Pitch = .13979f,
             Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = TitanZones(), Boxes = TitanBoxes(), Wide = 1.18f, Long = 3.3f, Smoke = new P3(0f, .85f, .85f), AmmoFire = new P3(0f, .85f, .35f),
         };
 
@@ -71,8 +71,8 @@ namespace RavenfieldController
         public static readonly VehicleSpec A1 = new VehicleSpec
         {
             Id = "a1", Name = "A-1", Model = "a1", Car = true, Sled = true, Under = .85f, Health = 700f, FireHurts = 40f, Crew = 2, Pull = .65f, Turning = .9f,
-            WheelX = .48f, WheelY = .12f, Axles = new[] { .9f }, WheelR = .4f, HubR = .3f, SpringX = .28f, Tires = 6f, Belt = 14f, Motor = 10f, Tank = 8f, Panes = 1, Windows = new VehicleWindow[0],
-            Bars = new P3(0f, .919f, .131f), BarsTilt = 24f, Grip = new P3(.32f, .023f, -.113f), Seats = new[] { new P3(0f, .715f, -.235f), new P3(0f, .745f, -.66f) }, TrackW = .6f, Pitch = .12227f,
+            WheelX = .48f, WheelY = .12f, Axles = new[] { .9f }, WheelR = .4f, HubR = .33f, SpringX = .28f, Tires = 6f, Belt = 14f, Motor = 10f, Tank = 8f, Panes = 1, Windows = new VehicleWindow[0],
+            Bars = new P3(0f, .919f, .131f), BarsTilt = 24f, Grip = new P3(.32f, .023f, -.113f), Seats = new[] { new P3(0f, .715f, -.3f), new P3(0f, .745f, -.72f) }, Eyes = new P3(0f, .575f, -.15f), TrackW = .6f, Pitch = .12227f,
             Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = A1Zones(), Boxes = A1Boxes(), Wide = 1.15f, Long = 3.1f, Smoke = new P3(0f, .75f, .8f), AmmoFire = new P3(0f, .8f, .2f),
         };
     }
@@ -81,7 +81,13 @@ namespace RavenfieldController
     {
         // How much of its steering is left: a car without a front wheel half; a snowmobile without one ski half, without both hardly any.
         public float Steers { get { if (Spec.Boat) return BoatSteers; if (!Spec.Sled) return !Wheel[0] && !Wheel[Spec.Axles.Length] ? 1f : .5f; int n = WheelsOff; return n == 0 ? 1f : n == 1 ? .5f : .12f; } }
+        // A snowmobile without a ski, slower than a crawl: the push its track adds to the game's, which gives none with fewer than three springs on the ground. ask: what the driver wants, ahead 1, back -1.
+        public const float Crawl = 2.5f;
+        public float Crawls(int springs, float ask, float speed, float push)
+        {
+            if (!Spec.Sled || WheelsOff == 0 || TrackL || springs < 1 || Math.Abs(ask) < .1f || speed * Math.Sign(ask) > Crawl) return 0f; return ask * (springs >= 3 ? 2.5f : push + 2.5f);
+        }
         // How hard what is left of it drags, a second: no track = it stops at once and stays; a bare ski leg plows the snow; no engine = it rolls out.
-        public float Drags(float speed) { if (Spec.Jets) return .03f * WheelsOff; if (Spec.Boat) return .06f * WheelsOff; if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
+        public float Drags(float speed) { if (Spec.Jets) return .03f * WheelsOff; if (Spec.Boat) return .06f * WheelsOff; if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff * Math.Min(1f, speed / 3f) + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
     }
 }
