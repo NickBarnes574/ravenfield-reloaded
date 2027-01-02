@@ -45,12 +45,12 @@ All numbers are our choices and meant to be tuned.
 - **Going through:** a tank's shell reaches 2.6 m into it, a shaped charge 1.5 m, the front costs 1 m of that. The first two things on the way are hit.
 - **Tracks:** a hit low on the side, a blast of 150 or more beside it, or a mine. The track stays behind on the ground and the tank stops.
 - **Engine:** first hit stops it, second sets it on fire: 80 health a second. Stopped, the crew has it out after 10 s. At the very end of its health nobody can put it out.
-- **Main gun:** a hit on barrel or breech silences it; the tank takes only a quarter of a hit on the barrel.
+- **Main gun:** a hit on barrel or breech silences it; the tank takes only a quarter of a hit on the barrel. It loads for 4 s after every shot, the game's own reload; the 0.2 s in the first log were only its pause between shots.
 - **Ammunition:** the lids fly off and it burns upward; no shells any more, the crew lives. With `TurretFlies` it ends the tank instead and throws the turret.
 - **Crew:** four men. A dead driver or gunner is replaced after 10 s as long as there are men. With one man left nobody fires. With none everybody in it dies and it stands empty until somebody gets in.
 - **The driver's windows:** a rifle bullet breaks one, the next one through it hits him. A .50 goes through at once. While nothing is going on an AI driver looks out of his hatch, and one shot is enough.
 - **Commander:** whoever stands at the gun on the roof. He can be shot there.
-- **Repairs:** 20 s a part, standing still, 5 s after the last hit. A mechanic outside halves it, and your squad's mechanic goes to a tank with broken parts though its health is full.
+- **Repairs:** 20 s a part, standing still, 5 s after the last hit. A mechanic outside halves it, and your squad's mechanic goes to a tank with broken parts though its health is full. Holding the stick doesn't stop a repair: a tank that can't drive stays where it is.
 
 ## The T-72
 
@@ -165,3 +165,7 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 ## First person view
 
 Every gunner has a sight of its own: a line in `SightStyle` (VehicleSightModel.cs, by the vehicle's `Id`) and `assets/art/sight-<id>.png`, made with docs/design/vehicle-sights (model of what is around the sight, rendered by BakeRig, then finish.py). A vehicle without a line gets the Abrams' sight. It attaches by itself when the seat is enclosed and the weapon's `aimCamera` or `overrideCamera` is the active one; a helicopter's pilot view needs nothing but the driver seat's `camera`.
+
+## The view at the roof gun (fixed after the first run, 0.85.20.530)
+
+Under the game's tank turret every second joint lies on its back. `RoofGun` straightens them from the top down, before anything is placed on them. Before that it went from the bottom up: the gun came right by itself in the game, but the gunner's eye looked straight down at the roof. His camera now has what the game's open guns have: near limit 0.1 m, zoom while aiming, no shift of the picture with every round. In the picture of the main gun's sight the roof gun is not drawn, only its shadow. Untested in game.
