@@ -1526,7 +1526,7 @@ namespace RavenfieldController
                 {
                     var p = TargetPoint(x);
                     float dist = Vector3.Distance(d.Pos, p);
-                    if (dist > ImAwarenessModel.DroneSight || Physics.Linecast(d.Pos + Vector3.down * 0.5f, p, Sight)) continue;
+                    if (dist > ImAwarenessModel.DroneSight || VehicleKits.Jammed(p) || Physics.Linecast(d.Pos + Vector3.down * 0.5f, p, Sight)) continue;
                     bool seated = x.IsSeated() && x.seat.vehicle != null;
                     bool armored = seated && x.seat.vehicle.armorDamagedBy == Vehicle.ArmorRating.AntiTank;
                     bool roofed = Physics.Raycast(p + Vector3.up * 1.5f, Vector3.up, 30f, Level) || (seated && x.seat.enclosed);
@@ -1550,7 +1550,7 @@ namespace RavenfieldController
         // IM-03: an attack drone flies to the last contact and has to find you with its own camera. True = it sees you now.
         static bool Find(Drone d, Vector3 aim, float t, float dt)
         {
-            bool sees = Vector3.Distance(d.Pos, aim) <= ImAwarenessModel.DroneSight && !Physics.Linecast(d.Pos + Vector3.down * 0.5f, aim, Sight);
+            bool sees = Vector3.Distance(d.Pos, aim) <= ImAwarenessModel.DroneSight && !VehicleKits.Jammed(aim) && !Physics.Linecast(d.Pos + Vector3.down * 0.5f, aim, Sight);
             if (sees) { d.Goal = aim; d.GoalAt = t; d.GiveUp = 0f; return true; }
             if (ImAwareness.LastSeen > d.GoalAt) { d.Goal = lastKnown; d.GoalAt = ImAwareness.LastSeen; }     // someone else sees you
             if (!d.Diving && Ground(d.Pos, d.Goal) < ImAwarenessModel.Same)

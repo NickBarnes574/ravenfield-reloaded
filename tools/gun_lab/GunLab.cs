@@ -362,6 +362,43 @@ public class GunLab : BaseUnityPlugin
         if (back > 0) yield return new WaitForSeconds(.5f); crew = side.Where(fit).Take(need).ToList(); foreach (var x in crew) { var ai = (AiActorController)x.controller; Squaded(x);
             ai.CancelPath(true); ai.OverrideDefaultMovement(); } W("  crew: " + crew.Count + " of " + need + " (" + said + "; " + back + " came back)");
     }
+    // The vehicle list and the workbench (GUNLAB=screens-vehicles), in the main menu and without a match, at three shapes of window.
+    IEnumerator Screens()
+    {
+        Type list = AccessTools.TypeByName("RavenfieldController.VehicleListScreen"), bench = AccessTools.TypeByName("RavenfieldController.VehicleBenchScreen"); object l = AccessTools.Field(list, "Instance").GetValue(null), b = AccessTools.Field(bench, "Instance").GetValue(null);
+        Action<string> look = id => AccessTools.Method(list, "TourState").Invoke(l, new object[] { id }); Action<string, string> work = (state, with) => AccessTools.Method(bench, "TourState").Invoke(b, new object[] { state, with }); Action<object> shut = s => AccessTools.Method(s.GetType(), "Close").Invoke(s, null);
+        foreach (var size in new[] { new[] { 1920, 1080 }, new[] { 1680, 1050 }, new[] { 2560, 1080 } })
+        {
+            Screen.SetResolution(size[0], size[1], false); yield return new WaitForSecondsRealtime(1.5f); string n = "screen-" + size[0] + "x" + size[1]; W(n + ": really " + Screen.width + "x" + Screen.height);
+            AccessTools.Method(list, "Show").Invoke(null, new object[] { null, null }); foreach (var id in size[1] == 1080 && size[0] == 1920 ? new[] { "humvee", "lmtv", "abrams" } : new[] { "humvee" }) { look(id); yield return new WaitForSecondsRealtime(1.2f); yield return Shot(n + "-list-" + id); }
+            foreach (var t in new[] { new[] { "humvee", "parts", null }, new[] { "humvee", "roof", null }, new[] { "humvee", "paint", null }, new[] { "humvee", "builds", "humvee:roof=tow;cover=open" }, new[] { "lmtv", "bed", "lmtv:bed=gun" }, new[] { "lmtv", "parts", "lmtv:bed=gun" } })
+            {
+                if (size[0] != 1920 && t[1] != "parts") continue; look(t[0]); yield return null; AccessTools.Method(bench, "Show").Invoke(null, new object[] { t[0], (Action<bool>)(ok => { }) }); yield return null; work(t[1], t[2]); yield return new WaitForSecondsRealtime(1.4f); yield return Shot(n + "-bench-" + t[0] + "-" + t[1]); shut(b); yield return new WaitForSecondsRealtime(.3f);
+            }
+            shut(l); yield return new WaitForSecondsRealtime(.3f);
+        }
+        Screen.SetResolution(1920, 1080, false); yield return new WaitForSecondsRealtime(1f);
+    }
+    // One build of a vehicle (GUNLAB=kit-humvee:roof=tow;cover=open): from four sides, every place with you in it and its gun fired, a drive, then full of soldiers.
+    IEnumerator Kitted(string build, Vector3 from, int nr)
+    {
+        string id = build.Split(':')[0], n = "kit" + nr + "-" + id; quiet = true; aim = fire = prone = false; W("--- kit " + nr + " " + build); var kinds = AccessTools.TypeByName("RavenfieldController.OwnVehicles"); var prefab = Ask(kinds, build); if (prefab == null) { W("NO PREFAB"); yield break; }
+        new Harmony("nick.gunlab.kit" + nr).Patch(AccessTools.Method(typeof(FpsActorController), "CarInput"), postfix: new HarmonyMethod(typeof(GunLab), "CarInputIs")); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } Park(from); var look = facing; var at = stand; float big = id == "lmtv" ? 1.55f : 1f;
+        var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 45f; o.depth = 50f; o.nearClipPlane = .05f; o.enabled = false;
+        var car = Instantiate(prefab, at + Vector3.up, look).GetComponent<Vehicle>(); car.gameObject.SetActive(true); W("health " + car.health + ", " + car.seats.Count + " places, guns " + string.Join(" ", car.seats.Select(s => s.weapons == null || s.weapons.Length == 0 ? "-" : s.weapons[0].name).ToArray()));
+        me.SpawnAt(at + look * new Vector3(-6f, .3f, -7f), look, new WeaponManager.LoadoutSet { primary = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AK") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } yield return new WaitForSeconds(2f);
+        Func<Vector3, Vector3, string, IEnumerator> side = (p, to, s) => Side(o, car.transform.TransformPoint(p * big), car.transform.TransformPoint(to), n + s); W("stands tipped " + Vector3.Angle(car.transform.up, Vector3.up).ToString("0.0") + " degrees");
+        yield return side(new Vector3(-4f, 1.8f, 5f), Vector3.zero, "-a-front"); yield return side(new Vector3(4.2f, 2.4f, -4.8f), Vector3.zero, "-b-back"); yield return side(new Vector3(-5.5f, 1f, 0f), Vector3.zero, "-c-side");
+        for (int i = 0; i < car.seats.Count; i++)
+        {
+            bool sits = me.EnterSeat(car.seats[i], false); yield return new WaitForSeconds(1f); yield return Shot(n + "-d-seat" + i); var g = car.seats[i].activeWeapon; if (!sits) W("seat " + i + ": NOT POSSIBLE"); if (g == null) continue;
+            aim = true; yield return new WaitForSeconds(.7f); yield return Shot(n + "-e-aim" + i); int had = g.ammo; fire = true; yield return new WaitForSeconds(.6f); fire = false; yield return Shot(n + "-f-fire" + i); aim = false; W("seat " + i + " " + g.name + ": " + (had - g.ammo) + " rounds of " + had); yield return new WaitForSeconds(.5f);
+            yield return side(new Vector3(i % 2 == 0 ? 3.4f : -3.4f, 2.6f, -2.6f), new Vector3(0f, 1f, 0f), "-g-at-gun" + i);
+        }
+        me.EnterSeat(car.seats[0], false); driving = true; stick = new Vector2(0f, 1f); var a = car.transform.position; yield return new WaitForSeconds(4f); W("four seconds ahead: " + Vector3.Distance(a, car.transform.position).ToString("0.0") + " m, " + (car.Velocity().magnitude * 3.6f).ToString("0") + " km/h, tipped " + Vector3.Angle(car.transform.up, Vector3.up).ToString("0")); driving = false; stick = Vector2.zero; me.LeaveSeat(false); yield return new WaitForSeconds(.5f); Remove(car); yield return new WaitForSeconds(.5f);
+        car = Instantiate(prefab, at + Vector3.up, look).GetComponent<Vehicle>(); car.gameObject.SetActive(true); yield return new WaitForSeconds(1.5f); yield return Crew(car); for (int i = 0; i < car.seats.Count && crew != null && i < crew.Count; i++) crew[i].EnterSeat(car.seats[i], false); yield return new WaitForSeconds(1.5f); yield return side(new Vector3(-4f, 2.4f, 4f), new Vector3(0f, .6f, 0f), "-h-crew-front"); yield return side(new Vector3(3.6f, 3f, -4f), new Vector3(0f, .6f, 0f), "-i-crew-back");
+        foreach (var s in car.seats) if (s.IsOccupied()) s.occupant.LeaveSeat(false); yield return new WaitForSeconds(.3f); Free(); Remove(car); Destroy(o.gameObject); yield return new WaitForSeconds(.5f);
+    }
     // One of our own cars (GUNLAB=vehicle-humvee): every place in it, a drive, then a fresh one for every part with soldiers in it.
     IEnumerator Car(string id, Vector3 from)
     {
@@ -938,6 +975,7 @@ public class GunLab : BaseUnityPlugin
     IEnumerator Run()
     {
         var p = GameModeParameters.GetDefault(); p.configuration.SetInt("countTeam0", 1); p.configuration.SetInt("countTeam1", 1); if (Environment.GetEnvironmentVariable("GUNLAB_NIGHT") != null) p.nightMode = true;
+        var asked = Environment.GetEnvironmentVariable("GUNLAB"); if (asked != null && asked.Split(',').Contains("screens-vehicles")) { yield return Screens(); if (asked == "screens-vehicles") yield break; }
         W("starting Dustbowl"); GameManager.StartLevel(MapEntryData.CreateBasicBuiltIn("Dustbowl"), p);
         float t0 = Time.realtimeSinceStartup; while (!GameManager.instance.ingame && Time.realtimeSinceStartup - t0 < 120f) yield return null;
         yield return new WaitForSecondsRealtime(8f);
@@ -1000,6 +1038,7 @@ public class GunLab : BaseUnityPlugin
         on = true;
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("vehicle-")) { guns.Value = true; if (x == "vehicle-humvee" || x == "vehicle-uaz" || x == "vehicle-jeep" || x == "vehicle-jeepgun" || x == "vehicle-lmtv" || x == "vehicle-ural" || x == "vehicle-grad" || x == "vehicle-stryker" || x == "vehicle-btr80" || x == "vehicle-titan" || x == "vehicle-dirtbike" || x == "vehicle-a1" || x == "vehicle-bl680" || x == "vehicle-socr") yield return Car(x.Substring(8), from); else if (IsHeli(x.Substring(8))) yield return Heli(x.Substring(8), from); else yield return Tank(x.Substring(8), from); }
+        int kitNr = 0; if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("kit-")) { guns.Value = true; yield return Kitted(x.Substring(4), from, ++kitNr); }
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("plane-")) { guns.Value = true; yield return Fly(x.Substring(6), from); }
         if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
