@@ -265,10 +265,12 @@ namespace RavenfieldController
         // launcher). The kind is only reliable from the game's own type tags, i.e. tags that vanilla items use (Workshop
         // packs add pack-name tags like "NATO" that say nothing about the kind). Different type tags = incompatible;
         // an item without any type tag can't be told apart, so it still compares.
+        // The game's own types count on any weapon: all its machine guns are ours now, so no vanilla one has SUPPORT any more.
+        static readonly string[] GameTypes = { "ASSAULT", "MARKSMAN", "CLOSE QUARTERS", "SUPPORT", "STEALTH", "HANDGUNS", "PDW", "GRENADES", "ANTI ARMOR", "EQUIPMENT" };
         public static HashSet<string> TypeTags(IEnumerable<EquipItem> items)
         {
             var set = new HashSet<string>();
-            foreach (var i in items) if (!i.Nothing && i.Pack == "Vanilla") foreach (var t in i.Tags) set.Add(t);
+            foreach (var i in items) if (!i.Nothing) foreach (var t in i.Tags) if (i.Pack == "Vanilla" || Array.IndexOf(GameTypes, t) >= 0) set.Add(t);
             return set;
         }
 

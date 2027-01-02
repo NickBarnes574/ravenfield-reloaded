@@ -78,6 +78,7 @@ static class EquipmentTests
         var types = EquipmentQuery.TypeTags(new List<EquipItem> { nothing, ak, jaeger, bag, tube, natoRifle, natoTube });
         Eq(3, types.Count, "type tags = tags on vanilla items (Rifles, Equipment, Anti Armor)");
         Eq(false, types.Contains("NATO"), "pack tag is not a type tag");
+        Eq(true, EquipmentQuery.TypeTags(new List<EquipItem> { ak, W("PKM", "Reloaded", "SUPPORT", 24, 52, 650, 100, 5f) }).Contains("SUPPORT"), "the game's own types count on our guns too");
         Eq(true, EquipmentQuery.Comparable(ak, jaeger, types), "same type compares");
         Eq(false, EquipmentQuery.Comparable(bag, tube, types), "ammo bag vs launcher: no comparison");
         Eq("", EquipmentQuery.Compare(tube, bag, types), "incompatible compare line is empty");
