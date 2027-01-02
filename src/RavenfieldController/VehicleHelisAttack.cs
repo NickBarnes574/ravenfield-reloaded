@@ -6,7 +6,9 @@ namespace RavenfieldController
     // Pieces of the model: gunN (turns and tips, zero in At, barrel along z), gunT (only turns, zero in Turns; may be missing), sightN (the ball with the sight, zero in Sight; missing = it is part of the hull).
     internal sealed class HeliNose
     {
-        public VehicleGun Gun;
+        public VehicleGun Gun;                          // null: no gun, only the camera that leads the missiles (Little Bird)
+        public VehiclePart Who = VehiclePart.Gunner;    // who works it
+        public P3[] Screen;                             // his screen in the cockpit, corners from the lower left round to the upper left: shows the camera's live picture while the player sits there. null = none
         public P3 Turns, At, Sight;                     // the axis it turns about, the one it tips about, and where the sight looks from
         public float Ahead = .35f, Muzzle = 1f;         // how far in front of Sight its camera is, clear of the model; from At to where the rounds leave
         public float Aside = 90f, Up = 15f, Down = 55f, Speed = 90f;      // degrees to each side, up, down, and a second
