@@ -31,6 +31,11 @@ namespace RavenfieldController
         public static bool Flares(float pull, float height, float left) { return left > 0f && pull > .3f && height < FlareHeight; }
         // How hard it turns about itself without a tail rotor; the fin helps while it flies fast.
         public static float Spin(float speed) { return 3.2f * (1f - .65f * Math.Max(0f, Math.Min(1f, speed / 35f))); }
+        // What the front and the rear pair of its gear weigh: they hang on the body as weights of their own, and the lift pulls only at the body's middle. Together as heavy as the game's, and shared out so that they pull neither end down:
+        // with the game's own 50 and 10 kg a helicopter whose front pair is far ahead and whose rear pair is near falls on its nose by itself. They hang under the middle and the lift leans forward a little, hence Leans.
+        public const float GearWeight = 60f, MiddleY = 1.5f, MiddleZ = .1f, Leans = .0526f;      // kg; the body's middle of weight, from the ground and from the mast
+        public static float GearArm(float z, float radius) { return z - MiddleZ + Leans * (MiddleY - radius); }
+        public float FrontWeight { get { float front = GearArm(Gear[0], Gear[1]), rear = GearArm(Gear[3], Gear[4]); return Math.Max(3f, Math.Min(GearWeight - 3f, GearWeight * -rear / (front - rear))); } }
         public const float TakeOver = .6f, FireHurts = 90f;      // seconds until the second pilot has it; health a second
     }
     internal sealed class HeliGun { public VehiclePart Who; public string Name, Piece; public P3 At, Eye; public float SightY = .135f, SightZ = -.45f;      // the eye when aiming, from the gun's axis

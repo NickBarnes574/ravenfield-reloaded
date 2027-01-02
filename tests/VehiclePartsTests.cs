@@ -7,6 +7,19 @@ using K = RavenfieldController.VehicleShot;
 // Damage by part of our own vehicles: VehicleParts.cs.
 static class VehiclePartsTests
 {
+    // The lab's flight in sums: six seconds up, one of nose down, three more. How far the nose is down in the end, in degrees. Forces as in the game's Helicopter; its gear is two weights fixed under the body. front: kg.
+    static float Flown(VehicleSpec v, float front, float push = .4f)
+    {
+        const float M = 800f, drag = 1f; var h = v.Heli; float legY = 0f, legZ = 0f, mass = M, turn = 0f, vol = 0f, at = 0f, w = 0f, vy = 0f, vz = 0f;
+        foreach (var b in v.Boxes.Where(q => !q.Pass)) { float x = b.X1 - b.X0, y = b.Y1 - b.Y0, z = b.Z1 - b.Z0, dy = (b.Y0 + b.Y1) / 2f - HeliSpec.MiddleY, dz = (b.Z0 + b.Z1) / 2f - HeliSpec.MiddleZ, q = x * y * z; vol += q; turn += q * ((y * y + z * z) / 12f + dy * dy + dz * dz); } turn *= M / vol;
+        for (int i = 0; i < 2; i++) { float m = i == 0 ? front : HeliSpec.GearWeight - front, y = h.Gear[i * 3 + 1] - HeliSpec.MiddleY, z = h.Gear[i * 3] - HeliSpec.MiddleZ; mass += m; legY += m * y; legZ += m * z; turn += m * (y * y + z * z); } legY /= mass; legZ /= mass;
+        const float dt = .02f; for (float t = 0f; t < 10f; t += dt)
+        {
+            float up = (float)Math.Cos(at), ahead = (float)Math.Sin(at), c = .95f, lift = (t < 6f ? 1f : .3f) * 8f + 9.31f, along = vy * -ahead + vz * up; float fu = lift * .9987f * c, ff = lift * .05f; fu += along * .025f;      // on the body, up and ahead as it sees them
+            w += ((t >= 6f && t < 7f ? push * h.Agile * .35f : 0f) + M * (-legY * ff + legZ * fu) / turn - drag * w) * dt; at += w * dt; vy += (M / mass * (fu * up - ff * ahead) - 9.81f - .08f * vy) * dt; vz += (M / mass * (fu * ahead + ff * up) - .08f * vz) * dt;
+        }
+        return at * 57.3f;
+    }
     static VehicleSpec A { get { return VehicleSpec.Abrams; } }
     static P3 P(float x, float y, float z) { return new P3(x, y, z); }
     static string Hit(P3 p, P3 d, float yaw, K k, bool gun = false, bool open = false) { var h = A.Hit(p, d, yaw, k, gun, open); return h.Side + " " + string.Join(",", h.Parts.Select(x => x.ToString()).ToArray()); }
@@ -105,6 +118,8 @@ static class VehiclePartsTests
         }
         foreach (var v in VehicleSpec.All.Where(q => q.Heli != null))
         {
+            var fw = v.Heli; float old = Flown(v, 50f), now = Flown(v, fw.FrontWeight), asked = .4f * fw.Agile * .35f * 57.3f;
+            check("helicopters: " + v.Id + " keeps its nose where the pilot puts it (" + now.ToString("0") + " degrees, " + old.ToString("0") + " with the game's weights)", now > asked * .7f && now < asked * 1.3f && Math.Abs(Flown(v, fw.FrontWeight, 0f)) < 5f);
             var h = v.Heli; check("helicopters: " + v.Id + " has a seat, a turn and a place for shots on everybody, the pilot first", h.Crew.Length == h.Seats.Length && h.Crew.Length == h.SeatTurn.Length && h.Crew.Length <= 8 && h.Crew[0] == V.Driver && Enumerable.Range(0, h.Crew.Length).All(i => v.SeatOf(h.Crew[i]) == i && v.Zones.Any(z => z.Part == h.Crew[i] && h.Seats[i].X > z.X0 && h.Seats[i].X < z.X1 && h.Seats[i].Z > z.Z0 - .2f && h.Seats[i].Z < z.Z1 + .2f)));
             check("helicopters: " + v.Id + "'s boxes are right, a pane for each window", v.Boxes.All(q => q.X0 < q.X1 && q.Y0 < q.Y1 && q.Z0 < q.Z1) && Enumerable.Range(0, v.Panes).All(i => v.Boxes.Any(q => q.Name == "glass" + i && q.Pass)) && v.Boxes.Count(q => q.Name.StartsWith("glass")) == v.Panes && v.Boxes.Select(q => q.Name).Distinct().Count() == v.Boxes.Length && v.Zones.Count(z => z.Part == V.EngineR) == h.Engines - 1);
             var g = GunModelFile.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(src, "../../assets/weapons/" + v.Model + ".bin"))); var need = new[] { "hull", "rotorhead", "blades", "tailhead", "tailblades", "far_hull" }.Concat(h.DoorGuns.Select(q => q.Piece)).Concat(h.NoseGun != null ? new[] { "gunN" } : new string[0]).Concat(Enumerable.Range(0, v.Panes).SelectMany(i => new[] { "glass" + i, "glass" + i + "x" })).ToArray();

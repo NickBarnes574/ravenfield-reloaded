@@ -33,7 +33,7 @@ namespace RavenfieldController
             if (blurs.Any(b => b == null)) throw new Exception("its rotors are not the ones we know");
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if ((r is MeshRenderer || r is SkinnedMeshRenderer) && !blurs.Contains(r)) { var f = r.GetComponent<MeshFilter>(); if (f != null) f.sharedMesh = null; r.enabled = false; }
             var front = root.Find("Front Wheels Collider"); var back = root.Find("Back Wheel Collider"); foreach (var c in go.GetComponentsInChildren<Collider>(true)) if (c.GetComponent<Seat>() == null && c.transform != front && c.transform != back) UnityEngine.Object.DestroyImmediate(c);
-            Leg(front, h.Gear, 0, s.Under); Leg(back, h.Gear, 3, s.Under);
+            Leg(front, h.Gear, 0, s.Under, h.FrontWeight); Leg(back, h.Gear, 3, s.Under, HeliSpec.GearWeight - h.FrontWeight);
             v.teamColorMaterials = new MaterialTarget[0]; v.name = s.Name; v.maxHealth = s.Health; v.avoidanceSize = new Vector2(Mathf.Min(h.RotorR, 6f), s.Long / 2f + .5f); v.ramSize = new Vector3(s.Wide / 2f, .9f, 3f); v.ramOffset = new Vector3(0f, 1.3f - s.Under, 1f); v.canFireAtOwnVehicle = false; v.manouverability = h.Agile;
 
             // ---- our look
@@ -74,9 +74,9 @@ namespace RavenfieldController
         static void Unled(GameObject go) { foreach (var a in go.GetComponentsInChildren<AimTransform>(true)) if (a.idleTransform == null || a.aimTransform == null) UnityEngine.Object.DestroyImmediate(a); }
 
         // What it stands on: a lying capsule of its own weight, held by a joint. Wheels or skids.
-        static void Leg(Transform t, float[] gear, int i, float under)
+        static void Leg(Transform t, float[] gear, int i, float under, float weight)
         {
-            if (t == null) return; t.localPosition = new Vector3(0f, gear[i + 1] - under, gear[i]); var c = t.GetComponent<CapsuleCollider>(); if (c != null) { c.center = Vector3.zero; c.radius = gear[i + 1]; c.height = gear[i + 2]; } var j = t.GetComponent<Joint>(); if (j != null) { j.anchor = Vector3.zero; j.autoConfigureConnectedAnchor = true; }
+            if (t == null) return; t.localPosition = new Vector3(0f, gear[i + 1] - under, gear[i]); var c = t.GetComponent<CapsuleCollider>(); if (c != null) { c.center = Vector3.zero; c.radius = gear[i + 1]; c.height = gear[i + 2]; } var j = t.GetComponent<Joint>(); if (j != null) { j.anchor = Vector3.zero; j.autoConfigureConnectedAnchor = true; } var b = t.GetComponent<Rigidbody>(); if (b != null) b.mass = weight;
         }
         static void Spins(VehicleSpec s, Rotor r, Vector3 hub, Quaternion axis, Vector3 speed, string head, string blades, Quaternion lie, float blur, Vector3 blurAt, Quaternion blurLie)
         {
@@ -135,7 +135,7 @@ namespace RavenfieldController
         void Awake()
         {
             Start_(); heli = (Helicopter)v; h = s.Heli; force = heli.rotorForce; agile = heli.manouverability; ground = heli.groundEffectAcceleration; lift = heli.aerodynamicLift; main = transform.Find("Rotor").GetComponent<Rotor>(); tail = transform.Find("Tail Rotor Parent").GetComponent<Rotor>();
-            mainParts = Turning(main); tailParts = Turning(tail); var b = GetComponent<Rigidbody>(); if (b != null) b.centerOfMass = new Vector3(0f, 1.5f - s.Under, .1f); spare = HeliSpec.FlareSeconds;      // its boxes weigh as much in the tail as in the cabin: it would hang on its rotor tail down
+            mainParts = Turning(main); tailParts = Turning(tail); var b = GetComponent<Rigidbody>(); if (b != null) b.centerOfMass = new Vector3(0f, HeliSpec.MiddleY - s.Under, HeliSpec.MiddleZ); spare = HeliSpec.FlareSeconds;      // its boxes weigh as much in the tail as in the cabin: it would hang on its rotor tail down
         }
         static GameObject[] Turning(Rotor r) { return new[] { r.solidRotorRenderer.gameObject, r.blurredRotorRenderer.gameObject }; }
         void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
