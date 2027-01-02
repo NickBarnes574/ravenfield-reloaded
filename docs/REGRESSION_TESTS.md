@@ -1175,3 +1175,14 @@ Death (Hud > DeathCard on):
 - [ ] An enemy behind a wall or a ridge is still safe. A tank takes the same damage as before; an enemy jeep takes more from a near miss.
 - [ ] An enemy rocket near you or your squad hurts as much as before. Your own rocket near you too.
 - [ ] Log: one "[Blast]" line per weapon with the game's own numbers and the new reach, no "[Blast] stopped".
+
+## Turret marks (2 Jan 2027, UNTESTED IN GAME)
+
+- [ ] Tank, third person, not zoomed: four lines and a dot in the middle with the distance, a ring with gaps that follows the turret and closes when the gun is there. Same while holding LT.
+- [ ] Look behind you: a small arrow beside the lines shows which way the gun points until the ring comes into the picture.
+- [ ] Fire the main gun: the ring goes dim and fills clockwise until the next shell is loaded.
+- [ ] Gun behind a wall or a rise: the ring lies on what the shell would hit. Against the sky it still closes round the dot.
+- [ ] Driving over bumps with the gun on target: the ring does not flicker between open and closed.
+- [ ] Mounted gun and roof gun: the same marks. First person, cars without a gun, planes and helicopters as the pilot: as before.
+- [ ] Settings > reticles: the preview shows both marks; other styles of Aim reticle and Gun reticle still draw their old shapes; None hides them.
+

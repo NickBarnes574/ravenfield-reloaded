@@ -394,6 +394,7 @@ namespace RavenfieldController
         // ---------- Third-person vehicle crosshair ----------
         public static void DrawVehicleCrosshair()
         {
+            if (Event.current.type != EventType.Repaint) return;
             var a = LocalPlayer.actor;
             var ctrl = LocalPlayer.controller;
             if (a == null || a.dead || !a.IsSeated() || ctrl == null) return;
@@ -414,17 +415,27 @@ namespace RavenfieldController
                 if (TankControls.IsOwn(h.collider, seat.vehicle)) continue;
                 if (h.distance < nearest) { nearest = h.distance; point = h.point; }
             }
+            bool turret = TankControls.Sighting;
+            if (turret) point = ray.GetPoint(TurretSightModel.Reach(nearest, (TankControls.AimPoint - muzzle.position).magnitude));
             Reticles.DrawLock(cam, w);
             // Lucide Tactical 2.0 (Nick 15 Dec): the reticle for what the weapon fires, its zoomed drawing while LT zooms;
             // unzoomed it can be turned off ([Reticles] ThirdPersonUnzoomed).
             bool zoomed = TacticalArt.Zoomed(CamAim.T);
-            if (!Reticles.ThirdPersonShown(zoomed)) return;
+            if (!turret && !Reticles.ThirdPersonShown(zoomed)) return;
             var kind = Reticles.KindOf(w, seat.vehicle);
             Vector3 bomb;
             if (kind == VehicleWeaponKind.Bomb && BombSight.Impact(seat, out bomb)) point = bomb;   // bombs: where they land
             Vector3 sp = cam.WorldToScreenPoint(point);
-            if (sp.z <= 0f) return;
             var gp = new Vector2(sp.x, Screen.height - sp.y);
+            if (turret && Reticles.GunModern)
+            {
+                var look = new Vector2(Screen.width / 2f, Screen.height / 2f); float scale = Screen.height / 1080f;
+                if (TurretSightModel.Outside(sp.x, sp.y, sp.z, Screen.width, Screen.height, TurretSightModel.Ring * scale)) { TurretSight.DrawPointer(look, scale, cam.transform.InverseTransformDirection(muzzle.forward)); return; }
+                TurretSight.DrawGun(gp, look, scale, Reticles.ReadyFraction(w), kind);
+                Reticles.DrawStatus(gp, scale, seat.vehicle, w);
+                return;
+            }
+            if (sp.z <= 0f) return;
             Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w), kind, zoomed);
             Reticles.DrawStatus(gp, Screen.height / 1080f, seat.vehicle, w);
         }

@@ -1,6 +1,7 @@
 // Vehicle reticles (IMGUI). Two markers, Modern (War Thunder-like) style by default:
 //  - Aim reticle: where the camera is aiming (Modern controls). The turret turns toward it.
 //  - Gun reticle: where the gun is pointing right now. Its ring fills up while the gun reloads.
+// Modern on a turret you turn by looking is drawn by TurretSight.cs; here are the other styles, aircraft and the settings.
 // Shapes are baked once into textures from simple lines/circles, with a dark outline for contrast.
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,7 @@ namespace RavenfieldController
         public static void Bind(ConfigFile c)
         {
             aimStyle = c.Bind("Reticles", "AimReticle", AimReticleStyle.Modern, "Marks where the camera is aiming with War Thunder controls. The turret turns toward it.");
-            gunStyle = c.Bind("Reticles", "GunReticle", GunReticleStyle.Modern, "Marks where your vehicle's gun is pointing in third person (all vehicles). None hides it.");
+            gunStyle = c.Bind("Reticles", "GunReticle", GunReticleStyle.Modern, "Marks where your vehicle's gun is pointing in third person (all vehicles). On a tank's turret a ring follows the gun and closes once it points where you look. None hides it.");
             colour = c.Bind("Reticles", "ReticleColor", ReticleColour.White, "Colour of both reticles.");
             size = c.Bind("Reticles", "ReticleSize", 1f, new ConfigDescription("Size of both reticles.", new AcceptableValueRange<float>(0.5f, 2f)));
             opacity = c.Bind("Reticles", "ReticleOpacity", 0.9f, new ConfigDescription("How solid the reticles are.", new AcceptableValueRange<float>(0.2f, 1f)));
@@ -36,7 +37,7 @@ namespace RavenfieldController
             range = c.Bind("Reticles", "ShowRange", true, "Show the distance to where you're aiming next to the aim reticle.");
             footStyle = c.Bind("Reticles", "Crosshair", AimReticleStyle.Modern, "The crosshair on foot, while you fire from the hip. Modern changes with your weapon, opens as you walk and fire, and shows where the barrel points. The others are one fixed shape. None hides it. Uses the reticle color, size and opacity.");
             footWhenAiming = c.Bind("Reticles", "OnFootReticleWhenAiming", false, "Keep the crosshair on foot while aiming down sights.");
-            unzoomed = c.Bind("Reticles", "ThirdPersonUnzoomed", true, "Show the vehicle weapon reticle in third person when you are not zoomed in. Off = it shows only while zooming (LT).");
+            unzoomed = c.Bind("Reticles", "ThirdPersonUnzoomed", true, "Show the vehicle weapon reticle in third person when you are not zoomed in. Off = it shows only while zooming (LT). Turrets that turn to where you look always show it.");
             lockMarkers = c.Bind("Reticles", "LockMarkers", true, "Mark the target a lock-on weapon is locking (corner brackets) and has locked (filled), in third person.");
         }
 
@@ -235,6 +236,20 @@ namespace RavenfieldController
         public static bool FootWhenAiming => footWhenAiming != null && footWhenAiming.Value;
         public static float Size => size.Value;
         public static Color FootTint => Tint();
+        public static bool AimModern => aimStyle != null && aimStyle.Value == AimReticleStyle.Modern;
+        public static bool GunModern => gunStyle != null && gunStyle.Value == GunReticleStyle.Modern;
+        public static bool ShowsRange => range != null && range.Value;
+        public static bool ShowsReload => reload != null && reload.Value;
+
+        // A short text under a reticle, its top in the middle at c.
+        public static void Words(Vector2 c, float scale, string text)
+        {
+            Styles(scale); var tint = Tint(); var old = rangeStyle.alignment; rangeStyle.alignment = TextAnchor.UpperCenter;
+            var r = new Rect(Mathf.Round(c.x - 78f * scale), Mathf.Round(c.y), 160f * scale, 26f * scale);      // IMGUI sets the bold line 2 to the left of its middle
+            rangeStyle.normal.textColor = Theme.Shadow(0.7f * tint.a); GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, rangeStyle);
+            rangeStyle.normal.textColor = tint; GUI.Label(r, text, rangeStyle); rangeStyle.alignment = old;
+        }
+
         public static void DrawFixed(Vector2 c, float scale, AimReticleStyle style, float alpha)
         {
             var b = Get("aim" + style, () => AimShape(style));
@@ -409,6 +424,7 @@ namespace RavenfieldController
         // Settings panel preview (drawn inside the panel's scaled GUI matrix).
         public static void DrawPreview(Rect r)
         {
+            if (AimModern && GunModern) { TurretSight.DrawPreview(r); return; }
             float t = Time.unscaledTime;
             var c = r.center;
             DrawAim(c, 1f, 350f);
