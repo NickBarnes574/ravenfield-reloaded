@@ -31,7 +31,7 @@ namespace RavenfieldController
         static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type)
         {
             bool yours = team == GameManager.PlayerTeam(); if (!Here) return null;
-            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley) : OneOf(VehicleSpec.Bmp2); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; default: return null; }
+            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; default: return null; }
         }
         // A side with more than one of a kind gets any of them.
         static VehicleSpec OneOf(params VehicleSpec[] of) { return of[UnityEngine.Random.Range(0, of.Length)]; }
@@ -177,6 +177,11 @@ namespace RavenfieldController
         // ---------- shots ----------
         internal static OwnParts Of(Vehicle v) { OwnParts t; return v != null && Live.Count > 0 && Live.TryGetValue(v, out t) && t != null ? t : null; }
         internal static bool Broken(Vehicle v) { var t = Of(v); return t != null && (t.State.Broken || t.State.Fire); }      // for the squad's mechanic: something to do though its health is full
+        static Seat Free(VehicleSpec s, Seat x)
+        {
+            var all = x.vehicle.seats; int at = all.IndexOf(x), place = s.PlaceOf(at); var d = place >= 0 ? s.DoorOf(place) : null; if (d == null && !s.Carrier) return x;
+            for (int i = 0; i < all.Count; i++) { int p = s.PlaceOf(i); if ((d != null ? p >= 0 && d.Takes(p) : i > 0) && all[i] != null && all[i].gameObject.activeSelf && !all[i].IsOccupied()) return all[i]; } return x;
+        }
         static readonly FieldInfo lastExplosion = AccessTools.Field(typeof(ActorManager), "lastExplosion");
         internal static Vector3 LastExplosion { get { return lastExplosion != null ? ((ExplosionInfo)lastExplosion.GetValue(ActorManager.instance)).point : Vector3.zero; } }
 
@@ -220,6 +225,11 @@ namespace RavenfieldController
             [HarmonyPatch(typeof(Vehicle), nameof(Vehicle.Repair))]
             [HarmonyPostfix]
             static void Mechanic(Vehicle __instance, float amount) { var t = Of(__instance); if (t != null && amount > 0f) t.MechanicAt = Time.time; }
+
+            // Several seats behind one door: you look at all of them at once, so a taken one means the next free one, and nobody is thrown out while there is room.
+            [HarmonyPatch(typeof(FpsActorController), "SampleUseRay")]
+            [HarmonyPostfix]
+            static void NextFree(ref Seat ___useRayHoverSeat) { if (Live.Count == 0 || ___useRayHoverSeat == null || !___useRayHoverSeat.IsOccupied()) return; var t = Of(___useRayHoverSeat.vehicle); if (t != null) ___useRayHoverSeat = Free(t.State.Spec, ___useRayHoverSeat); }
 
             [HarmonyPatch(typeof(MountedWeapon), nameof(MountedWeapon.CanFire))]
             [HarmonyPostfix]
@@ -266,6 +276,15 @@ namespace RavenfieldController
             }
             if (ownFire && v.burning) v.health = Mathf.Max(1f, v.health - s.FireHurts * Time.deltaTime);
         }
+        protected Transform[] rear = new Transform[0]; float rearOpen, rearUntil; int riders; Collider rampBox;
+        protected void FindRear() { rear = Enumerable.Range(0, s.Rear != null ? s.Rear.Length : 0).Select(i => body.Find("Reloaded rear" + i)).ToArray(); var t = s.Car && rear.Length > 0 ? body.Find("Reloaded ramp box") : null; rampBox = t != null ? t.GetComponent<Collider>() : null; }
+        // Ramp or doors open for a moment when somebody in the back gets in or out.
+        protected void Doors(float now)
+        {
+            int n = 0; for (int i = s.Manned ? 2 : 1; i < v.seats.Count; i++) if (v.seats[i].IsOccupied()) n++; if (n != riders) { riders = n; rearUntil = now + 4f; } float want = now < rearUntil && v.rigidbody != null && v.rigidbody.velocity.sqrMagnitude < 9f ? 1f : 0f; if (rearOpen == want) return;
+            rearOpen = Mathf.MoveTowards(rearOpen, want, Time.deltaTime / .9f); float a = s.RearOpens * Mathf.SmoothStep(0f, 1f, rearOpen); for (int i = 0; i < rear.Length; i++) if (rear[i] != null) rear[i].localRotation = rear.Length == 1 ? Quaternion.Euler(-a, 0f, 0f) : Quaternion.Euler(0f, i == 0 ? a : -a, 0f);
+            if (rampBox != null) rampBox.enabled = rearOpen < .5f;      // while it is down nothing covers them
+        }
         protected void Smoke() { if (v.smokeParticles != null && State.Engine && !v.smokeParticles.isPlaying) v.smokeParticles.Play(); else if (v.smokeParticles != null && !State.Engine && v.smokeParticles.isPlaying && v.health >= v.maxHealth * .5f) v.smokeParticles.Stop(); }
         protected void Sooty() { wreck = true; State.Fire = false; var soot = OwnVehicles.Burnt(s); foreach (var r in GetComponentsInChildren<MeshRenderer>(true)) if (r.name.StartsWith("Reloaded")) r.sharedMaterial = soot; }
 
@@ -277,12 +296,12 @@ namespace RavenfieldController
     internal class OwnTank : OwnParts
     {
         MountedStabilizedTurret main, missile;
-        Transform top, hatch, head, barrel; MeshFilter[] tracks; Transform[][] wheels; GameObject[] glass, skirts; Mesh[] links; Transform launcher; Transform[] rear; float raised, rearOpen, rearUntil; int riders; ParticleSystem ammoFire; readonly GameObject[] lying = new GameObject[2]; readonly float[] run = new float[2]; readonly int[] shown = { 0, 0 };
+        Transform top, hatch, head, barrel; MeshFilter[] tracks; Transform[][] wheels; GameObject[] glass, skirts; Mesh[] links; Transform launcher; float raised; ParticleSystem ammoFire; readonly GameObject[] lying = new GameObject[2]; readonly float[] run = new float[2]; readonly int[] shown = { 0, 0 };
         float open, alertAt = -100f, recoil, ammoOut; int had; Actor roofMan; AiActorController ai;
 
         void Awake()
         {
-            Start_(); var ws = v.seats[0].weapons; main = ws.Length > 0 ? (MountedStabilizedTurret)ws[0] : null; missile = s.Missile != null && ws.Length > 1 ? (MountedStabilizedTurret)ws[1] : null; launcher = Mounts.Find(transform, "Reloaded launcher"); rear = Enumerable.Range(0, s.Rear != null ? s.Rear.Length : 0).Select(i => body.Find("Reloaded rear" + i)).ToArray(); top = Mounts.Find(transform, "Reloaded turret");
+            Start_(); var ws = v.seats[0].weapons; main = ws.Length > 0 ? (MountedStabilizedTurret)ws[0] : null; missile = s.Missile != null && ws.Length > 1 ? (MountedStabilizedTurret)ws[1] : null; launcher = Mounts.Find(transform, "Reloaded launcher"); FindRear(); top = Mounts.Find(transform, "Reloaded turret");
             hatch = body.Find("Reloaded hatch"); head = body.Find("Reloaded head"); barrel = main != null ? Mounts.Find(main.pitchTransform, "Reloaded barrel") : null; tracks = new[] { body.Find("Reloaded trackL").GetComponent<MeshFilter>(), body.Find("Reloaded trackR").GetComponent<MeshFilter>() };
             links = Enumerable.Range(0, s.Phases).Select(i => OwnVehicles.Piece(s, "track" + i)).ToArray(); wheels = new[] { "L", "R" }.Select(x => Enumerable.Range(0, s.Wheels.Length).Select(i => body.Find("Reloaded wheel" + x + i)).Concat(new[] { body.Find("Reloaded idler" + x), body.Find("Reloaded sprocket" + x) }).ToArray()).ToArray();
             glass = Enumerable.Range(0, s.Windows.Length).Select(i => body.Find("Reloaded glass" + i).gameObject).ToArray(); skirts = new[] { "L0", "L1", "R0", "R1" }.Select(x => body.Find("Reloaded skirt" + x)).Select(x => x != null ? x.gameObject : null).ToArray();
@@ -393,12 +412,6 @@ namespace RavenfieldController
         }
         bool flies; float fliesUntil; int hadMissiles;
 
-        // Ramp or doors open for a moment when somebody in the back gets in or out.
-        void Doors(float now)
-        {
-            int n = 0; for (int i = s.RoofGunMount != null ? 2 : 1; i < v.seats.Count; i++) if (v.seats[i].IsOccupied()) n++; if (n != riders) { riders = n; rearUntil = now + 4f; } float want = now < rearUntil && v.rigidbody != null && v.rigidbody.velocity.sqrMagnitude < 9f ? 1f : 0f; if (rearOpen == want) return;
-            rearOpen = Mathf.MoveTowards(rearOpen, want, Time.deltaTime / .9f); float a = s.RearOpens * Mathf.SmoothStep(0f, 1f, rearOpen); for (int i = 0; i < rear.Length; i++) if (rear[i] != null) rear[i].localRotation = rear.Length == 1 ? Quaternion.Euler(-a, 0f, 0f) : Quaternion.Euler(0f, i == 0 ? a : -a, 0f);
-        }
         protected override void Mended(VehiclePart p) { if (p != VehiclePart.TrackL && p != VehiclePart.TrackR) return; int i = p == VehiclePart.TrackL ? 0 : 1; tracks[i].gameObject.SetActive(true); if (lying[i] != null) Destroy(lying[i]); }
 
         void FixedUpdate() { if (!dead && v != null && !v.dead && v.rigidbody != null && !State.Drives(Time.time)) { var w = v.rigidbody.velocity; w.y = 0f; v.rigidbody.AddForce(-w * 2.5f, ForceMode.Acceleration); } }      // nothing turns any more: it comes to a stop

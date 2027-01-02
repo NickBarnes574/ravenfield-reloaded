@@ -23,7 +23,7 @@ namespace RavenfieldController
         public static bool IsWheel(VehiclePart p) { return p >= VehiclePart.Wheel0 && p <= VehiclePart.Wheel7; }
         public static bool IsMan(VehiclePart p) { return p == VehiclePart.Driver || p == VehiclePart.Gunner || p >= VehiclePart.Passenger1; }
         // The place of whoever that is among the game's seats; its gunner has the second one.
-        public int SeatOf(VehiclePart p) { bool gun = RoofGunMount != null; return p == VehiclePart.Driver ? 0 : p == VehiclePart.Gunner ? gun ? 1 : -1 : p - VehiclePart.Passenger1 + (gun ? 2 : 1); }
+        public int SeatOf(VehiclePart p) { bool gun = Manned; return p == VehiclePart.Driver ? 0 : p == VehiclePart.Gunner ? gun ? 1 : -1 : p - VehiclePart.Passenger1 + (gun ? 2 : 1); }
 
         // What a round meets behind the place where it came in. A bullet ends in the engine or in a wheel; the people are not its business.
         public VehicleHit Meet(P3 p, P3 d, float yaw, VehicleShot k)
@@ -31,7 +31,7 @@ namespace RavenfieldController
             d = d.Unit; var h = new VehicleHit { Side = SideOf(d), Window = -1 }; bool small = k <= VehicleShot.Heavy; float reach = small ? 3f : Depth(k); var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true);
             var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
             met.Sort((a, b) => a.Key.CompareTo(b.Key));
-            foreach (var m in met) { if (h.Parts.Count > 1) break; if (!h.Parts.Contains(m.Value)) h.Parts.Add(m.Value); if (small && (IsWheel(m.Value) || m.Value == VehiclePart.Engine)) break; }
+            foreach (var m in met) { if (h.Parts.Count > 1) break; if (!h.Parts.Contains(m.Value)) h.Parts.Add(m.Value); if (small && (IsWheel(m.Value) || m.Value == VehiclePart.Engine || StopsHeavy)) break; }      // no bullet goes on through thick armor
             if (h.Parts.Contains(VehiclePart.Engine)) h.Times = 1.5f; return h;
         }
         public P3 WheelAt(int i) { int n = Axles.Length; return new P3(i < n ? -WheelX : WheelX, WheelY, Axles[i % n]); }
@@ -238,7 +238,7 @@ namespace RavenfieldController
         {
             bool wheel = VehicleSpec.IsWheel(p), track = p == VehiclePart.TrackL || p == VehiclePart.TrackR, gun = p == VehiclePart.Gun, ammo = p == VehiclePart.Ammo; int i = wheel ? p - VehiclePart.Wheel0 : p == VehiclePart.TrackR ? 1 : 0;
             if (wheel && (i >= Wheel.Length || Wheel[i]) || track && (Spec.Car || (i == 0 ? TrackL : TrackR)) || gun && Gun || ammo && Ammo || !wheel && !track && !gun && !ammo && p != VehiclePart.Engine && p != VehiclePart.Fuel) return null;
-            float holds = wheel ? WheelHolds : track ? TrackHolds : gun || ammo ? GunHolds : p == VehiclePart.Engine ? EngineHolds : FuelHolds, add = k == VehicleShot.Bullet ? 1f : k == VehicleShot.Heavy ? 4f : k == VehicleShot.Cannon ? 6f : holds; Hurt = now;
+            float holds = wheel ? Spec.Tires : track ? TrackHolds : gun || ammo ? GunHolds : p == VehiclePart.Engine ? EngineHolds : FuelHolds, add = k == VehicleShot.Bullet ? 1f : k == VehicleShot.Heavy ? 4f : k == VehicleShot.Cannon ? 6f : holds; Hurt = now;
             float had = wheel || track ? worn[i] += add : gun ? gunWorn += add : ammo ? ammoWorn += add : p == VehiclePart.Engine ? engineWorn += add : fuelWorn += add; if (had < holds) return null;
             if (wheel || track) worn[i] = 0f; else if (gun) gunWorn = 0f; else if (ammo) ammoWorn = 0f; else if (p == VehiclePart.Engine) engineWorn = 0f; else fuelWorn = 0f; return Break(p, now);
         }

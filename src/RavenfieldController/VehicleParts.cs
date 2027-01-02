@@ -137,7 +137,7 @@ namespace RavenfieldController
         // From its boxes: where the drawing on screen puts a part. turret: from the ring.
         public bool Middle(VehiclePart part, out float x, out float z)
         {
-            x = z = 0f; if (Car && part == VehiclePart.Driver) { x = Seats[0].X; z = Seats[0].Z; return true; } if (Car && part == VehiclePart.Gunner && RoofGunMount != null) { x = RoofGunner.X; z = RoofGunner.Z - Ring.Z; return true; } foreach (var b in Zones) if (b.Part == part) { x = (b.X0 + b.X1) / 2f - (b.Turns ? Ring.X : 0f); z = (b.Z0 + b.Z1) / 2f - (b.Turns ? Ring.Z : 0f); return true; } return false;
+            x = z = 0f; if (Car && part == VehiclePart.Driver) { x = Seats[0].X; z = Seats[0].Z; return true; } if (Car && part == VehiclePart.Gunner && Manned) { x = RoofGunner.X - (Below ? 0f : Ring.X); z = RoofGunner.Z - (Below ? 0f : Ring.Z); return true; } foreach (var b in Zones) if (b.Part == part) { x = (b.X0 + b.X1) / 2f - (b.Turns ? Ring.X : 0f); z = (b.Z0 + b.Z1) / 2f - (b.Turns ? Ring.Z : 0f); return true; } return false;
         }
         static VehicleBox[] AbramsBoxes()
         {
@@ -193,7 +193,7 @@ namespace RavenfieldController
             TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
-        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural }); } }      // not a field: the cars' file may be set up after this one
+        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural, Stryker, Btr80 }); } }      // not a field: the cars' file may be set up after this one
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 
