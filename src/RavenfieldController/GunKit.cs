@@ -101,7 +101,7 @@ namespace RavenfieldController
         // The game's gun one of ours stands in for; null = ours are off, or it isn't there.
         public static Entry EntryOf(GunSpec g) { var e = On && WeaponManager.instance != null ? Of(g.Prefab) : null; return e != null && Of(g.Carrier) != null ? e : null; }
         // No army has the HMG by itself and the AK belongs to the enemy's, but ours are yours to take, the Javelin, the C4, the Claymore and the M84 with every army.
-        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Always || Javelin.Is(e) || Gadgets.Is(e) || Flashbang.Is(e)) && !e.hidden; }
+        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Always || Javelin.Is(e) || Gadgets.Is(e) || Flashbang.Is(e) || Grapnel.Is(e)) && !e.hidden; }
         internal static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
@@ -844,7 +844,7 @@ namespace RavenfieldController
         // ================================================================ every frame (Plugin.LateUpdate, after the animations)
         public static void Tick()
         {
-            TorchForMatch(); EmptyTubes.Tick(); Gadgets.Tick(); SquadKit.Tick(); Knife.Tick(); Flashbang.Tick(); Rope.Tick(); Watch(); if (guns.Count == 0) return;
+            TorchForMatch(); EmptyTubes.Tick(); Gadgets.Tick(); SquadKit.Tick(); Knife.Tick(); Flashbang.Tick(); Rope.Tick(); Grapnel.Tick(); Watch(); if (guns.Count == 0) return;
             if (guns.Keys.Any(w => w == null)) foreach (var w in guns.Keys.Where(w => w == null).ToList()) { Drop(guns[w]); guns.Remove(w); }
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)

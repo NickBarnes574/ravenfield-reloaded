@@ -309,6 +309,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Flashbang.Patches));      // our own M84 stun grenade
             harmony.PatchAll(typeof(SquadKit.Patches));       // our own M18, medic bag, ammo can and tool kit
             harmony.PatchAll(typeof(Knife.Patches));          // our own Ka-Bar: the kick button stabs whoever is right in front of you
+            harmony.PatchAll(typeof(Grapnel.Patches));        // our own grappling hook
             harmony.PatchAll(typeof(Rope.Patches));           // the grappling hook's rope: how fast you climb and who may use it
             harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
             harmony.PatchAll(typeof(VehicleSights.Patches));  // first person in vehicles

@@ -689,6 +689,33 @@ public class GunLab : BaseUnityPlugin
         me.GetOnLadderAtHeight(rope, 2f); yield return new WaitForSeconds(.3f); AccessTools.Method(type, "Clear").Invoke(null, null); yield return new WaitForSeconds(1f); W("rope gone " + (rope == null) + ", you off it " + !me.IsOnLadder() + ", ladders left " + ActorManager.instance.ladders.Count(x => x == null) + " empty"); yield return new WaitForSeconds(4f);
         climbing = false; me.isInvulnerable = safe; Destroy(eye.gameObject);
     }
+    // The grappling hook itself (GUNLAB=hook): in the hand, the mark, a throw that isn't allowed, a throw that is, in the air, hanging; on a big block and on a wall 10 cm thick, which you and a soldier climb over.
+    IEnumerator Hook(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- hook"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Grapnel"); var ropes = AccessTools.TypeByName("RavenfieldController.Rope"); var lines = (System.Collections.IList)AccessTools.Field(ropes, "Lines").GetValue(null); Pick(from); from = stand; var look = facing; var ahead = look * Vector3.forward; var side = look * Vector3.right;
+        bool safe = me.isInvulnerable; me.isInvulnerable = true; var eye = new GameObject("lab eye").AddComponent<Camera>(); eye.enabled = false; eye.fieldOfView = 50f; eye.nearClipPlane = .05f; eye.depth = 50f; Func<string> says = () => (string)AccessTools.Property(type, "Prompt").GetValue(null, null) ?? "nothing";
+        foreach (bool wall in new[] { false, true })
+        {
+            string id = wall ? "hook-wall-" : "hook-block-"; float high = wall ? 3.5f : 8f; var block = GameObject.CreatePrimitive(PrimitiveType.Cube); block.layer = 0; block.transform.rotation = look; block.transform.localScale = new Vector3(10f, high + 2f, wall ? .1f : 6f); block.transform.position = from + ahead * (9f + (wall ? .05f : 3f)) + Vector3.up * (high * .5f - 1f); W(id + " " + high + " m high"); Physics.SyncTransforms();
+            if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Reloaded Grappling hook") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } Face(ctrl, look); yield return new WaitForSeconds(2.5f);
+            foreach (var x in ActorManager.instance.actors.ToArray()) if (x != me && x.team != me.team && !x.dead) x.KillSilently();
+            var w = me.activeWeapon; W("  " + (w != null ? w.displayName + " " + w.ammo + "+" + w.spareAmmo : "NO WEAPON") + ", says " + says()); if (w == null) yield break; yield return Shot(id + "a-hand");
+            // At the ground: nothing to hold on to, so RT does nothing.
+            Face(ctrl, look * Quaternion.Euler(50f, 0f, 0f)); aim = true; yield return new WaitForSeconds(.5f); W("  at the ground: " + says()); yield return Shot(id + "b-no"); fire = true; yield return new WaitForSeconds(.2f); fire = false; yield return new WaitForSeconds(1.2f); W("  thrown anyway: " + (w.ammo + w.spareAmmo < 2 ? "YES, WRONG" : "no"));
+            var at = ctrl.fpCamera.transform.position; var edge = from + ahead * 9f + Vector3.up * (high - .4f); Face(ctrl, Quaternion.LookRotation(edge - at)); yield return new WaitForSeconds(.5f); W("  at the edge: " + says()); yield return Shot(id + "c-mark"); aim = false; yield return new WaitForSeconds(.3f); W("  without aiming: " + says()); aim = true; yield return new WaitForSeconds(.3f);
+            int had = lines.Count; fire = true; yield return new WaitForSeconds(.1f); fire = false; float t = 0f; int k = 0; while (lines.Count == had && t < 5f) { yield return null; t += Time.deltaTime; if (t > k * .25f && k < 7) yield return Shot(id + "d-throw-" + (++k)); } aim = false; W("  hangs " + (lines.Count > had) + " after " + t.ToString("0.0") + " s, hooks left " + w.ammo + "+" + w.spareAmmo); if (lines.Count == had) { Destroy(block); continue; }
+            var line = lines[lines.Count - 1]; var rope = (Ladder)Of(line, "L"); var back = (Ladder)Of(line, "Back"); var far = from + ahead * 9f + side * 7f - ahead * 7f + Vector3.up * high * .6f; yield return new WaitForSeconds(.8f); yield return Shot(id + "e-hangs"); yield return Side(eye, far, from + ahead * 9f + Vector3.up * high * .5f, id + "f-side"); if (wall) yield return Side(eye, from + ahead * 16f + side * 5f + Vector3.up * 3f, from + ahead * 9f + Vector3.up * high * .5f, id + "g-other-side"); W("  climbed over: " + (back != null) + " (wanted " + wall + ")");
+            climbing = true; climbs = 1f; me.GetOnLadder(rope); t = 0f; k = 0; while (me.IsOnLadder() && ReferenceEquals(me.ladder, rope) && t < 20f) { yield return null; t += Time.deltaTime; if (t > 1f + k * 2f && k < 2) { k++; yield return Side(eye, far, me.CenterPosition(), id + "h-up-" + k); yield return Shot(id + "h-you-up-" + k); } } W("  up in " + t.ToString("0.0") + " s, now " + (me.IsOnLadder() ? "on the other side" : "off it") + " at " + (me.Position() - from).ToString("F1"));
+            if (wall && me.IsOnLadder())
+            {
+                yield return new WaitForSeconds(1f); W("  still pushing up, a second later: " + (me.IsOnLadder() && ReferenceEquals(me.ladder, back) ? "stays there" : "WENT BACK")); yield return Shot(id + "i-you-over"); climbs = -1f; t = 0f; while (me.IsOnLadder() && t < 20f) { yield return null; t += Time.deltaTime; } yield return new WaitForSeconds(.5f); W("  down in " + t.ToString("0.0") + " s, " + Vector3.Dot(me.Position() - from, ahead).ToString("0.0") + " m from the start (the wall is at 9.0), " + (me.Position().y - from.y).ToString("0.0") + " m up");
+                var man = ActorManager.instance.actors.First(x => x != me && x.aiControlled && x.team == me.team); if (!man.dead) man.KillSilently(); man.SpawnAt(from + ahead * 7.5f + Vector3.up * .2f, look); ((AiActorController)man.controller).ChangeToSquad(LocalPlayer.squad); yield return new WaitForSeconds(.3f); man.GetOnLadder(rope); t = 0f; k = 0; while (man.IsOnLadder() && t < 20f) { yield return null; t += Time.deltaTime; if (t > k * 1.5f && k < 3) yield return Side(eye, k < 2 ? far : from + ahead * 16f + side * 5f + Vector3.up * 3f, man.CenterPosition(), id + "j-soldier-" + (++k)); } W("  soldier over in " + t.ToString("0.0") + " s, " + Vector3.Dot(man.Position() - from, ahead).ToString("0.0") + " m from the start, " + (man.Position().y - from.y).ToString("0.0") + " m up");
+            }
+            // What it hangs from goes: the rope goes too.
+            climbing = false; Destroy(block); yield return new WaitForSeconds(2.5f); W("  the " + (wall ? "wall" : "block") + " is gone, ropes left " + lines.Count);
+        }
+        me.isInvulnerable = safe; Destroy(eye.gameObject);
+    }
     IEnumerator Until(GameObject o, float since) { while (o != null) yield return null; W("the first M84's body went by itself " + (Time.time - since).ToString("0.0") + " s after it was thrown"); }
 
     // Our M84 (GUNLAB=flash): in the hand and thrown; then one among four soldiers (facing it, turned away, behind a wall, one of yours); then one in your own face.
@@ -1056,6 +1083,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null && only.Split(',').Contains("shmel-house")) { guns.Value = true; yield return ShmelHouse(from); }
         if (only != null && only.Split(',').Contains("knife")) { guns.Value = true; yield return Knife(from); }
         if (only != null && only.Split(',').Contains("kit")) { guns.Value = true; yield return SquadKit(from); }
+        if (only != null && only.Split(',').Contains("hook")) { guns.Value = true; yield return Hook(from); }
         if (only != null && only.Split(',').Contains("rope")) { guns.Value = true; yield return Rope(from); }
         if (only != null && only.Split(',').Contains("flash")) { guns.Value = true; yield return Flash(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }

@@ -806,3 +806,27 @@ Item 10 of the remaining things of 2 Jan 2027 (approved by Nick): a knife for qu
 To check in the game (`GUNLAB=knife`): the arm and knife in all stages with nothing of the game's leg or your gun in the picture, the gun back afterwards, one stab from behind, two from the front, the second man with his back turned not alert, the kick with nobody there. By hand: the prompt, both sounds, R3 in third person, a dog, a gunner at a mounted gun, switching weapons during a stab.
 
 Status: Built, Automated-test verified. Untested in game.
+
+## The grappling hook
+
+Item 6 of the round of 2 Jan 2027 (approved by Nick, with base walls: "Yes, base walls too"): a way up cliffs, roofs and walls, for you and your squad.
+
+| File | What |
+| --- | --- |
+| `assets/weapons/hook.bin`, `assets/art/hook.png` | the hook, a piece of rope with a knot and a plain one, and the picture for the lists. Written by `hook.py`, `exphook.py`, then `fixfaces.py`; picture by `ichook.py` |
+| `Grapnel.cs` | in the hand, the mark that shows where it holds, the throw |
+| `Rope.cs` | finds the edge, hangs the rope, who climbs it and how, takes it down |
+| `RopeModel.cs` | every number: lengths, speeds, reasons why it won't hold, who waits for whom (pure, `tests/RopeTests.cs`) |
+
+- A place of its own in the lists (`OwnPlaces.cs`), gear slot, two hooks. The game's smoke grenade is underneath (hands, throw).
+- LT shows the rope where it would hang, in the accent color, and the prompt says how high it is or why it won't hold. RT throws, only where it holds.
+- It holds on edges 2.5 m to 25 m of rope above the ground with room to stand on top, and on walls thinner than 1.2 m, which get a rope down the other side as well (25 m for both together).
+- Underneath it is the game's ladder: Use to get on, up 1.7 and down 2.6 m/s (the game's ladders 3), no weapon in hand, enemies can see you. You step off by yourself at the top and at the foot; Use lets go earlier. On a wall, pushing up at the top takes you over; then pull down.
+- Your squad follows you on it, one after another. Its two ends join the soldiers' paths when it is hung (`Rope.Link`). Nobody outside your squad uses it. Where the paths end too far from the top, the prompt says your squad can't follow.
+- Ropes stay until the match ends, until what they hang from breaks, or until a seventh one is thrown.
+- Single player, off with `Game.CustomGuns`. After an error there are no ropes until the game restarts (`[Rope]` in the log).
+- The numbers are our choices, not Nick's.
+
+To check in the game: `GUNLAB=rope` (an edge found on the map, you and three soldiers up and down, an enemy who must keep off) and `GUNLAB=hook` (in the hand, mark, throw, a block and a 10 cm wall, you and a soldier over it). By hand: the cliff on the Arctic map at (-479, 449), the base wall of Mountain Base, whether the squad chooses the rope over a wall.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME.
