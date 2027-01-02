@@ -95,6 +95,7 @@ static class JavelinTests
         var rifle = good; rifle.Up = rifle.Loaded = rifle.Locked = false; var blind = rifle; blind.Sees = false; var out_ = rifle; out_.Meters = 501f; var calm = rifle; calm.Noticed = false;
         check(IglaUse.Takes(rifle) && !IglaUse.Takes(good) && !IglaUse.Takes(blind) && !IglaUse.Takes(out_) && !IglaUse.Takes(calm), "Igla: taken up for an aircraft in view within 500 m");
         check(IglaUse.Fires(true, 500f, 10f) && !IglaUse.Fires(true, 501f, 99f) && !IglaUse.Fires(true, 100f, 9f) && IglaUse.Fires(false, 550f, 10f), "Igla: one shot in ten seconds, aircraft up to 500 m");
+        check(IglaUse.Keeps(true, true, 500f) && !IglaUse.Keeps(false, true, 100f) && !IglaUse.Keeps(true, false, 100f) && !IglaUse.Keeps(true, true, 501f) && IglaUse.Sight > IglaUse.Reach, "Igla: an aircraft in reach isn't forgotten, unless he is calm or has no missile");
 
         Console.WriteLine("JavelinTests: " + run + " checks, " + failed + " failed"); return failed;
     }

@@ -528,7 +528,7 @@ public class GunLab : BaseUnityPlugin
     // You stay alive and the helicopter whole; what counts is when he takes the launcher up, when he fires, and the pause until the next shot.
     IEnumerator IglaHeli(Vector3 from)
     {
-        quiet = true; aim = fire = prone = false; W("--- igla-heli"); var me = LocalPlayer.actor; var all = WeaponManager.instance.allWeapons; var hydra = all.First(x => x.prefab != null && x.prefab.name == "Hydra"); var ak = all.First(x => x.prefab != null && x.prefab.name == "AK"); Park(from); var at = stand; var look = facing;
+        quiet = false;      /* the vehicle cases keep the enemy from firing, here he has to */ aim = fire = prone = false; W("--- igla-heli"); var me = LocalPlayer.actor; var all = WeaponManager.instance.allWeapons; var hydra = all.First(x => x.prefab != null && x.prefab.name == "Hydra"); var ak = all.First(x => x.prefab != null && x.prefab.name == "AK"); Park(from); var at = stand; var look = facing;
         var prefab = (GameObject)AccessTools.Method(AccessTools.TypeByName("RavenfieldController.OwnVehicles"), "Prefab").Invoke(null, new[] { SpecOf("blackhawk") }); if (prefab == null) { W("NO PREFAB"); yield break; }
         foreach (var x in ActorManager.instance.actors.ToList()) if (x != null && x != me && x.aiControlled && !x.dead) x.KillSilently();      // nobody else to aim at
         if (me.dead) { me.SpawnAt(at + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = ak }); yield return new WaitForSeconds(1f); } try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }

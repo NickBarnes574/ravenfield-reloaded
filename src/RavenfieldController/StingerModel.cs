@@ -22,7 +22,7 @@ namespace RavenfieldController
     // When an enemy takes up his Igla against an aircraft and how often he fires it (EnemyIgla). Locking on and the missile are the game's.
     internal static class IglaUse
     {
-        public const float Reach = 500f, Pause = 10f;      // meters; seconds between two shots, of all the enemy's Iglas together
+        public const float Reach = 500f, Pause = 10f, Sight = 520f;      // meters; seconds between two shots, of all the enemy's Iglas together; how far he sees an aircraft once alerted, a little more than the reach because that is measured from elsewhere
         public const string Gone = "no missile left", Calm = "he hasn't noticed anyone yet", Other = "it isn't his target", Far = "too far", Close = "his own people are too close to it", Hold = "may not fire yet", Blind = "no clear view",
             Down = "takes it up", Loading = "loading", Flares = "it drops flares", Locking = "locking on", Flying = "a missile is already on its way", Waiting = "pause after the last shot", Running = "running", Free = "may fire";
 
@@ -32,6 +32,8 @@ namespace RavenfieldController
         public static bool Takes(Facts f) { return f.Any && f.Noticed && f.Target && !f.Danger && f.May && f.Sees && !f.Up && f.Meters <= Reach; }
         // On top of the game's own conditions. air = an aircraft is what he fires at.
         public static bool Fires(bool air, float meters, float since) { return since >= Pause && (!air || meters <= Reach); }
+        // An aircraft he knows about without facing it and doesn't forget at once. A calm soldier has to notice it as he would anybody.
+        public static bool Keeps(bool any, bool noticed, float meters) { return any && noticed && meters <= Reach; }
         // The first thing that keeps him from firing, for the log.
         public static string Why(Facts f)
         {
