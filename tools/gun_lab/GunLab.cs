@@ -602,6 +602,8 @@ public class GunLab : BaseUnityPlugin
         Destroy(eye.gameObject);
     }
 
+    IEnumerator Until(GameObject o, float since) { while (o != null) yield return null; W("the first M84's body went by itself " + (Time.time - since).ToString("0.0") + " s after it was thrown"); }
+
     // Our M84 (GUNLAB=flash): in the hand and thrown; then one among four soldiers (facing it, turned away, behind a wall, one of yours); then one in your own face.
     IEnumerator Flash(Vector3 from)
     {
@@ -615,10 +617,10 @@ public class GunLab : BaseUnityPlugin
         for (int k = 0; k < 3; k++)
         {
             for (float wait = 0f; wait < 8f && !w.CanFire(); wait += Time.deltaTime) yield return null; me.SetHealth(100f); ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); yield return new WaitForSeconds(.5f);
-            Func<GrenadeProjectile> flying = () => FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(x => x.name.StartsWith("Reloaded M84") && x.enabled && x.gameObject != first);
+            Func<GrenadeProjectile> flying = () => FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(x => x.name.Contains("(Reloaded M84)") && x.enabled && x.gameObject != first);
             GrenadeProjectile p = null; fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 20 && p == null; q++) { yield return new WaitForSeconds(.08f); if (k == 0) yield return Shot("fl-b-throw-" + q.ToString("00")); p = flying(); }
-            if (p == null) { W("NOTHING THROWN: " + Ready(me, w)); continue; } float left = Time.time; W("throw " + k + ": levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name == "Reloaded m84_lever")); if (k == 0) { first = p.gameObject; firstAt = left; }
-            yield return new WaitForSeconds(1.3f); var at = p.transform.position; var who = new List<Actor>(); GameObject wall = null; string[] names = { "facing it", "turned away", "behind a wall", "yours" };
+            if (p == null) { W("NOTHING THROWN: " + Ready(me, w)); continue; } float left = (float)AccessTools.Field(typeof(GrenadeProjectile), "detonationTime").GetValue(p) - p.configuration.lifetime; W("throw " + k + ", found " + (Time.time - left).ToString("0.00") + " s after it left the hand, levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name == "Reloaded m84_lever")); if (k == 0) { first = p.gameObject; firstAt = left; StartCoroutine(Until(first, left)); }
+            while (p != null && Time.time < left + 1.3f) yield return null; if (p == null) { W("GONE before its time"); continue; } var at = p.transform.position; var who = new List<Actor>(); GameObject wall = null; string[] names = { "facing it", "turned away", "behind a wall", "yours" };
             if (k == 1)
             {
                 var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(3).ToList(); foes.AddRange(ActorManager.instance.actors.Where(x => x != null && x != me && x.team == me.team).Take(1)); var spots = new[] { new Vector3(0f, 0f, 5f), new Vector3(3.5f, 0f, 3.5f), new Vector3(-5f, 0f, 0f), new Vector3(4f, 0f, -3f) };
@@ -636,7 +638,7 @@ public class GunLab : BaseUnityPlugin
             }
             W("  your health " + me.health.ToString("0") + ", " + Ready(me, w)); if (wall != null) Destroy(wall);
         }
-        while (first != null && Time.time < firstAt + 30f) yield return null; W(first != null ? "the first one is STILL THERE after 30 s" : "the first one gone after " + (Time.time - firstAt).ToString("0") + " s"); Destroy(eye.gameObject);
+        if (firstAt == 0f) W("no first one to watch"); else { while (first != null && Time.time < firstAt + 30f) yield return null; W(first != null ? "the first one is STILL THERE after " + (Time.time - firstAt).ToString("0") + " s" : "the first one is gone, see above"); } Destroy(eye.gameObject);
     }
 
     // Our C4 and Claymore (GUNLAB=gadgets): in the hand, putting one down, how it lies there, the firing device, the blast on soldiers in front, beside and behind; then a mine an enemy walks into.
