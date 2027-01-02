@@ -60,7 +60,12 @@ namespace RavenfieldController
                 if (s.Cabin) { x.enclosed = true; x.enclosedDamagedByDirectFire = true; x.soundMuffle = Seat.SoundMuffle.Off; if (s.Plates) x.type = Seat.Type.FreelookUnarmed; }      // nobody shoots out through armor
                 var door = x.GetComponent<BoxCollider>(); if (door != null && way == null) { bool across = Mathf.Abs(x.transform.forward.x) > .5f; door.center = Quaternion.Inverse(x.transform.rotation) * new Vector3(p.X < 0f ? -.3f : .3f, .18f, across ? 0f : .05f); door.size = across ? new Vector3(.62f, 1.6f, 1.1f) : new Vector3(1.1f, 1.6f, .9f); }      // on a bench the next one sits .65 m on
             }
-            var list = seats.Take(s.Seats.Length).ToList(); if (gun) list.Insert(1, v.seats[1]); v.seats = list; var wheel = root.Find("Steering_Wheel"); if (wheel != null) wheel.position = at(s.Steering);
+            var list = seats.Take(s.Seats.Length).ToList(); if (gun) list.Insert(1, v.seats[1]); v.seats = list; var wheel = root.Find("Steering_Wheel"); if (wheel != null)
+            {
+                // Ours turns with it, and the driver's hands are on our rim: the game's leans 45 degrees and is .227 m wide from the middle.
+                wheel.position = at(s.Steering); wheel.localRotation = Quaternion.Euler(-s.SteerTilt, 180f, 0f); var rim = Hang(s, "steer", wheel, Vector3.zero); if (rim != null) { rim.transform.rotation = Quaternion.identity; near.Add(rim); }
+                foreach (var h in new[] { v.seats[0].handTargetL, v.seats[0].handTargetR }) if (h != null && h.parent == wheel) { var p = h.localPosition; float k = s.SteerRim / VehicleSpec.RimUsual; h.localPosition = new Vector3(p.x * k, p.y * k, p.z); }
+            }
 
             // ---- the gun and who stands at it
             if (gun)

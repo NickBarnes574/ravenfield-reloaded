@@ -284,7 +284,7 @@ namespace RavenfieldController
         internal virtual bool Silent(MountedWeapon w) { return false; }
         internal virtual float TurretYaw { get { return 0f; } } internal Vehicle Car { get { return v; } }
         protected abstract void Mended(VehiclePart p);
-        protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); SeatLegs.For(v, body, s); SeatGuns.For(v, body, s); ClearGlass.For(v); }
+        protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); SeatLegs.For(v, body, s); SeatGuns.For(v, body, s); ClearGlass.For(v); DriverArms.For(v, s); }
         protected void Drive(float share, float turn) { if (car == null) return; car.acceleration = accel * share; car.reverseAcceleration = back * share; car.baseTurnTorque = turnA * turn; car.speedTurnTorque = turnB * turn; }
         internal void Off(Exception e) { if (dead) return; dead = true; Plugin.Log.LogWarning("[Vehicles] " + name + " has no parts any more: " + e); if (v != null) Drive(1f, 1f); }
 
