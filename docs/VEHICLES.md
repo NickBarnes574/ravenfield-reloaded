@@ -26,7 +26,9 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
 | `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
 | `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey` (`vehicle-<Id>` for the next ones) |
+| `VehicleHelisHind.cs` | The Mi-24 and the Little Bird: numbers only |
+| `assets/weapons/mi24.bin`, `littlebird.bin` | `expmi.py hind` or `bird` in source/mi24-ah6, then `fixcar.py`. `binlookmi.py` shows the file, also from the seats |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-mi24`, `-littlebird` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
@@ -40,7 +42,7 @@ The LMTV has no place of its own either: no army's list has a truck. It brings y
 
 The Bradley or the M113 (your side) and the BMP-2 or the MT-LB (the enemy's), picked at random each time, take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
 
-On your side the Black Hawk takes the place of the game's transport helicopter and the armed Huey that of its attack helicopter, also when your squad is flown in and when you call one. The enemy keeps the game's until the Mi-24.
+On your side the Black Hawk takes the place of the game's transport helicopter and the armed Huey or the AH-6 Little Bird (either one, by chance) that of its attack helicopter, also when your squad is flown in and when you call one. The enemy's attack helicopter is the Mi-24; its transport helicopter stays the game's.
 
 ## What a hit does
 
@@ -125,6 +127,11 @@ Shapes approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. 
 - **Repairs** and putting out a fire only on the ground.
 - Black Hawk: 2,500 health, two miniguns, the pilot fires nothing. Huey: 1,900 health, 24 rockets and two fixed miniguns for the pilot, an M240 on each side.
 
+### Mi-24 and AH-6 Little Bird
+
+- Mi-24: 2,800 health, two engines, pilot and gunner one behind the other, each behind his own glass. The pilot has four rocket pods; the gunner takes the stick when the pilot is hit. Its panes are bulged, so each is a whole box instead of a tilted plate. No seats in the cabin.
+- Little Bird: 1,200 health, one engine, two fixed miniguns and two pods for the pilot, a copilot beside him, no doors. Boxes named `open...` let a bullet through to the pilots as a window does, with no glass to break (`VehicleSpec.IsOpen`).
+
 ## On screen
 
 The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
@@ -186,7 +193,7 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 - The LMTV in the vehicle spawner's list: its picture, the space it needs, where it lands.
 - The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.
 - The eight-wheelers: level on eight wheels and not tipping over in turns (they weigh more than the jeep they are made from); the second axle steers; every seat from the ground, the taken ones behind a shared door too; getting out behind the ramp and beside the doors, not in the air; the ramp opens and closes, and a round goes in while it is down; the Stryker's gunner turns only the gun, his view through its sight; the BTR-80's gunner turns with the turret and gets out beside it wherever it points; the driver sees out through the windshield; the gun's rate and sound; nobody sticks through roof or walls.
-- The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size.
+- The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size. The Mi-24 and the Little Bird: boarding each seat from both sides; the Mi-24's rotor clears the ground crew and its tail the ground when it lands nose up; the Little Bird turns quickly but not wildly (`Agile` 5.5); its pilot is hit through the open door.
 
 ## First person view
 
