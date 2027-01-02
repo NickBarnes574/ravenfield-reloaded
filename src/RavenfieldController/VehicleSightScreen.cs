@@ -91,11 +91,11 @@ namespace RavenfieldController
             // Marks are drawn anew only when something on them moved.
             bool plates = f.Plates; float side = round ? 0.64f : 0.935f * w, low = round ? 0.44f : 0.72f * h, wordY = f.Hud ? 0.66f : round ? 0.76f : 0.84f, rangeY = f.Hud ? -0.66f : round ? -0.79f : -0.84f; var names = f.Style.Names; float half = (names.Length - 1) * 0.13f + 0.115f; string said = M.Range(f.Range);
             if (words == null || words == M.PilotWords || words == M.PlainWords || wordsAt != wordY || wordsOf != names.Length) { words = M.GunnerWords(names.Length, wordY, rangeY); wordsAt = wordY; wordsOf = names.Length; }
-            string key = lay + "|" + f.Fov.ToString("0.0") + "|" + (f.Loaded * 90f).ToString("0") + "|" + f.Straight + plates + f.Hud + f.Hull + "|" + (f.Land != null ? (f.Land[0] * u).ToString("0") + "," + (f.Land[1] * u).ToString("0") : "") + "|" + f.Speed.ToString("0") + "|" + (plates ? f.Turret.ToString("0") + (f.State.Length > 8) : "") + f.Off.ToString("0.000");
+            string key = lay + "|" + f.Fov.ToString("0.0") + "|" + (f.Loaded * 90f).ToString("0") + "|" + f.Straight + plates + f.Hud + f.Hull + "|" + (f.Land != null ? (f.Land[0] * u).ToString("0") + "," + (f.Land[1] * u).ToString("0") : "") + "|" + f.Speed.ToString("0") + "|" + (plates ? f.Turret.ToString("0") + ((f.State.Length > 8 || f.Gun.Length > 6)) : "") + f.Off.ToString("0.000");
             if (key != builtMarks)
             {
                 builtMarks = key; var p = new ScopePicture { Soft = px }; p.Line(-half, wordY, half, wordY, 0.055f, M.Dark, 0.55f); p.Line(-0.13f, rangeY, 0.13f, rangeY, 0.055f, M.Dark, 0.55f);
-                if (plates) { p.Line(-side - 0.035f, -low, -side + (f.State.Length > 8 ? 0.31f : 0.23f), -low, 0.10f, M.Dark, 0.55f); if (f.Hull) M.Hull(p, side - 0.06f - (round ? 0.04f : 0f), -low + 0.02f, 0.075f, f.Turret); }
+                if (plates) { p.Line(-side - 0.035f, -low, -side + ((f.State.Length > 8 || f.Gun.Length > 6) ? 0.31f : 0.23f), -low, 0.10f, M.Dark, 0.55f); if (f.Hull) M.Hull(p, side - 0.06f - (round ? 0.04f : 0f), -low + 0.02f, 0.075f, f.Turret); }
                 var m = M.Gunner(px, ScopeModel.Mil(f.Fov), f.Speed, f.Gravity, f.Loaded, f.Straight, f.Land == null ? null : new[] { f.Land[0] - f.Off.x, f.Land[1] - f.Off.y });
                 int n = p.Points.Count; foreach (var q in m.Points) { var t = q; t.X += f.Off.x; t.Y += f.Off.y; p.Points.Add(t); } foreach (int i in m.Triangles) p.Triangles.Add(i + n); marks.Set(p);
             }

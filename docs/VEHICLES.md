@@ -220,6 +220,8 @@ A detailed cockpit: `Inside = "<file>"` in `HeliSpec`, a second file with one pi
 
 Fans in the cockpit: `Fans` (middle of the blades, turned right and down) and the piece `fan` (zero in its middle, axis along z, motor and arm belong to the hull). They turn with the engine.
 
+A camera that leads missiles, without a gun (Little Bird): a `HeliNose` without `Gun`, with `Who` (the seat) and, if there is a screen in the cockpit, `Screen` (its corners from the lower left round to the upper left). The screen shows the live picture while the player sits there and looks at his cockpit (`CameraScreen`, 400 x 300, every fourth frame, no shadows); aiming shows it full size in the seat's `SightStyle`. Pieces: `sightN` and `missile`, no `gunN`.
+
 With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunner is `VehiclePart.Gunner` and has no door gun; if he flies on, `SecondPilot = VehiclePart.Gunner`. Pieces: `gunN` (zero on the axis it tips about, barrel along z); if there are any `gunT` (only turns, zero in `Turns`), `sightN` (the ball with the sight, zero in `Sight`) and `missile` (zero in its middle, hangs at every place in `Missiles.At` until it is fired). `Ahead` puts the sight's camera clear of the model: check it at the far end of `Aside` too. Seats within 0.15 m of the middle count as one behind the other. The sight's look is a line in `SightStyle` with the same `Id`.
 
 ## Not there yet

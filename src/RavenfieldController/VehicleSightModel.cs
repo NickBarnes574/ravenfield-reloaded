@@ -214,6 +214,7 @@ namespace RavenfieldController
             new SightStyle { Id = "apache", Glass = SightGlass.Window, Heat = true, Dirt = 0.25f, Corner = 0.075f, Steps = new[] { 4f, 12f } },
             new SightStyle { Id = "cobra", Heat = true, Dirt = 0.5f, Steps = new[] { 2f, 13f } },
             new SightStyle { Id = "mi24", Steps = new[] { 3f, 10f } },
+            new SightStyle { Id = "littlebird", Glass = SightGlass.Window, Heat = true, Dirt = 0.15f, Corner = 0.055f, Steps = new[] { 4f, 12f } },      // its copilot's camera screen
         };
         public static SightStyle Of(string id) { foreach (var s in All) if (s.Id == id) return s; return All[0]; }
         public static System.Collections.Generic.IEnumerable<SightStyle> Every { get { return All; } }
