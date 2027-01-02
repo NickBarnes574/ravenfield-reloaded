@@ -365,6 +365,7 @@ namespace RavenfieldController
             try { FireSupport.Tick(); } catch (Exception e) { if (!fireErr) { fireErr = true; Logger.LogWarning("Fire support: " + e); } }
             Pda.Tick();
             SquadMortar.Tick();
+            MissionRules.Tick();
             Revive.Tick();       // before the jobs: someone back up keeps his
             SquadRoles.Tick();   // before the gear: it says who wears what
             try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }

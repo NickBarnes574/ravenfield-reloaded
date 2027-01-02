@@ -40,6 +40,18 @@ namespace RavenfieldController
             catalogAt = Time.realtimeSinceStartup;
         }
         public static VehicleInfo Find(string key) { if (string.IsNullOrEmpty(key)) return null; Catalog(); VehicleInfo vi; return byKey.TryGetValue(key, out vi) ? vi : null; }
+        // The slots for so many vehicles on call: what every squad can use. On our own maps ours come instead (Humvee, a carrier, the Abrams).
+        static readonly VehicleSpawner.VehicleSpawnType[] usual = { VehicleSpawner.VehicleSpawnType.JeepMachineGun, VehicleSpawner.VehicleSpawnType.Apc, VehicleSpawner.VehicleSpawnType.Tank };
+        internal static string Usual(int count)
+        {
+            var all = VehicleCatalog.All(); var l = new List<string>();
+            foreach (var t in usual.Take(count))
+            {
+                var x = all.FirstOrDefault(v => !v.Locked && v.MadeFor != null && !v.MadeFor.Turret && v.MadeFor.V == t && KindOf(v.Info) != DropKind.None);
+                if (x != null) l.Add(VehicleCatalog.Key(x.Info));
+            }
+            return So03DropModel.EncodeSlots(l);
+        }
         public static string NameOf(string key)
         {
             var vi = Find(key);

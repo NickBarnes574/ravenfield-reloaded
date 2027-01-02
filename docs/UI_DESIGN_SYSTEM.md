@@ -332,7 +332,8 @@ Drawings: project files `docs/ux/menus-2027/`.
 - Picture cards in a list switch `KitDepth.Row` off, so an unselected card keeps its fill.
 - Mods, Workshop and the map editor are opened from Settings > Support (`ModsTab`), not during a match.
 - No original game screens for resolution, window mode, key bindings and saving: they are Settings pages and our own dialogs.
-- Different from the drawings for now: no ARMORY line until it can open outside a mission; no Difficulty row until it does something on our maps; "Squad and support" is one row that opens the existing list; squad rules are not in Settings yet.
+- Different from the drawings for now: no ARMORY line until it can open outside a mission; squad rules are one row in Settings > Gameplay that opens their list. Kept on purpose: "Support details" below Support says what the choice brings and opens the single rules; an own mix reads Custom.
+- Difficulty and Support (`MissionSetup`, `MissionRules`): only for our own missions, Standard unless chosen. Relaxed, Standard, Brutal set `OwnMaps.Level`, which the map's plugin reads (guards, reinforcements, countdown, cameras), and the enemy's skill. None, Standard, Full write the fire support, drone and vehicle drop rules.
 
 ## 9. Interaction and motion
 

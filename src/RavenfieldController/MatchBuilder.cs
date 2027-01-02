@@ -283,6 +283,8 @@ namespace RavenfieldController
         MatchSettings s;
         Func<MapEntryData> map;
         Action onDone;
+        Func<string, bool> groups;      // only the rows under these headings ("" = before the first); null = all
+        Func<string> line;              // the line under the title then
 
         protected override void Build()
         {
@@ -297,10 +299,10 @@ namespace RavenfieldController
             Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => Close(), 220);
         }
 
-        public static void Show(string context, MatchSettings s, Func<MapEntryData> map, Action onDone, string title = "MORE MATCH SETTINGS")
+        public static void Show(string context, MatchSettings s, Func<MapEntryData> map, Action onDone, string title = "MORE MATCH SETTINGS", Func<string, bool> groups = null, Func<string> line = null)
         {
             var i = Instance;
-            i.s = s; i.map = map; i.onDone = onDone;
+            i.s = s; i.map = map; i.onDone = onDone; i.groups = groups; i.line = line;
             i.Open();
             i.TitleText.text = title;
             Kit.Clear(i.TabRow);
@@ -311,13 +313,14 @@ namespace RavenfieldController
         void Rebuild()
         {
             var defs = MatchScreen.MakeDefs(s, map, () => panel.Refresh(), () => { Rebuild(); onDone?.Invoke(); }, "", null, 2);
+            if (groups != null) { bool on = groups(""); defs = defs.Where(d => { if (d.Header) on = groups(d.Label); return on; }).ToList(); }
             all = defs;
             panel.Set(defs.Where(d => !d.Hidden));
             var rows = defs.Where(d => !d.Header).ToList();
             var m = map();
-            var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
+            var mode = Lookup.Mode(OwnMaps.Mode(m, s.Mode)) ?? GameManager.GetDefaultGameMode();
             string modeName = m != null && m.metaData.hasBuiltInGameMode ? "Map's own mode" : mode != null ? mode.name : "";
-            SubText.text = WorkspaceModel.MoreSummary(modeName, rows.Count, rows.Count(d => d.Differs != null && d.Differs()));   // the footer names the reset key for the active device (0.78.5 showed "X" beside a Del prompt)
+            SubText.text = line != null ? line() : WorkspaceModel.MoreSummary(modeName, rows.Count, rows.Count(d => d.Differs != null && d.Differs()));   // the footer names the reset key for the active device (0.78.5 showed "X" beside a Del prompt)
         }
 
         int FirstRow() { for (int k = 0; k < panel.Defs.Count; k++) if (!panel.Defs[k].Header) return k; return 0; }
@@ -347,9 +350,9 @@ namespace RavenfieldController
                 var rows = all.Where(d => !d.Header).ToList();
                 int changed = rows.Count(d => d.Differs != null && d.Differs());
                 var m = map();
-                var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
+                var mode = Lookup.Mode(OwnMaps.Mode(m, s.Mode)) ?? GameManager.GetDefaultGameMode();
                 string modeName = m != null && m.metaData.hasBuiltInGameMode ? "Map's own mode" : mode != null ? mode.name : "";
-                string t = WorkspaceModel.MoreSummary(modeName, rows.Count, changed);   // the footer names the reset key for the active device (0.78.5 showed "X" beside a Del prompt)
+                string t = line != null ? line() : WorkspaceModel.MoreSummary(modeName, rows.Count, changed);   // the footer names the reset key for the active device (0.78.5 showed "X" beside a Del prompt)
                 if (SubText.text != t) { SubText.text = t; panel.Refresh(); }
             }
         }

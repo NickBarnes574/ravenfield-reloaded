@@ -1360,6 +1360,7 @@ namespace RavenfieldController
             if (why != null) { Toast.Show(why, 3f); return false; }
             var map = Lookup.Map(CurrentMap);
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
+            MissionRules.Ensure(Current, map);     // our own missions: the support they start with
             SaveLast();
             PushRecent(map.sceneName);
             MapLists.ReturnToRotation = false;

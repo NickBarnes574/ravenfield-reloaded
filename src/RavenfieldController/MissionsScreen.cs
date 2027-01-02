@@ -194,14 +194,7 @@ namespace RavenfieldController
             var all = MatchScreen.MakeDefs(s, map, () => choices.Refresh(), ShowChoices, "", null, 1);
             var defs = new List<SettingDef>();
             foreach (var name in new[] { "Time of day", "Enemy faction", "Enemy color" }) { var d = all.FirstOrDefault(r => r.Label == name); if (d != null) defs.Add(d); }
-            var rules = MatchScreen.MakeDefs(s, map, null, null, "", null, 2).Where(d => !d.Header).ToList();
-            if (rules.Count > 0)
-                defs.Add(new SettingDef
-                {
-                    Label = "Squad and support", RouteLabel = "Open",
-                    Value = () => { int n = MatchScreen.MakeDefs(s, map, null, null, "", null, 2).Count(d => !d.Header && d.Differs != null && d.Differs()); return n == 0 ? "Standard" : n + " changed"; },
-                    Activate = () => MoreMatchSettings.Show("", s, map, ShowChoices, "SQUAD AND SUPPORT"),
-                });
+            defs.InsertRange(Math.Min(1, defs.Count), MissionRules.Rows(s, map, ShowChoices));   // below the time of day, as drawn
             defs.Add(new SettingDef { Label = "Mutators", RouteLabel = "Open", Value = () => { int n = Mutators(); return n == 0 ? "None" : n + " on"; }, Activate = () => MutatorsScreen.Show(ShowChoices) });
             choices.Set(defs);
         }

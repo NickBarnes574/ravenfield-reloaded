@@ -20,7 +20,7 @@ namespace RavenfieldController
         // Squad and map are one page now.
         internal static bool Ready { get { return deployBuilt && SquadPlan.Can; } }
         // Both tabs say the same under the title.
-        internal static string ReadyLine() { return SpawnModel.ReadyLine(ReadFacts(), SquadStealth.Brief(SquadStore.Now.Count), DroneJammers.Brief); }
+        internal static string ReadyLine() { return SpawnModel.ReadyLine(ReadFacts(), OwnMaps.Here ? MissionSetup.Levels[OwnMaps.Level] : null, SquadStealth.Brief(SquadStore.Now.Count), DroneJammers.Brief); }
 
         // One press of Tab reaches both the page that closes and the one that opens: only the first counts.
         static bool ReadySwitch() { if (Time.unscaledTime - readySwitched < 0.2f) return false; readySwitched = Time.unscaledTime; return true; }

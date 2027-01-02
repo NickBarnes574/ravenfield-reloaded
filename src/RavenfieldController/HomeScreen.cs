@@ -162,6 +162,7 @@ namespace RavenfieldController
                 Kit.SetPicture(nextPic, art); Kit.FillFrame(nextPic, OwnMaps.Is(md));
                 KitBackdrop.Show(art);
                 var f = new List<KeyValuePair<string, string>> { Fact("Time of day", own1 || time == null ? "Day" : time) };
+                if (OwnMaps.Is(md)) f.Add(Fact("Difficulty", MissionSetup.Levels[MissionRules.LevelOf(own1 ? null : last, md)]));
                 int mut = MissionsScreen.Mutators();
                 if (mut > 0) f.Add(Fact("Mutators", mut + " on"));
                 AarOutcome r;

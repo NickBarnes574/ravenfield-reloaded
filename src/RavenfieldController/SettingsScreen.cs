@@ -685,6 +685,13 @@ namespace RavenfieldController
                         l.Add(d);
                         break;
                     }
+                case "SquadRules":
+                    {
+                        var d = new SettingDef { Label = it.Text, Value = MissionRules.SquadLine, RouteLabel = "Open", Activate = () => MissionRules.OpenSquad(() => panel.Refresh()) };
+                        descs[d] = "Taking over and reviving squadmates, roles, the mortar, the PDA and what else stays the same from mission to mission. Saved at once, and used from the next mission on.";
+                        l.Add(d);
+                        break;
+                    }
                 case "KeyRows": KeyRows(l); break;
                 case "SizeRows": SizeRows(l); break;
                 case "LayoutShowing": l.AddRange(LayoutRows()); break;

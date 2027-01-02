@@ -228,6 +228,7 @@ namespace RavenfieldController
                     S("game.toggle.AutoReload", "Auto reload"),
                     S("Interface.RoleGear", "Soldier role gear"),
                     S("Interface.SoldierMotion", "Better soldier movement"),
+                    Sp("SquadRules", "Squad rules"),
                     H("EQUIPMENT"),
                     S("Controls.GrenadeSlot", "Grenade slot"),
                     S("Controls.BinocularSlot", "Binocular slot"),

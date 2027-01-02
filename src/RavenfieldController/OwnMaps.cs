@@ -17,6 +17,10 @@ namespace RavenfieldController
         public static void SetWinter(string scene, bool on) { if (string.IsNullOrEmpty(scene)) return; if (on) winter.Add(scene); else winter.Remove(scene); }
         public static bool Winter { get { var m = GameManager.instance != null ? GameManager.instance.lastMapEntry : null; return m != null && m.sceneName != null && winter.Contains(m.sceneName) && Is(m); } }
 
+        // How hard the mission is: 0 Relaxed, 1 Standard, 2 Brutal (MissionSetup). The map's plugin reads it when the mission starts.
+        public static int Level { get; internal set; } = MissionSetup.Standard;
+        public static bool Here { get { return GameManager.instance != null && Is(GameManager.instance.lastMapEntry); } }
+
         // They are built round one mission, so they always play Spec Ops, whatever the match settings or a rotation say.
         public static string ModeOf(MapEntryData m)
         {
