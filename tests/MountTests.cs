@@ -25,23 +25,23 @@ static class MountTests
 
     static void Gun(MountSpec m, string path)
     {
-        var f = GunModelFile.Read(File.ReadAllBytes(path)); var need = new List<string> { "gun", "cradle", "barrel", "cover", "handle", "can", "head", "stand", "far", "far_stand" }; for (int i = 0; i < m.BeltSteps; i++) need.Add("belt" + i);
+        var f = GunModelFile.Read(File.ReadAllBytes(path)); var need = new List<string> { "gun", "cradle", "barrel", "cover", "handle", "can", "head", "far" }; if (!m.Carried) need.AddRange(new[] { "stand", "far_stand" }); for (int i = 0; i < m.BeltSteps; i++) need.Add("belt" + i);
         foreach (var x in need) T(f.Pieces.ContainsKey(x), m.Id + " has " + x); if (failed > 0) return;
         T(f.Rgb.Count <= 28, m.Id + " colors fit the paint picture");
         T(Near(Span(f.Pieces["barrel"], 2)[1], m.Muzzle, .01f), m.Id + " fires from the end of its barrel");
         T(Near(Span(f.Pieces["far"], 2)[1], m.Muzzle, .02f), m.Id + " as long from far away");
-        T(Near(Span(f.Pieces["stand"], 1)[0], -m.Bore - 1.1556f, .01f), m.Id + " stands on the ground");
+        if (!m.Carried) T(Near(Span(f.Pieces["stand"], 1)[0], -m.Bore - 1.1556f, .01f), m.Id + " stands on the ground");
         T(Near(Span(f.Pieces["gun"], 0)[1], m.GripX + (m.Flat ? .045f : .018f), .01f), m.Id + " grips where the hands go");
         T(Span(f.Pieces["gun"], 2)[0] > m.EyeZ + .05f, m.Id + " eye behind the gun");
         T(Near(Span(f.Pieces["cover"], 2)[1], 0f, .03f) && Span(f.Pieces["cover"], 2)[0] < -.2f, m.Id + " cover hinged in front");
         T(Near(m.HingeZ + Span(f.Pieces["cover"], 2)[0], m.HingeZ + m.LatchZ, .04f), m.Id + " hand at the cover's latch"); float behind = Span(f.Pieces["can"], 2)[0] - m.BoxZ; T(behind > .04f && behind < .1f, m.Id + " hand behind the can");
-        T(m.Mirror ? Span(f.Pieces["belt0"], 0)[1] > .1f && Span(f.Pieces["can"], 0)[0] > 0f && m.LatchX > 0f && m.KnobX <= 0f : Span(f.Pieces["belt0"], 0)[0] < -.1f, m.Id + " fed from its side");
+        T(m.Carried ? Span(f.Pieces["belt0"], 0)[0] > 0f && Span(f.Pieces["can"], 1)[1] < -.04f && Span(f.Pieces["belt0"], 1)[0] < Span(f.Pieces["can"], 1)[1] + .01f : m.Mirror ? Span(f.Pieces["belt0"], 0)[1] > .1f && Span(f.Pieces["can"], 0)[0] > 0f && m.LatchX > 0f && m.KnobX <= 0f : Span(f.Pieces["belt0"], 0)[0] < -.1f, m.Id + " fed from its side");
         Faces(m, f);
         int near = need.Where(x => !x.StartsWith("far") && (!x.StartsWith("belt") || x == "belt0")).Sum(x => f.Pieces[x].Tris.Length / 3); T(near < 18000, m.Id + " near triangles " + near);
-        T((f.Pieces["far"].Tris.Length + f.Pieces["far_stand"].Tris.Length) / 3 < 600, m.Id + " cheap from far away");
+        T((f.Pieces["far"].Tris.Length + (m.Carried ? 0 : f.Pieces["far_stand"].Tris.Length)) / 3 < 600, m.Id + " cheap from far away");
         // a belt never overheats it, and the next one starts cool
         T(m.HeatShot * m.Shots.Rounds < 1f, m.Id + " fires a whole belt"); T(m.HeatLost * m.Shots.Reload >= 1f, m.Id + " cool again after the reload");
-        T(m.Shots.Hits(100f, 300f) >= 1f && m.Shots.Hard, m.Id + " harms vehicles");
+        T(m.Shots.Hits(100f, 300f) >= 1f && m.Shots.Hard == !m.Carried, m.Id + " harms vehicles, a rifle's round only thin ones");
     }
 
     static void Faces(MountSpec m, GunModelFile f)
@@ -155,7 +155,7 @@ static class MountTests
         // The lines of its sight (mk19.py, ladder) are drawn for 200 m level with the post and 600 m 10.8 mm lower, 290 mm from the eye.
         Func<float, float> low = d => (float)Math.Tan((GunRocket.Rise(g.Shots.Speed, 9.81f, d) - GunRocket.Rise(g.Shots.Speed, 9.81f, g.Rocket.Zero)) * Math.PI / 180.0) * 290f; T(Near(low(200f), 0f, .01f) && Near(low(600f), 10.9f, .2f), "sight lines fit the round: " + low(600f));
         // The enemy's AGS-17: the same, its marks are 192 mm from the eye (ags17.py, ladder). Weaker than the Mk 19 in every way that counts, and the DShK stays his first.
-        var a = MountSpec.Ags17; T(Array.IndexOf(MountSpec.All, MountSpec.Dshk) < Array.IndexOf(MountSpec.All, a) && a.Side == MountSide.Theirs, "the DShK stays the enemy's first");
+        var a = MountSpec.Ags17; T(Array.IndexOf(MountSpec.All, MountSpec.Dshk) < Array.IndexOf(MountSpec.All, MountSpec.Pkb) && MountSpec.Pkb.Side == MountSide.Theirs && MountSpec.All.Count(x => x.Carried) == 1, "the PKB never stands on the ground"); T(Array.IndexOf(MountSpec.All, MountSpec.Dshk) < Array.IndexOf(MountSpec.All, a) && a.Side == MountSide.Theirs, "the DShK stays the enemy's first");
         T(FxRecipes.WeaponKind("ExplodingProjectile", "Reloaded " + a.Name + " " + a.Fires, a.Rocket.BlastRange) == BlastKind.Frag && ShotPathModel.KindOf("ExplodingProjectile", "Reloaded " + a.Name + " " + a.Fires, a.Rocket.BlastRange, a.Shots.Speed) == SwayKind.None, "its grenades too");
         float drop = (float)Math.Tan((GunRocket.Rise(a.Shots.Speed, 9.81f, 600f) - GunRocket.Rise(a.Shots.Speed, 9.81f, a.Rocket.Zero)) * Math.PI / 180.0) * 192f; T(Near(drop, 11.1f, .1f), "its marks fit the round: " + drop);
         T(a.Rocket.Blast < g.Rocket.Blast && a.Rocket.Kill < g.Rocket.Kill && a.Shots.Rounds < g.Shots.Rounds, "the Mk 19 is the stronger one");

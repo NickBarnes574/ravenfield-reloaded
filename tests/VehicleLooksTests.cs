@@ -15,7 +15,7 @@ static class VehicleLooksTests
     }
     public static int Run(string src)
     {
-        string assets = Path.Combine(src, "../../assets/"); var kinds = "Tank Apc JeepMachineGun Jeep TransportHelicopter AttackHelicopter Quad".Split(' ');
+        string assets = Path.Combine(src, "../../assets/"); var kinds = "Tank Apc JeepMachineGun Jeep TransportHelicopter AttackHelicopter Quad Rhib".Split(' ');
         foreach (var s in VehicleSpec.All)
         {
             check(s.Id + " has its picture", Png(assets + "art/vehicles/" + s.Id + ".png", 768, 512) && VehicleLooks.Picture(s) == "art.vehicles." + s.Id + ".png");
@@ -29,6 +29,7 @@ static class VehicleLooksTests
         check("no side gets the other's", !kinds.SelectMany(k => VehicleLooks.For(k, true, true)).Intersect(kinds.SelectMany(k => VehicleLooks.For(k, false, true))).Any());
         check("snowmobiles only in the snow", VehicleLooks.For("Quad", true, false).Length == 0 && VehicleLooks.For("Quad", true, true)[0] == VehicleSpec.Titan && VehicleLooks.For("Quad", false, true)[0] == VehicleSpec.A1);
         check("no transport helicopter of the enemy's yet, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Length == 0 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
+        check("the enemy's small boat is the BL-680, yours stays the game's", VehicleLooks.For("Rhib", false, false)[0] == VehicleSpec.Bl680 && VehicleLooks.For("Rhib", true, false).Length == 0 && VehicleLooks.Icon(VehicleSpec.Bl680) == "vehicle-patrol-boat");
         check("finer icons", VehicleLooks.Icon(VehicleSpec.Bradley) == "vehicle-ifv" && VehicleLooks.Icon(VehicleSpec.M113) == "vehicle-apc" && VehicleLooks.Icon(VehicleSpec.Ural) == "vehicle-transport-truck" && VehicleLooks.Icon(VehicleSpec.Jeep) == "vehicle-jeep" && VehicleLooks.Icon(VehicleSpec.JeepGun) == "vehicle-armed-jeep");
         check("the Shilka only stands where a map asks for it", VehicleLooks.Kind(VehicleSpec.Shilka) == "Apc" && !kinds.Any(k => VehicleLooks.For(k, true, true).Concat(VehicleLooks.For(k, false, true)).Contains(VehicleSpec.Shilka)));
         Console.WriteLine("vehicle looks: " + (n - failed) + "/" + n); return failed;

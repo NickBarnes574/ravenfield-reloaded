@@ -11,10 +11,10 @@ namespace RavenfieldController
         public float SpringX, SkiTurn = 28f, BarsTilt, Slide = 1f; public P3 Bars, Grip;      // where the two springs under the track are (from the middle); how far the skis turn; where the handlebar turns, how far its post leans back, the right grip from there; how well it holds sideways, as a share of the game's quad
         public float Belt = VehicleState.TrackHolds, Motor = VehicleState.EngineHolds, Tank = VehicleState.FuelHolds;      // points each of them stands, see VehicleState.Wear
 
-        // What a blast beside it takes: the nearest wheel; on a snowmobile a ski or the track, whichever is nearer.
+        // What a blast beside it takes: the nearest wheel; on a snowmobile a ski or the track, whichever is nearer; on a boat a chamber of its collar.
         public VehiclePart BlastTakes(P3 p, float reach)
         {
-            if (!Sled) return WheelNear(p, reach); var best = VehiclePart.None;
+            if (!Sled && !Boat) return WheelNear(p, reach); var best = VehiclePart.None;
             foreach (var z in Zones) { if (!IsWheel(z.Part) && z.Part != VehiclePart.TrackL) continue; float far = new P3(Out(p.X, z.X0, z.X1), Out(p.Y, z.Y0, z.Y1), Out(p.Z, z.Z0, z.Z1)).Length; if (far <= reach && (best == VehiclePart.None || far < reach)) { reach = far; best = z.Part; } } return best;
         }
         static float Out(float v, float a, float b) { return Math.Max(0f, Math.Max(a - v, v - b)); }
@@ -80,8 +80,8 @@ namespace RavenfieldController
     internal sealed partial class VehicleState
     {
         // How much of its steering is left: a car without a front wheel half; a snowmobile without one ski half, without both hardly any.
-        public float Steers { get { if (!Spec.Sled) return !Wheel[0] && !Wheel[Spec.Axles.Length] ? 1f : .5f; int n = WheelsOff; return n == 0 ? 1f : n == 1 ? .5f : .12f; } }
+        public float Steers { get { if (Spec.Boat) return BoatSteers; if (!Spec.Sled) return !Wheel[0] && !Wheel[Spec.Axles.Length] ? 1f : .5f; int n = WheelsOff; return n == 0 ? 1f : n == 1 ? .5f : .12f; } }
         // How hard what is left of it drags, a second: no track = it stops at once and stays; a bare ski leg plows the snow; no engine = it rolls out.
-        public float Drags(float speed) { if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
+        public float Drags(float speed) { if (Spec.Boat) return .06f * WheelsOff; if (Spec.Sled) return TrackL ? speed > 2f ? 2.5f : 8f : .25f * WheelsOff + (Engine ? .4f : 0f); int n = WheelsOff; return n == 0 ? .3f : Pace <= 0f ? 2.5f : 2f * n / Wheel.Length; }
     }
 }
