@@ -91,11 +91,11 @@ namespace RavenfieldController
             foreach (int s in new[] { -1, 1 }) { Both(p, s * 0.13f, 0f, s * 0.44f, 0f, w); for (int i = 1; i <= 3; i++) Both(p, s * (0.13f + i * 0.08f), -0.012f, s * (0.13f + i * 0.08f), 0.012f, w * 0.8f); }
             Both(p, 0f, 0.13f, 0f, 0.26f, w);
             // The shell falls: one short step for every hundred metres, where it will hit. Only below the ring, so zoomed in.
-            float last = -1f;
+            float last = -1f, told = -1f;
             if (!straight) for (int h = 2; h <= 8; h++)
             {
                 float y = -Drop(h * 100f, speed, gravity) * mil; if (-y > 0.62f) break; if (-y < 0.11f || last > 0f && -y - last < 0.024f) continue; last = -y;
-                float l = h % 2 == 0 ? 0.045f : 0.025f; Both(p, -l, y, l, y, w * 0.8f); if (h % 2 == 0) { p.Number(h, l + 0.040f, y, 0.042f, w * 0.7f + 0.0026f, Dark, 0.35f); p.Number(h, l + 0.040f, y, 0.042f, w * 0.7f, White); }
+                float l = h % 2 == 0 ? 0.045f : 0.025f; Both(p, -l, y, l, y, w * 0.8f); if (h % 2 == 0 && (told < 0f || -y - told > 0.055f)) { told = -y; p.Number(h, l + 0.040f, y, 0.042f, w * 0.7f + 0.0026f, Dark, 0.35f); p.Number(h, l + 0.040f, y, 0.042f, w * 0.7f, White); }
             }
             Ring(p, 0f, 0f, 0.088f, w * 1.25f, loaded); p.Dot(0f, 0f, 0.0085f, Dark, 0.6f); p.Dot(0f, 0f, 0.0058f, White);
             // Where it hits at the distance measured right now: put this on the target.
@@ -188,6 +188,10 @@ namespace RavenfieldController
             new SightStyle { Id = "btr80", Steps = new[] { 4f } },
             new SightStyle { Id = "mtlb", Steps = new[] { 3f } },
             new SightStyle { Id = "stryker", Glass = SightGlass.Window, Heat = true, Dirt = 0.25f, Corner = 0.075f, Steps = new[] { 3f, 10f } },
+            // Helicopter gunners.
+            new SightStyle { Id = "apache", Glass = SightGlass.Window, Heat = true, Dirt = 0.25f, Corner = 0.075f, Steps = new[] { 4f, 12f } },
+            new SightStyle { Id = "cobra", Heat = true, Dirt = 0.5f, Steps = new[] { 2f, 13f } },
+            new SightStyle { Id = "mi24", Steps = new[] { 3f, 10f } },
         };
         public static SightStyle Of(string id) { foreach (var s in All) if (s.Id == id) return s; return All[0]; }
         public static System.Collections.Generic.IEnumerable<SightStyle> Every { get { return All; } }
