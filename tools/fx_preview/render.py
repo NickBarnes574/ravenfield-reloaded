@@ -8,7 +8,7 @@ for l in open(D + '/meshes.txt'):
     if l.startswith('mesh'): cur = meshes.setdefault(int(l.split()[1]), []); continue
     cur.append([float(x) for x in l.split()])
 meshes = {k: np.array(v) for k, v in meshes.items()}
-paint = np.loadtxt(D + '/paint.txt').reshape(17 * 32, 8, 8, 4)
+paint = np.loadtxt(D + '/paint.txt').reshape(-1, 8, 8, 4)
 P = np.loadtxt(D + '/' + name + '.txt', ndmin=2)
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 V = []; col = []; em = []

@@ -14,14 +14,14 @@ using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Fume, Exhaust }
+    internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Fume, Exhaust, Blood }
     internal enum FxShape { Puff, Shard, Streak, Ring, Spike }
     // What went off (Nick, 29 Dec: every explosion its own character). Big = a mushroom cloud.
     internal enum BlastKind { Shell, Frag, Rocket, Charge, Fuel, Big, Missile }
 
     internal static class FxPaint
     {
-        public const int Steps = 32, Ramps = 17, Cell = 8, Width = Steps * Cell, Height = Ramps * Cell;
+        public const int Steps = 32, Ramps = 18, Cell = 8, Width = Steps * Cell, Height = Ramps * Cell;
 
         // Ramp keys: at, r, g, b, glow 0..1 (glow = shines by itself instead of taking light).
         static readonly float[][][] keys =
@@ -43,6 +43,7 @@ namespace RavenfieldController
             /* Debris  */ new[] { K(0f, .13f, .12f, .11f, 0f), K(1f, .20f, .18f, .16f, 0f) },
             /* Fume: smoke of a burning vehicle, from the fire's glow through black to light grey as it thins out */ new[] { K(0f, .95f, .38f, .09f, .75f), K(.07f, .34f, .16f, .09f, .35f), K(.14f, .10f, .095f, .09f, 0f), K(.38f, .20f, .195f, .19f, 0f), K(.60f, .40f, .395f, .39f, 0f), K(.80f, .62f, .62f, .62f, 0f), K(1f, .80f, .80f, .81f, 0f) },
             /* Exhaust */ new[] { K(0f, 1f, .62f, .22f, 1f), K(.10f, .74f, .62f, .52f, .25f), K(.25f, .70f, .70f, .70f, 0f), K(1f, .82f, .82f, .83f, 0f) },
+            /* Blood: fresh in the air, darker where it lies (BloodModel.cs) */ new[] { K(0f, .58f, .03f, .028f, .06f), K(.5f, .46f, .022f, .022f, .03f), K(.75f, .38f, .018f, .02f, 0f), K(1f, .29f, .014f, .018f, 0f) },
         };
         static float[] K(float at, float r, float g, float b, float glow) { return new[] { at, r, g, b, glow }; }
         // Colored smoke shines a little by itself, so its color stays clear in the shade (the air drop picture).

@@ -6,7 +6,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; meshes
 for l in open(D + '/meshes.txt'):
     if l.startswith('mesh'): cur = meshes.setdefault(int(l.split()[1]), []); continue
     cur.append([float(x) for x in l.split()])
-meshes = {k: np.array(v) for k, v in meshes.items()}; paint = np.loadtxt(D + '/paint.txt').reshape(17 * 32, 8, 8, 4)
+meshes = {k: np.array(v) for k, v in meshes.items()}; paint = np.loadtxt(D + '/paint.txt').reshape(-1, 8, 8, 4)
 def material(n, c=None):
     m = bpy.data.materials.new(n); m.use_nodes = True; t = m.node_tree; b = next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = 1; b.inputs['Specular IOR Level'].default_value = 0
     if c: b.inputs['Base Color'].default_value = (*c, 1)

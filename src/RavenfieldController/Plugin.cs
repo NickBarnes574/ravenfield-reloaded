@@ -292,6 +292,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Blasts.Patches));          // rockets, missiles, shells and bombs hurt soldiers further out
             harmony.PatchAll(typeof(SkyLight.Patches));       // time of day, sky and clouds on our own maps
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
+            harmony.PatchAll(typeof(Blood.Patches));          // red low-poly blood for both sides
             harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(SoldierSides.Patches));    // which soldiers each side wears, kept over the game's presets
             harmony.PatchAll(typeof(Mounts.Patches));          // our own mounted guns on our own maps
@@ -1018,6 +1019,7 @@ namespace RavenfieldController
             try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
             VehicleSights.Tick();  // catches its own errors and stops for good after one
             GunFx.Tick();          // before the explosions: it adds dust to them
+            Blood.Tick();          // the same: spray and drops; catches its own errors and stops for good after one
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
             EdgeSmoothing.Tick();  // the same
             SkyLight.Tick();       // the same
