@@ -16,7 +16,7 @@ namespace RavenfieldController
         // True when the controller was used last; false after mouse or keyboard input.
         public static bool UsingPad { get; private set; }
         static Vector3 lastMouse;
-        static bool started;
+        static bool started, hadPad, keysUsed;
         static CursorLockMode lastLock; static float still;      // the game itself moves the pointer when it locks or frees it, and after a load
 
         // True while a text box has the keyboard.
@@ -46,6 +46,9 @@ namespace RavenfieldController
 
             if (Cursor.lockState != lastLock || Time.unscaledDeltaTime > 0.25f) { lastLock = Cursor.lockState; still = Time.unscaledTime + 0.5f; }
             if (Time.unscaledTime < still) lastMouse = m;
+
+            if (connected && !hadPad && !keysUsed) UsingPad = true;      // the controller answers a moment after the game has started
+            hadPad |= connected; keysUsed |= KeyboardUsed() || Input.GetMouseButtonDown(0);
 
             if (!connected) UsingPad = false;
             else if (pad.AnyInput) UsingPad = true;
