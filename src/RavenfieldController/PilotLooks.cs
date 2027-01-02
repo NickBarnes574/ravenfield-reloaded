@@ -1,6 +1,6 @@
 // What each helicopter's pilot sees, as the real one has it (Nick, 2 Jan 2027: "a HUD that's unique to each helicopter ... don't make it complex"):
 //   Huey          no display: one white mark, and the sight that comes down with the reticle it has in Digital Combat Simulator (Nick's reference)
-//   Little Bird   none either: the mark, the flight path and the level, white (Nick). Black Hawk: the same without a mark, it has nothing to fire
+//   Little Bird   none either: the mark, the flight path and the level, in the pale orange of the Huey's sight (Nick). Black Hawk: the same in white without a mark, it has nothing to fire
 //   SuperCobra    and Apache (Nick chose a glass for it over the real one's eyepiece): the head-up display's glass: reticle, flight path, heading, height and distance in green, nothing outside the glass
 //   Mi-24         the glass of its gun sight (ASP-17), its amber grid and cross with the distance arc as in Digital Combat Simulator, no flight data
 //   others        the game's own helicopters: everything over the view, as before
@@ -21,6 +21,8 @@ namespace RavenfieldController
         {
             switch (id) { case "huey": return PilotLook.Bare; case "littlebird": case "blackhawk": return PilotLook.Open; case "cobra": case "apache": return PilotLook.Cobra; case "mi24": return PilotLook.Hind; default: return PilotLook.Full; }
         }
+        // The color of the symbols without a glass. The Little Bird's: the Huey sight's (Nick, 2 Jan 2027: "orange like the Huey"); null = white, the mark in the player's own reticle color.
+        public static float[] Ink(string id) { return id == "littlebird" ? Pale : null; }
         public static bool OnGlass(PilotLook k) { return k == PilotLook.Cobra || k == PilotLook.Hind; }
         public static readonly float[] Glass = { 0.05f, 0.11f, 0.10f }; public const float GlassA = 0.24f;      // the pane's tint: thin light stands out before snow and sky
         static float Top { get { return (float)Math.PI / 2f; } } static float Round { get { return 2f * (float)Math.PI; } }

@@ -18,7 +18,7 @@ namespace RavenfieldController
     internal sealed class PilotFacts
     {
         public float Pitch, Climb, Speed, Height; public Func<float, float, float[]> At; public Vector2 Path, Nose; public bool PathShown, NoseShown, Slow; public float Right, Ahead; public string Flares = "", Ammo = ""; public bool FlaresReady;
-        public PilotLook Look; public bool Sighted, AimShown, Rocket; public Vector2 Aim; public float Mil, Lit, Loaded = 1f, Range, Heading; public float[][] Glass; public float[] Tint = M.White; public float Size = 1f; public Vector2 Lens; public float LensR;      // Tint, Size: the player's own reticle settings, for the marks without a display. Lens, LensR: the Huey's glass. // Sighted: the eye is in the Huey's sight, only its lit ring (at Aim, Lit = how bright) shows. Glass: its corners, null = not seen
+        public PilotLook Look; public bool Sighted, AimShown, Rocket; public Vector2 Aim; public float Mil, Lit, Loaded = 1f, Range, Heading; public float[][] Glass; public float[] Tint = M.White, Ink; public float Size = 1f; public Vector2 Lens; public float LensR;      // Tint, Size: the player's own reticle settings, for the marks without a display. Lens, LensR: the Huey's glass. // Sighted: the eye is in the Huey's sight, only its lit ring (at Aim, Lit = how bright) shows. Glass: its corners, null = not seen
     }
 
     internal static class VehicleSightScreen
@@ -106,7 +106,7 @@ namespace RavenfieldController
             Show(smoke, sm > 0f); Show(dust, du > 0f); if (sm > 0f) smoke.canvasRenderer.SetAlpha(sm); if (du > 0f) dust.canvasRenderer.SetAlpha(du);
         }
 
-        static void Mark(ScopePicture p, PilotFacts f) { if (f.AimShown) PilotLooks.Aim(p, 0f, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, f.Tint, 0.042f * f.Size); }
+        static void Mark(ScopePicture p, PilotFacts f) { if (f.AimShown) PilotLooks.Aim(p, 0f, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, f.Ink ?? f.Tint, 0.042f * f.Size); }
         // The symbols cut at the edge of the glass, the tinted pane under them.
         static ScopePicture OnPane(ScopePicture p, float[][] edge)
         {
@@ -126,7 +126,7 @@ namespace RavenfieldController
             {
                 case PilotLook.Full: p = M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); break;
                 case PilotLook.Bare: if (f.Sighted) { p = PilotLooks.Reflex(1f / u, f.Mil, f.Lit); Lens(p, f); } else Mark(p, f); break;
-                case PilotLook.Open: PilotLooks.Level(p, f.At, M.White); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); Mark(p, f); break;
+                case PilotLook.Open: PilotLooks.Level(p, f.At, f.Ink ?? M.White); if (f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y, f.Ink); Mark(p, f); break;
                 case PilotLook.Cobra: if (f.AimShown) PilotLooks.Aim(p, f.Mil, f.Aim.x, f.Aim.y, f.Rocket, f.Loaded, c, 0.030f); if (f.PathShown) PilotLooks.Path(p, Mathf.Max(8f * f.Mil, 0.0165f), f.Path.x, f.Path.y, c); p = OnPane(p, f.Glass); break;
                 case PilotLook.Hind: if (f.AimShown) PilotLooks.Asp(p, f.Mil, f.Aim.x, f.Aim.y, f.Range, f.Rocket, f.Loaded, PilotLooks.Amber); p = OnPane(p, f.Glass); break;
             }

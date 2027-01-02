@@ -122,7 +122,7 @@ namespace RavenfieldController
         }
 
         // Where the helicopter really flies, whatever its nose does: a small closed circle with wings and a fin. The game's own display has it (HeadingGuide), for landing and turns.
-        public static void FlightPath(ScopePicture p, float x, float y) { PilotLooks.Path(p, 0.030f, x, y, White); }
+        public static void FlightPath(ScopePicture p, float x, float y, float[] c = null) { PilotLooks.Path(p, 0.030f, x, y, c ?? White); }
         // Slow, for landing: which way it slides over the ground, as seen from above (up = forward). right and ahead in metres a second.
         public static void Drift(ScopePicture p, float right, float ahead)
         {
