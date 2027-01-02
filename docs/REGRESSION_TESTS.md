@@ -1194,6 +1194,8 @@ Death (Hud > DeathCard on):
 - [ ] The turret turns slowly enough at 10X to aim at 300 m; at 1X as fast as before.
 - [ ] Put the amber arrow on a tank at 200 to 400 m and fire: the shell lands there. The shot shakes the sight for a moment, smoke and dust fade, the ring fills.
 - [ ] T-72, Bradley, BMP-2, BTR-80, MT-LB: round sight, each with other things around it. Stryker: flat screen.
+- [ ] Shilka: round sight with a radar screen at its left and three rings to lead by; at 2X and 5X the rings keep meaning the same speed.
+- [ ] Shilka with an enemy in it, calm: a helicopter of yours in the air within 600 m is fired at from any side, one behind a hill or just over the ground is not. With the dish shot off it does not find you all around, and no shell bursts beside you.
 - [ ] HEAT: soldiers and vehicles bright; off again after letting go, in third person and after getting out.
 - [ ] Helicopter as the pilot: none of the game's own displays, horizon level in turns, the winged circle shows where you go, drift line when slow. Lock warnings are still heard. Free look: the marks stay on the world.
 - [ ] Pilot of each of our helicopters: SuperCobra, Apache and Mi-24 have symbols only on their glass, cut at its edge, also in free look, with first person motion and in turns; the Mi-24's arc gets longer with the distance; Little Bird mark, circle and level; Black Hawk circle and level; Huey only the mark. Rockets and bullets land at the mark. Nobody has two marks. The game's own helicopters as before.

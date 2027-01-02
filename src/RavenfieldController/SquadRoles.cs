@@ -524,7 +524,7 @@ namespace RavenfieldController
                 var e = w != null ? w.weaponEntry : null;
                 if (e == null || e.type != EntryType.ResupplyAmmo && e.type != EntryType.ResupplyHealth || w.configuration.ammo < 1) continue;
                 float thrown = (float)lastFired.GetValue(w);
-                string bag = e.type == EntryType.ResupplyAmmo ? "ammo bag" : "medic bag";
+                string bag = e.type == EntryType.ResupplyAmmo ? (SquadKit.KindOf(e) != null ? "ammo can" : "ammo bag") : "medic bag";
                 bool held = me.activeWeapon == w && w.unholstered;
                 if (w.ammo > 0)
                 {
@@ -778,7 +778,7 @@ namespace RavenfieldController
             else if (Time.time - e.GainAt > M.RepairPatience && Time.time >= e.NextHand)
             {
                 e.NextHand = Time.time + M.RepairEvery;
-                v.Repair(M.RepairAmount);
+                v.Repair(M.RepairAmount); SquadKit.Works(a, v);
                 e.Since = Time.time;
             }
             e.Health = v.health;

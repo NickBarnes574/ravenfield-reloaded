@@ -362,6 +362,14 @@ static class GunKitTests
             for (int lv = 0; lv < EnemyGunModel.Levels; lv++) foreach (var p in EnemyGunModel.Pieces(b, lv)) { if (!mak.Pieces.ContainsKey(p.Name)) check(false, "enemy sidearms: piece " + p.Name); else size[lv] += mak.Pieces[p.Name].Tris.Length / 3; }
             check(size[0] < 6000 && size[1] < 2000 && size[2] < 200, "enemy sidearms: light enough far away: " + string.Join(", ", size));
         }
+        Func<bool, bool, bool, int, int, bool, bool, bool> machine = EnemyGunModel.MachinePistol;
+        check(machine(true, true, true, 1, 20, true, false) && !machine(false, true, true, 1, 20, true, false) && !machine(true, false, true, 1, 20, true, false) && !machine(true, true, false, 1, 20, true, false) && !machine(true, true, true, 1, 20, false, false) && !machine(true, true, true, 8, 20, true, false) && !machine(true, true, true, 1, 20, true, true) && EnemyGunModel.PickMachinePistol(-1) != null && Enumerable.Range(0, 3).Select(i => EnemyGunModel.PickMachinePistol(i).ToString()).Distinct().Count() == 2, "enemy machine pistols: only a loud automatic second gun");
+        foreach (var x in EnemyGunModel.MachinePistolMix)
+        {
+            var b = GunBuild.Parse(x); check(b.ToString() == x && b.Gun == GunSpec.Skorpion, "enemy machine pistols: a build as written: " + x); var size = new int[3]; var sk = GunModelFile.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(src, "..", "..", "assets", "weapons", "skorpion.bin")));
+            for (int lv = 0; lv < EnemyGunModel.Levels; lv++) foreach (var p in EnemyGunModel.Pieces(b, lv)) { if (!sk.Pieces.ContainsKey(p.Name)) check(false, "enemy machine pistols: piece " + p.Name); else size[lv] += sk.Pieces[p.Name].Tris.Length / 3; }
+            check(size[0] < 10000 && size[1] < 3000 && size[2] < 400, "enemy machine pistols: light enough far away: " + string.Join(", ", size));
+        }
         check(EnemyGunModel.Pick(0).ToString() == EnemyGunModel.Mix[0] && EnemyGunModel.Pick(-1) != null && Enumerable.Range(0, 10).Select(i => EnemyGunModel.Pick(i).ToString()).Distinct().Count() == 5, "enemy guns: a mix");
         var both = GunKitModel.ReadSaved("a\tholo\nb\tm21:art\n"); check(GunKitModel.SavedFor(GunSpec.M21, both).Single().Key == "b" && GunKitModel.SavedFor(GunSpec.M4, both).Single().Key == "a", "saved builds: each gun shows its own");
         foreach (var kv in m32.Pieces) f.Pieces["m32 " + kv.Key] = kv.Value;

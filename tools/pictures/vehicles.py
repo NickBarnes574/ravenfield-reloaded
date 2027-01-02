@@ -43,7 +43,7 @@ if __name__=='__main__':
         sp=25
         if heli:   # the blades as narrow on the screen as they get, so the machine itself is larger
             b=next(p for p in g['ps'] if p[2]=='blades'); V=read(b[1])[0]['blades'][0]; V=V-V.mean(0)*[1,0,1]; best=lambda a:np.ptp((V@R(math.radians(a),'y').T)@np.array([r.x,r.z,r.y])); sp=min(range(0,180,5),key=best)+(-40 if id_ in('huey','cobra') else 0)
-        put(g,spin=sp); P=box(); P=P[P[:,2]<=(P[:,2].max() if heli else np.percentile(P[:,2],99.3)+.05)]; u=np.array(d.cross(r)); R_=np.array(r); pts=P
+        put(g,spin=sp); P=box(); P=P[P[:,2]<=(P[:,2].max() if heli or id_=='bl680' else max([np.percentile(P[:,2],99.3)]+[read(q[1])[0][q[2]][0][:,1].max()+float(q[4]) for q in g['ps'] if q[2]=='radar'])+.05)]; u=np.array(d.cross(r)); R_=np.array(r); pts=P
         # perspective camera far enough away for a calm shape, then fitted to the frame
         m=(P.min(0)+P.max(0))/2; fov=22; far=np.ptp(P@R_)*3.0+4; c=cam(tuple(m+np.array(d)*far),tuple(m),fov=fov); bpy.context.view_layer.update()
         from bpy_extras.object_utils import world_to_camera_view as w2c

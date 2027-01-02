@@ -103,7 +103,7 @@ namespace RavenfieldController
             {
                 builtMarks = key; held = null; var p = new ScopePicture { Soft = px }; p.Line(-half, wordY, half, wordY, 0.055f, M.Dark, 0.55f); p.Line(-0.13f, rangeY, 0.13f, rangeY, 0.055f, M.Dark, 0.55f);
                 if (plates) { p.Line(-side - 0.035f, -low, -side + ((f.State.Length > 8 || f.Gun.Length > 6) ? 0.31f : 0.23f), -low, 0.10f, M.Dark, 0.55f); if (f.Hull) M.Hull(p, side - 0.06f - (round ? 0.04f : 0f), -low + 0.02f, 0.075f, f.Turret); }
-                var m = M.Gunner(px, ScopeModel.Mil(f.Fov), f.Speed, f.Gravity, f.Loaded, f.Straight, f.Land == null ? null : new[] { f.Land[0] - f.Off.x, f.Land[1] - f.Off.y });
+                var m = f.Style.Lead ? M.Flak(px, ScopeModel.Mil(f.Fov), f.Speed, f.Loaded) : M.Gunner(px, ScopeModel.Mil(f.Fov), f.Speed, f.Gravity, f.Loaded, f.Straight, f.Land == null ? null : new[] { f.Land[0] - f.Off.x, f.Land[1] - f.Off.y });
                 int n = p.Points.Count; foreach (var q in m.Points) { var t = q; t.X += f.Off.x; t.Y += f.Off.y; p.Points.Add(t); } foreach (int i in m.Triangles) p.Triangles.Add(i + n); marks.Set(p);
             }
             for (int i = 0; i < steps.Length; i++) { if (i >= names.Length) { Show(steps[i], false); continue; } Say(steps[i], names[i], (i - (names.Length - 1) / 2f) * 0.26f, wordY, 0.075f, 0, i == f.Lit ? Bright : Calm); }

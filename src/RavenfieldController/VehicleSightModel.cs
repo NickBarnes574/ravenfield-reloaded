@@ -104,6 +104,21 @@ namespace RavenfieldController
         }
         public static readonly float[] Amber = { 0.902f, 0.718f, 0.416f };      // Theme.Warning: the one mark that moves
 
+        // An anti-air gun's: rings to lead an aircraft by (AntiAirRadar.Rings): put the one with its speed on it, flying towards the middle, and shells and aircraft meet. The smallest shows the loading; lines point in from all four sides.
+        public const float LeadMost = 0.66f;      // a wider ring would lie on the words
+        public static float LeadRing(float crossing, float speed, float mil) { return AntiAirRadar.Lead(crossing, speed) * mil; }
+        public static ScopePicture Flak(float soft, float mil, float speed, float loaded)
+        {
+            var p = new ScopePicture { Soft = soft }; float w = Math.Max(0.0024f, soft * 0.6f), last = 0f, inner = 0f; double down = -Math.PI / 4.0;
+            foreach (float v in AntiAirRadar.Rings)
+            {
+                float r = LeadRing(v, speed, mil); if (r > LeadMost) break; Ring(p, 0f, 0f, r, last == 0f ? w * 1.25f : w * 0.9f, last == 0f ? loaded : 1f); if (last == 0f) inner = r;
+                if (r - last > 0.07f) { float x = (float)Math.Cos(down) * (r + 0.040f), y = (float)Math.Sin(down) * (r + 0.040f); p.Number((int)v, x, y, 0.042f, w * 0.7f + 0.0026f, Dark, 0.35f); p.Number((int)v, x, y, 0.042f, w * 0.7f, White); } last = r;
+            }
+            foreach (int s in new[] { -1, 1 }) { Both(p, s * (last + 0.03f), 0f, s * (last + 0.16f), 0f, w); Both(p, 0f, s * (last + 0.03f), 0f, s * (last + 0.10f), w); if (inner > 0.06f) Both(p, s * inner * 0.45f, 0f, s * inner, 0f, w * 0.8f); }
+            p.Dot(0f, 0f, 0.0085f, Dark, 0.6f); p.Dot(0f, 0f, 0.0058f, White); return p;
+        }
+
         // The ring around the middle: whole when loaded; dim with the loaded part bright, clockwise from the top.
         public static void Ring(ScopePicture p, float x, float y, float r, float half, float loaded)
         {
@@ -204,7 +219,7 @@ namespace RavenfieldController
     // Every vehicle looks through a sight of its own (Nick 2 Jan 2027: not all in the Abrams' style). The first step is the view while you don't aim.
     internal sealed class SightStyle
     {
-        public string Id; public SightGlass Glass = SightGlass.Round; public bool Tube, Heat; public float Dirt = 0.9f, Corner = -1f;      // Corner: of the glass, where it isn't the usual one
+        public string Id; public SightGlass Glass = SightGlass.Round; public bool Tube, Heat, Lead; public float Dirt = 0.9f, Corner = -1f;      // Lead: rings to lead aircraft by, in place of the gunner's marks. Corner: of the glass, where it isn't the usual one
         public float[] Steps;                       // what aiming offers; with Heat the last one again as a heat picture
         public int Choices { get { return Steps.Length + (Heat ? 1 : 0); } }
         public bool IsHeat(int i) { return Heat && i == Steps.Length; }
@@ -220,6 +235,7 @@ namespace RavenfieldController
             new SightStyle { Id = "bmp2", Steps = new[] { 6f } },
             new SightStyle { Id = "btr80", Steps = new[] { 4f } },
             new SightStyle { Id = "mtlb", Steps = new[] { 3f } },
+            new SightStyle { Id = "shilka", Lead = true, Steps = new[] { 2f, 5f } },
             new SightStyle { Id = "stryker", Glass = SightGlass.Window, Heat = true, Dirt = 0.25f, Corner = 0.075f, Steps = new[] { 3f, 10f } },
             // Helicopter gunners.
             new SightStyle { Id = "apache", Glass = SightGlass.Window, Heat = true, Dirt = 0.25f, Corner = 0.075f, Steps = new[] { 4f, 12f } },

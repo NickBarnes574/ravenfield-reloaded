@@ -10,6 +10,8 @@ namespace RavenfieldController
     internal sealed class VehicleGun
     {
         public string Name; public GunShots Shots; public float Blast, BlastRange, AimFov = 35f;
+        public float Fuse, Ends, Soldiers = 1f;                    // an anti-air shell (VehicleAntiAir.cs): bursts this near to an aircraft, or after this way; its share for people
+        public P3[] Muzzles;                                       // more than one barrel: where each ends, from the axis they tip about, in the order they fire
         public bool Shells { get { return Blast > 0f; } }
     }
     // A guided missile beside it, the second weapon of the same seat: the round of one of our mounted launchers (MountSpec), which follows the sight.
