@@ -23,6 +23,12 @@ static class ShotPathTests
         Eq(SwayKind.None, M.KindOf("ExplodingProjectile", "Bomb", 9f, 20f), "bomb");
         Eq(SwayKind.None, M.KindOf("RemoteDetonatedProjectile", "C4", 9f, 20f), "charge");
 
+        // Who leaves smoke: only what has a motor
+        Ok(!M.Smokes("", "Mounted Weapon", 6f, 970f, true, true), "anti-air shells don't smoke"); Ok(!M.Smokes("", "Mounted Guns", 3f, 800f, true, false), "aircraft guns don't smoke"); Ok(!M.Smokes("", "Tower", 6f, 400f, true, false), "tank shells don't smoke");
+        Ok(!M.Smokes("Rocket", "120mm Cannon", 6f, 300f, true, false), "nor a shell made as a rocket");
+        Ok(M.Smokes("Rocket", "Rocket Weapon", 8f, 300f, true, false) && M.Smokes("TargetSeekingMissile", "Missile Weapon", 5f, 10f, true, false) && M.Smokes("WireGuidedMissile", "Reloaded missile Konkurs", 5f, 250f, true, false), "rockets and missiles of vehicles smoke");
+        Ok(M.Smokes("Rocket", "SMAW", 8f, 290f, false, false) && M.Smokes("", "RPG7", 8f, 100f, false, false) && M.Smokes("", "", 9f, 300f, false, false), "launchers you carry and our strikes keep their smoke");
+
         // Who scatters, and how much
         Eq(.005f, M.LeastSpread("Projectile", true, .1f, 500f, false), "machine gun");
         Eq(.007f, M.LeastSpread("Projectile", true, .04f, 500f, false), "minigun");

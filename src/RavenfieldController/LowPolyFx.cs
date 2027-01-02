@@ -593,6 +593,7 @@ namespace RavenfieldController
                     if (ps == null || Max(ps.main.startLifetime) < .3f || Strange(ps, true)) return;
                     Describe(__instance.gameObject, __instance.GetComponentsInChildren<ParticleSystem>(true));
                     HideAll(ps.gameObject);
+                    var gun = __instance.sourceWeapon; if (!ShotPathModel.Smokes(TypeOf(__instance), NameOf(gun), __instance.explosionConfiguration != null ? __instance.explosionConfiguration.damageRange : 0f, __instance.configuration.speed, gun is MountedWeapon, __instance is ProximityFuzeProjectile)) return;      // a shell: GunFx draws its thin line
                     float dmg = __instance.explosionConfiguration != null ? __instance.explosionConfiguration.damageRange : 4f;
                     tracks.Add(new Track { Kind = K.Trail, Ps = ps, At = ps.transform, Owner = __instance, Last = ps.transform.position, Size = KindOf(__instance) == BlastKind.Missile ? .30f : Mathf.Clamp(.10f + dmg * .015f, .13f, .4f), Until = Time.time + 60f });
                 }
