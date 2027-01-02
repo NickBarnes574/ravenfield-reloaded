@@ -8,6 +8,7 @@ namespace RavenfieldController
     {
         public const float Back = .1f;          // the driver's eyes, further back than where the vehicle has everybody's: the rim comes up in the picture, and the glass is further away
         public const float HandsAt = 50f;       // degrees up the rim from its sides; the game's are at about 30, below the picture
+        public const float Turn = 30f;          // degrees the wheel turns at full lock, hands and all; the game's 45 bring a forearm across the picture and bend the wrist until it gapes
         public const float Wrist = .09f;        // the game's hand targets are this far in front of the wheel, towards the driver
         public const float Most = 11f, Spare = 3f;      // never look further down than that; that much picture is left below the wrists
         const double Deg = Math.PI / 180;
