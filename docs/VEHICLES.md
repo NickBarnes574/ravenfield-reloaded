@@ -247,7 +247,7 @@ With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunn
 
 ## First person view
 
-Every gunner has a sight of its own: a line in `SightStyle` (VehicleSightModel.cs, by the vehicle's `Id`) and `assets/art/sight-<id>.png`, made with docs/design/vehicle-sights (model of what is around the sight, rendered by BakeRig, then finish.py). A vehicle without a line gets the Abrams' sight. It attaches by itself when the seat is enclosed and the weapon's `aimCamera` or `overrideCamera` is the active one; a helicopter's pilot view needs nothing but the driver seat's `camera`.
+Every gunner has a sight of its own: a line in `SightStyle` (VehicleSightModel.cs, by the vehicle's `Id`) and `assets/art/sight-<id>.png`, made with docs/design/vehicle-sights (model of what is around the sight, rendered by BakeRig, then finish.py). A vehicle without a line gets the Abrams' sight. It attaches by itself when the seat is enclosed and the weapon's `aimCamera` or `overrideCamera` is the active one; a helicopter's pilot view needs nothing but the driver seat's `camera`. LT there is `SeatZoom`, for every seat with a camera of its own whose weapon has no `aimCamera`. A pilot's sight on the roof: `HeliSpec.SightGlass` and `SightR` (its glass when it is down); the piece follows `VehicleSights.PilotAim`, and speed and height stay away.
 
 ## The view at the roof gun (fixed after the first run, 0.85.20.530)
 

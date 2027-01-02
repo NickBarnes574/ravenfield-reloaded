@@ -203,7 +203,7 @@ namespace RavenfieldController
             if (mw != null && mw.aimCamera == cam && mwAimField != null) return Mathf.Clamp01((float)mwAimField.GetValue(mw));
             var fp = PlayerFpParent.instance;
             if (cam == ctrl.fpCamera && fp != null && fovRatioField != null) return Mathf.Clamp01((float)fovRatioField.GetValue(fp));
-            return 0f;
+            return SeatZoom.On(cam) ? SeatZoom.Raised : 0f;
         }
 
         public static string DiagLine()

@@ -1196,6 +1196,8 @@ Death (Hud > DeathCard on):
 - [ ] T-72, Bradley, BMP-2, BTR-80, MT-LB: round sight, each with other things around it. Stryker: flat screen.
 - [ ] HEAT: soldiers and vehicles bright; off again after letting go, in third person and after getting out.
 - [ ] Helicopter as the pilot: none of the game's own displays, horizon level in turns, the winged circle shows where you go, drift line when slow. Lock warnings are still heard. Free look: the marks stay on the world.
+- [ ] Huey as the pilot: no speed, height or climb bar, and the weapon mark lies well above the panel, also in fast flight. Hold LT: the sight comes down, then the view goes in, the red ring sits in the glass and bullets and rockets land there. Let go: all back, no jump in the angle. Same with toggled aim, and after changing to third person and back while LT is held.
+- [ ] LT in first person as pilot and copilot of each helicopter, as pilot with no weapon (Black Hawk), car driver, passenger, airplane: zooms in and back. Then with a first person FOV and zoom setting other than the standard: the angle doesn't grow with every boarding.
 - [ ] Helicopter's gunner: the Abrams' sight without the hull. Door guns, roof guns, tripods: crosshair until you aim. TOW and Kornet: only their own sight.
 - [ ] Get out, die, change seats, switch to third person and back, pause: nothing of the sight is left on the screen, the camera's angle is back to normal.
 - [ ] Helicopter as the pilot, turn so that the objective marker passes over the speed and the height: its distance goes away there and the mark is faint; beside them both are back. The same at a gunner's zoom words and distance.

@@ -137,8 +137,8 @@ namespace RavenfieldController
 
         // Before the pilot's eyes: the horizon and a step every ten degrees, where they really are. The nose and where the weapon hits are drawn by TurretSight.
         // at: where a direction is on the screen, in units: degrees right of the nose, degrees above the horizon; null = behind you. pitch: the nose, up.
-        // climb: metres a second; the bar stays beside the height.
-        public static ScopePicture Pilot(float soft, float pitch, Func<float, float, float[]> at, float climb)
+        // climb: metres a second; the bar stays beside the height, and goes with it. plain: no height.
+        public static ScopePicture Pilot(float soft, float pitch, Func<float, float, float[]> at, float climb, bool plain = false)
         {
             var p = new ScopePicture { Soft = soft }; float w = Math.Max(0.0024f, soft * 0.55f);
             int from = (int)Math.Round(pitch / 10f);
@@ -152,10 +152,29 @@ namespace RavenfieldController
                     if (flat) { var c = at(k * 7f, -1f); if (c != null) Both(p, a[0], a[1], c[0], c[1], w * 0.8f, 0.85f); }      // the short ends point at the ground
                 }
             }
+            if (plain) return p;
             // Climbing or sinking: a bar beside the height, from its middle.
             const float X = 0.60f; Both(p, X, -0.16f, X, 0.16f, w * 0.7f, 0.6f); Both(p, X - 0.012f, 0f, X + 0.012f, 0f, w, 0.9f); float v1 = Math.Max(-1f, Math.Min(1f, climb / 10f)) * 0.16f; if (Math.Abs(v1) > 0.004f) Both(p, X, 0f, X, v1, 0.0075f);
             return p;
         }
+        // ---------- LT in the pilot's seat ----------
+        public const float ZoomTime = 0.18f, SightTime = 0.5f, PilotZoom = 2f, SightZoom = 2.5f;      // seconds all the way; how many times nearer
+        public static float Zoomed(float fov, float times) { return (float)(Math.Atan(Math.Tan(fov * Math.PI / 360.0) / times) * 360.0 / Math.PI); }
+        static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
+        public static float Down(float raised) { return Smooth(raised / 0.6f); }               // the sight swings down first
+        public static float Into(float raised) { return Smooth((raised - 0.4f) / 0.6f); }      // the view goes in while it arrives
+        // The lit ring of the Huey's sight (XM60), as in Digital Combat Simulator: 50 mil across, a small one of 10, four short bars between them. mil: one of them in units. a: how bright.
+        public const float SightRing = 25f;
+        public static ScopePicture Reflex(float soft, float mil, float a)
+        {
+            var p = new ScopePicture { Soft = soft }; if (a <= 0f) return p; float w = Math.Max(0.55f * mil, soft * 0.6f), turn = 2f * (float)Math.PI; var c = ScopeModel.Lit;
+            p.Arc(SightRing * mil, 0f, turn, w * 3f, c, 0.16f * a); p.Arc(SightRing * mil, 0f, turn, w, c, a); p.Arc(5f * mil, 0f, turn, w, c, a);
+            foreach (int s in new[] { -1, 1 }) { p.Line(s * 10f * mil, 0f, s * 19f * mil, 0f, w, c, a); p.Line(0f, s * 10f * mil, 0f, s * 19f * mil, w, c, a); }
+            p.Dot(0f, 0f, Math.Max(0.8f * mil, soft), c, a); return p;
+        }
+        // The light is only in the glass: it goes as the ring reaches the rim. apart: from the middle of the glass to the aim; all in units.
+        public static float InGlass(float apart, float glass, float ring) { float room = glass - ring; return room <= 0f ? 0f : Math.Max(0f, Math.Min(1f, (room - apart) / (0.15f * glass) + 1f)); }
+
         static bool Seen(float[] q) { return q != null && Math.Abs(q[0]) < 1.1f && Math.Abs(q[1]) < 0.62f; }
 
         // The flight path stays in the picture: out of it, it waits at the edge.
@@ -172,6 +191,7 @@ namespace RavenfieldController
 
         // Where the views have numbers and words, each as left, bottom, right, top in units. What else is drawn over the world keeps its own text off them.
         public static readonly float[][] PilotWords = { new[] { -0.82f, -0.24f, -0.46f, 0.06f }, new[] { 0.56f, -0.24f, 0.88f, 0.06f } };
+        public static readonly float[][] PlainWords = { new[] { -0.82f, -0.24f, -0.46f, -0.16f }, new[] { 0.56f, -0.24f, 0.88f, -0.16f } };      // without speed and height
         public static float[][] GunnerWords(int steps, float wordY, float rangeY) { float half = (steps - 1) * 0.13f + 0.115f; return new[] { new[] { -half, wordY - 0.055f, half, wordY + 0.055f }, new[] { -0.13f, rangeY - 0.055f, 0.13f, rangeY + 0.055f } }; }
         public static bool Covers(float[][] words, float left, float bottom, float right, float top)
         {

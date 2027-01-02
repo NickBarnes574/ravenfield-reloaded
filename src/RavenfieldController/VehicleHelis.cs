@@ -14,6 +14,7 @@ namespace RavenfieldController
         public float[] Roofs;
         public P3[] Seats; public float[] SeatTurn;      // as Crew: top of the cushion, and which way he looks (degrees to the right)
         public P3 PilotEye, SecondEye;
+        public P3 SightGlass; public float SightR;
         public int Engines = 1; public P3 Hub, TailHub, TailAxis = new P3(1f, 0f, 0f); public float RotorR, TailR;
         public float RotorHolds = 40f, TailHolds = 20f, FuelHolds = 10f;      // points, see VehicleState
         public P3 FuelFire;

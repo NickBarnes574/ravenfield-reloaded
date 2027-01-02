@@ -134,8 +134,6 @@ namespace RavenfieldController
 
         // Aircraft mostly use their seat's own first/third-person cameras, not the player camera.
         // Override their FOV (keeping weapon zoom proportional) and push the chase camera back.
-        static Camera lastCam;
-        static float baseFov, written = -1f;
         static int lastScene = -1;
         static readonly System.Collections.Generic.Dictionary<Camera, Vector3> tpOrigins = new System.Collections.Generic.Dictionary<Camera, Vector3>();
 
@@ -155,6 +153,8 @@ namespace RavenfieldController
             CamAim.Tick(seated && cam != null && cam == actor.seat.thirdPersonCamera ? cam : null, seated && actor.seat.vehicle is Helicopter);
             VehicleCamDiag.Tick(seated ? actor.seat.vehicle : null, seated ? actor.seat : null);
 
+            SeatZoom.Tick(seated ? actor.seat : null, cam, seated ? actor.seat.activeWeapon : null);      // a seat's own camera without a weapon's zoom: FOV setting and LT
+
             // Restore chase cameras we moved when they're no longer in use.
             foreach (var kv in tpOrigins)
                 if (kv.Key != null && (kv.Key != cam || !seated))
@@ -163,35 +163,28 @@ namespace RavenfieldController
                     if (tpRotOrigins.TryGetValue(kv.Key, out var r)) kv.Key.transform.localRotation = r;
                 }
 
-            if (cam == null || !seated) { lastCam = null; smCam = null; TankControls.Reset(); return; }
+            if (cam == null || !seated) { smCam = null; TankControls.Reset(); return; }
             var seat = actor.seat;
 
             if (cam != seat.thirdPersonCamera) { smCam = null; TankControls.Reset(); }
             // Third person: the Standard / War Thunder cameras and OnPreCull (Legacy) set its FOV.
-            if (cam == seat.thirdPersonCamera) { lastCam = null; return; }
+            if (cam == seat.thirdPersonCamera) return;
 
             // First-person views, every vehicle class (v0.67.11; aircraft only before).
             var cp = CameraSettings.Of(seat.vehicle);
             // CAM-3: an offset on each seat's own view (0 = Native), not one absolute FOV for every seat.
-            if (CameraModel.FirstIsNative(cp)) { lastCam = null; return; }
+            if (CameraModel.FirstIsNative(cp)) return;
 
             // Gun sights and optic cameras keep their native FOV and zoom (CAM-1): the type FOV is for the seat's own
             // view only, never a TOW or gunner sight.
             var mw = seat.activeWeapon;
-            if (mw != null && (mw.overrideCamera == cam || (mw.aimCamera == cam && cam != seat.camera))) { lastCam = null; return; }
+            if (mw != null && (mw.overrideCamera == cam || (mw.aimCamera == cam && cam != seat.camera))) return;
             if (mw != null && mw.aimCamera == cam)
             {
                 // Mounted weapon zoom: redo the game's Lerp(baseFov, aimFov, aim) with the offset applied.
                 float aim = (float)mwAimField.GetValue(mw);
                 cam.fieldOfView = CameraModel.FirstFov(cp, (float)mwBaseFovField.GetValue(mw), mw.GetAimFov(), cam.aspect, aim);
-                lastCam = cam;
-                return;
             }
-            if (cam != seat.camera) return;
-            if (cam != lastCam) { lastCam = cam; baseFov = cam.fieldOfView; written = -1f; }
-            else if (!Mathf.Approximately(cam.fieldOfView, written)) baseFov = cam.fieldOfView;
-            written = CameraModel.FirstFov(cp, baseFov, baseFov, cam.aspect, 0f);
-            cam.fieldOfView = written;
         }
 
         // ---------- Smooth chase camera ----------

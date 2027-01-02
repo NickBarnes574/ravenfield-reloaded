@@ -170,7 +170,7 @@ namespace RavenfieldController
         public const float Opens = 0.16f;                             // seconds until the eye is behind the scope
         public const float HoldAfter = 0.28f;                         // a press this long turns the ring on and on
         public const float Raised = 0.8f;                             // the view while the gun comes up, part of the normal angle
-        static readonly float[] Black = { 0.012f, 0.012f, 0.014f }, Lit = { 0.90f, 0.14f, 0.07f };
+        static readonly float[] Black = { 0.012f, 0.012f, 0.014f }; internal static readonly float[] Lit = { 0.90f, 0.14f, 0.07f };
 
         // The rim of one lens, or of the two circles of binoculars, "apart" from the middle: how far it is in this direction.
         public static float Edge(float apart, float c, float s)

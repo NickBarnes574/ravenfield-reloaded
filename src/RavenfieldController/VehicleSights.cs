@@ -2,7 +2,8 @@
 // and shows one of three things instead of the game's own displays:
 //   - at the gun of a closed turret, and as a helicopter's gunner: its sight, every vehicle its own (SightStyle). While you aim it zooms in;
 //     D-pad up and down or the mouse wheel change the step, as with the scopes.
-//   - at the controls of a helicopter: horizon, where the nose points, where you really fly, speed and height, where the weapon hits.
+//   - at the controls of a helicopter: horizon, where the nose points, where you really fly, speed and height, where the weapon hits. The Huey has no numbers (Nick);
+//     while you aim, its sight comes down from the roof (OwnHelis) and you look through it. The zoom itself is SeatZoom.cs.
 //   - at an open gun: the crosshair you have on foot, until you look over the real sights.
 // Third person is TurretSight.cs. Looks: VehicleSightModel.cs and VehicleSightScreen.cs.
 using System;
@@ -171,6 +172,23 @@ namespace RavenfieldController
         static float[] Ladder(float right, float up) { return Place(Quaternion.Euler(-up, heading + right, 0f) * Vector3.forward); }
         static readonly Func<float, float, float[]> ladder = Ladder;
 
+        // How far the pilot's sight is down, 0 to 1: the modeled piece follows it.
+        public static float PilotAim { get { return view == View.Pilot && !failed && seat != null && SeatZoom.On(cam) && SeatZoom.HasSight(seat) ? M.Down(SeatZoom.Raised) : 0f; } }
+        // Guns and pods on both sides fire in turns: the aim is the middle between them, or the mark would jump from side to side.
+        static Ray Aim(MountedWeapon w)
+        {
+            var all = w.configuration.muzzles; var one = w.CurrentMuzzle() ?? w.transform; if (all == null || all.Length < 2) return new Ray(one.position, one.forward); Vector3 at = Vector3.zero, way = Vector3.zero; int n = 0;
+            foreach (var m in all) if (m != null) { at += m.position; way += m.forward; n++; } return n == 0 ? new Ray(one.position, one.forward) : new Ray(at / n, way.normalized);
+        }
+        static Vector2 Units(Vector3 screen) { return new Vector2(screen.x - Screen.width / 2f, screen.y - Screen.height / 2f) / ScopeGraphic.Radius; }
+        static void SightStep()
+        {
+            var spec = SeatZoom.Spec(seat); var h = spec != null ? spec.Heli : null; p.Plain = h != null && h.SightR > 0f; p.Sighted = p.Plain && PilotAim > 0.5f; p.Lit = 0f; if (!p.Sighted || gun == null || !SeatCaps.IsWeapon(gun)) return;
+            float near; var hit = cam.WorldToScreenPoint(Extras.HitPoint(seat.vehicle, Aim(gun), 800f, out near)); var place = seat.vehicle.transform.TransformPoint(new Vector3(h.SightGlass.X, h.SightGlass.Y - spec.Under, h.SightGlass.Z)); var glass = cam.WorldToScreenPoint(place); if (hit.z <= 0f || glass.z <= 0f) return;
+            p.Mil = ScopeModel.Mil(cam.fieldOfView); p.Aim = Units(hit); float r = h.SightR / glass.z / (Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * ScopeModel.LensHeight);
+            p.Lit = M.InGlass((p.Aim - Units(glass)).magnitude, r, M.SightRing * p.Mil) * Mathf.Clamp01((PilotAim - 0.8f) / 0.2f);
+        }
+
         static void PilotStep()
         {
             var v = (Helicopter)seat.vehicle; var t = v.transform; var f = t.forward; var vel = v.rigidbody != null ? v.rigidbody.velocity : Vector3.zero; if (new Vector2(f.x, f.z).sqrMagnitude > 0.01f) heading = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
@@ -180,7 +198,7 @@ namespace RavenfieldController
             var level = Quaternion.Euler(0f, -heading, 0f) * vel; p.Right = level.x; p.Ahead = level.z; p.Slow = new Vector2(level.x, level.z).magnitude < M.SlowBelow && v.IsAirborne();
             p.FlaresReady = v.hasCountermeasures && v.CountermeasuresAreReady(); p.Flares = !v.hasCountermeasures ? null : p.FlaresReady ? "FLARES READY" : "FLARES LOADING"; p.Ammo = null;
             if (gun != null && SeatCaps.IsWeapon(gun)) { var w = gun.GetActiveSubWeapon() ?? gun; var kind = Reticles.KindOf(gun, v); p.Ammo = M.AmmoWord(kind) + (w.reloading ? " LOADING" : w.configuration.ammo > 0 ? " " + w.ammo : ""); }
-            if (MenuNav.MenuMode) VehicleSightScreen.Hide(); else VehicleSightScreen.Pilot(p);
+            SightStep(); if (MenuNav.MenuMode) VehicleSightScreen.Hide(); else VehicleSightScreen.Pilot(p);
         }
 
         // The bottom strip of the HUD with the same numbers isn't needed then.
@@ -197,11 +215,12 @@ namespace RavenfieldController
                 bool armed = gun != null && SeatCaps.IsWeapon(gun); Vector2 hit = Vector2.zero; bool seen = false; var kind = armed ? Reticles.KindOf(gun, seat.vehicle) : VehicleWeaponKind.Gun;
                 if (armed)
                 {
-                    var muzzle = gun.CurrentMuzzle() ?? gun.transform; float near; var at = Extras.HitPoint(seat.vehicle, new Ray(muzzle.position, muzzle.forward), view == View.Pilot ? 800f : 400f, out near); Vector3 bomb; if (kind == VehicleWeaponKind.Bomb && BombSight.Impact(seat, out bomb)) at = bomb;
+                    var muzzle = gun.CurrentMuzzle() ?? gun.transform; float near; var at = Extras.HitPoint(seat.vehicle, view == View.Pilot ? Aim(gun) : new Ray(muzzle.position, muzzle.forward), view == View.Pilot ? 800f : 400f, out near); Vector3 bomb; if (kind == VehicleWeaponKind.Bomb && BombSight.Impact(seat, out bomb)) at = bomb;
                     var q = cam.WorldToScreenPoint(at); seen = q.z > 0f; hit = new Vector2(q.x, Screen.height - q.y); Reticles.DrawLock(cam, gun);
                 }
                 if (view == View.Pilot)
                 {
+                    if (p.Sighted) return;      // the sight's own ring is the mark
                     if (noseShown) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
                     if (seen) TurretSight.DrawMark(hit, s * 1.3f, Reticles.ReadyFraction(gun), kind); return;
                 }
