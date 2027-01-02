@@ -1,6 +1,6 @@
 // What each helicopter's pilot sees, as the real one has it (Nick, 2 Jan 2027: "a HUD that's unique to each helicopter ... don't make it complex"):
 //   Huey          no display: one white mark, and the sight that comes down with the reticle it has in Digital Combat Simulator (Nick's reference)
-//   Little Bird   none either: the mark, the flight path and the level, in the pale orange of the Huey's sight (Nick). Black Hawk: the same in white without a mark, it has nothing to fire
+//   Little Bird   none either: the mark, the flight path and the level, in the pale orange of the Huey's sight (Nick). Black Hawk and Mi-17: the same in white without a mark, they have nothing to fire
 //   SuperCobra    and Apache (Nick chose a glass for it over the real one's eyepiece): the head-up display's glass: reticle, flight path, heading, height and distance in green, nothing outside the glass
 //   Mi-24         the glass of its gun sight (ASP-17), its amber grid and cross with the distance arc as in Digital Combat Simulator, no flight data
 //   others        the game's own helicopters: everything over the view, as before
@@ -19,7 +19,7 @@ namespace RavenfieldController
         public static readonly float[] Pale = { 1f, 0.91f, 0.76f };
         public static PilotLook Of(string id)
         {
-            switch (id) { case "huey": return PilotLook.Bare; case "littlebird": case "blackhawk": return PilotLook.Open; case "cobra": case "apache": return PilotLook.Cobra; case "mi24": return PilotLook.Hind; default: return PilotLook.Full; }
+            switch (id) { case "huey": return PilotLook.Bare; case "littlebird": case "blackhawk": case "mi17": return PilotLook.Open; case "cobra": case "apache": return PilotLook.Cobra; case "mi24": return PilotLook.Hind; default: return PilotLook.Full; }
         }
         // The color of the symbols without a glass. The Little Bird's: the Huey sight's (Nick, 2 Jan 2027: "orange like the Huey"); null = white, the mark in the player's own reticle color.
         public static float[] Ink(string id) { return id == "littlebird" ? Pale : null; }
