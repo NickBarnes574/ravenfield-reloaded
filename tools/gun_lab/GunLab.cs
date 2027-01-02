@@ -574,9 +574,9 @@ public class GunLab : BaseUnityPlugin
     {
         aim = fire = prone = false; W("--- " + nr + ": " + build); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         bool six = build.StartsWith("m32:");        // the M32: its sight is set for 100 m; first two rounds to load, then all six
-        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == (six ? "Thumper" : build.StartsWith("rpg7:") ? "Carl Gustav" : "SMAW")); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == (build.StartsWith("shmel:") ? "Reloaded RPO-A Shmel" : six ? "Thumper" : build.StartsWith("rpg7:") ? "Carl Gustav" : "SMAW")); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
         var look = Quaternion.identity; var at = from; bool found = false; RaycastHit h;
-        foreach (float far in six ? new[] { 100f, 110f, 90f } : new[] { 200f, 160f, 120f, 240f }) for (int a = 0; a < 360 && !found; a += 5)
+        foreach (float far in six || build.StartsWith("shmel:") ? new[] { 100f, 110f, 90f } : new[] { 200f, 160f, 120f, 240f }) for (int a = 0; a < 360 && !found; a += 5)
         {
             look = Quaternion.Euler(0f, a, 0f); var q = from + look * Vector3.forward * far; if (!Physics.Raycast(q + Vector3.up * 150f, Vector3.down, out h, 400f, 1) || h.normal.y < .95f) continue; at = h.point;
             found = !Physics.Linecast(from + Vector3.up * 1.6f, at + Vector3.up * 1.5f, 1); if (found) W("tank " + far + " m away at " + a + " degrees");
@@ -651,6 +651,45 @@ public class GunLab : BaseUnityPlugin
             W("  " + s.ToString("0.0") + " s: " + (on.position - stand).ToString("0") + " from where it drops"); yield return Shot("plane-" + id + "-" + ++n); s += Time.deltaTime;
         }
         Destroy(cam.gameObject); while (plane != null && s < 32f) { yield return null; s += Time.deltaTime; } W(plane == null ? "ok, gone after " + s.ToString("0") + " s" : "FAILED, still there");
+    }
+    // An enemy with a Shmel and you in a building (GUNLAB=shmel-house, only on one of our own maps). First you stay: he has to warn, aim at least 5 s and fire. Then you step out
+    // after 2.5 s: no shot may come. You can't die here; what the blast would have taken from you is written down.
+    IEnumerator ShmelHouse(Vector3 from)
+    {
+        quiet = false; aim = fire = prone = false; W("--- shmel-house"); var me = LocalPlayer.actor; var all = WeaponManager.instance.allWeapons; var ak = all.First(x => x.prefab != null && x.prefab.name == "AK"); var smaw = all.First(x => x.prefab != null && x.prefab.name == "SMAW");
+        foreach (var x in ActorManager.instance.actors.ToList()) if (x != null && x != me && x.aiControlled && !x.dead) x.KillSilently();
+        Vector3 inside = Vector3.zero, stands = Vector3.zero, outside = Vector3.zero; RaycastHit h; var dice = new System.Random(7); int tries = 0;
+        for (; tries < 60000 && stands == Vector3.zero; tries++)
+        {
+            if (tries % 300 == 299) yield return null;
+            var near = ActorManager.instance.spawnPoints[dice.Next(ActorManager.instance.spawnPoints.Length)].transform.position; var q = near + new Vector3((float)dice.NextDouble() * 160f - 80f, 1.5f, (float)dice.NextDouble() * 160f - 80f);
+            if (!Physics.Raycast(q, Vector3.down, out h, 6f, 1) || h.normal.y < .95f) continue; var p = h.point; RaycastHit up; if (!Physics.Raycast(p + Vector3.up, Vector3.up, out up, 5f, 1) || up.distance < 1.2f || Physics.CheckSphere(p + Vector3.up, .5f, 1)) continue;
+            for (int k = 0; k < 24 && stands == Vector3.zero; k++)
+            {
+                var way = Quaternion.Euler(0f, k * 15f, 0f) * Vector3.forward; RaycastHit g; if (!Physics.Raycast(p + way * 90f + Vector3.up * 60f, Vector3.down, out g, 140f, 1) || g.normal.y < .9f) continue;
+                if (Physics.Linecast(g.point + Vector3.up * 1.6f, p + Vector3.up * 1.2f, 8388609)) continue; RaycastHit o; var step = p + way * 12f; if (!Physics.Raycast(step + Vector3.up * 3f, Vector3.down, out o, 12f, 1) || Physics.Raycast(o.point + Vector3.up, Vector3.up, 12f, 1)) continue;
+                inside = p; stands = g.point; outside = o.point;
+            }
+        }
+        if (stands == Vector3.zero) { W("FAILED, no building with a free line found"); yield break; } W("house found after " + tries + " tries at " + inside.ToString("F1") + ", he stands " + Vector3.Distance(inside, stands).ToString("0") + " m away");
+        foreach (bool leaves in new[] { true, false })
+        {
+            if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } me.SpawnAt(inside + Vector3.up * .2f, Quaternion.LookRotation(Vector3.ProjectOnPlane(stands - inside, Vector3.up)), new WeaponManager.LoadoutSet { primary = ak }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } yield return new WaitForSeconds(1f); me.health = 1e6f;
+            AccessTools.Field(AccessTools.TypeByName("RavenfieldController.EnemyGuns"), "launchers").SetValue(null, 5); AccessTools.Field(AccessTools.TypeByName("RavenfieldController.EnemyShmel"), "free").SetValue(null, -1000f);
+            var him = ActorManager.instance.CreateAIActor(1 - GameManager.PlayerTeam()); him.SpawnAt(stands + Vector3.up * .3f, Quaternion.LookRotation(Vector3.ProjectOnPlane(inside - stands, Vector3.up)), new WeaponManager.LoadoutSet { primary = ak, gear1 = smaw }); him.health = 1e6f; var ai = (AiActorController)him.controller; if (ai.squad == null) new Squad(new List<Actor> { him }, null, null, null, 0f) { allowRequestNewOrders = false, autoAssignNewOrders = false };
+            ai.CancelPath(true); ai.OverrideDefaultMovement(); ai.DeactivateSlowTargetDetection(); var w = him.weapons.FirstOrDefault(x => x != null && x.name.Contains("Shmel")); if (w == null) { W("FAILED, he has no Shmel (own map? guns on?): " + string.Join(", ", him.weapons.Where(x => x != null).Select(x => x.name).ToArray())); yield break; }
+            string tag = "shmel-house-" + (leaves ? "leave" : "stay"); float s = 0f, up = -1f, shot = -1f, lost = 0f; bool gone = false; int had = w.ammo; W(leaves ? "you leave after 2.5 s" : "you stay");
+            while (s < 30f && (shot < 0f || s < shot + 5f) && (!gone || s < up + 20f))
+            {
+                if (up < 0f && him.activeWeapon == w) { up = s; W("  " + s.ToString("0.0") + " s: takes it up, marked " + him.IsHighlighted()); yield return Shot(tag + "-warning"); }
+                if (leaves && !gone && up >= 0f && s > up + 2.5f) { gone = true; me.SetPositionAndRotation(outside + Vector3.up * .2f, me.transform.rotation); W("  " + s.ToString("0.0") + " s: you are outside"); }
+                if (w.ammo < had && shot < 0f) { shot = s; W("  " + s.ToString("0.0") + " s: FIRES, " + (s - up).ToString("0.0") + " s after the warning"); } had = w.ammo; if (me.health < 1e6f - 1f) { lost += 1e6f - me.health; me.health = 1e6f; }
+                yield return null; s += Time.deltaTime;
+            }
+            yield return Shot(tag + "-after"); W((leaves ? up >= 0f && shot < 0f ? "ok, no shot" : up < 0f ? "FAILED, never took it up" : "FAILED, fired though you had left" : shot < 0f ? "FAILED, never fired" : shot - up < 5f ? "FAILED, too soon" : "ok") + ", you would have lost " + lost.ToString("0") + " of 100, in hand now " + (him.activeWeapon != null ? him.activeWeapon.name : "nothing"));
+            if (!him.dead) him.KillSilently(); yield return new WaitForSeconds(1f);
+        }
+        me.health = 100f;
     }
     // An enemy with a rifle and an Igla, and your helicopter with you in it, hanging in the air (GUNLAB=igla-heli): at 144 m, at 450 m, at 560 m (he must not fire), and one that is there before he notices anybody.
     // You stay alive and the helicopter whole; what counts is when he takes the launcher up, when he fires, and the pause until the next shot.
@@ -731,7 +770,8 @@ public class GunLab : BaseUnityPlugin
             "mk18:holo,hider,mk18,none,none,p30,crane,black,own", "mk18:irons,mk18silencer,mk18black,vgrip,both,p30,light,night,gun", "mk18:reddot,hider,mk18mod0,launcher,laser,30,crane,black,own",
             "val:valirons,valmuzzle,val,none,none,val20,valfold,black,own", "val:pso,valmuzzle,val,none,none,val10,vsswood,black,own", "val:kobra,valmuzzle,val,akgrip,akboth,val30,valfold,black,own", "val:holo,valmuzzle,val,agrip,laser,val20,vssblack,woodland,own",
             "scar:combat,scarhider,scar,none,none,scar20,scar,own,own", "scar:scarirons,scarhider,scarcqc,vgrip,laser,scar10,scarslid,own,own", "scar:mk5,scarbrake,scarlong,bipod,none,scar20,scarfixed,own,own", "scar:holo,scarhider,scar,launcher,both,scar20,scar,own,own", "scar:specter,scarsilencer,scar,agrip,both,scar20,scar,night,gun",
-            "saiga:saigairons,saigahider,saiga,none,none,saiga8,saigasolid,black,own", "saiga:kobra,saigabrake,saiga,akgrip,akboth,saigadrum,saigafold,black,own", "saiga:saigairons,saigachoke,saigahunt,none,none,saiga5,saigawood,black,own", "saiga:holo,saigasilencer,saigalong,vgrip,laser,saiga10,saigaslide,woodland,gun" };        // 107 to 110: the Saiga-12. 102 to 106: the SCAR-H, in its own place in the list. 98 to 101: the AS Val, on the QUICKSILVER. 95 to 97: the Mk 18, on the JOLT-20-S. 90 to 94: the PKM, on the GREASER. 83 to 86: the Makarov, on the INGRESS 700. 87 to 89: the M32, on the Thumper: a tank 100 m away. 78 to 82: the RPD, on the M1 GARRET. 73 to 77: the Dragunov, on the RECON LRR. 68 to 72: the M16A4 (72: bare rails), on the PATRIOT TAC; each counts its bursts. 64 to 67: the M240B, on the SUPERNOVA; 65 looks at a soldier and a jeep or whatever stands near through the heat sight. 60 to 63: the RPG-7, on the SLAM-R. 57 to 59: the AT4, on the DAGGER. 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
+            "saiga:saigairons,saigahider,saiga,none,none,saiga8,saigasolid,black,own", "saiga:kobra,saigabrake,saiga,akgrip,akboth,saigadrum,saigafold,black,own", "saiga:saigairons,saigachoke,saigahunt,none,none,saiga5,saigawood,black,own", "saiga:holo,saigasilencer,saigalong,vgrip,laser,saiga10,saigaslide,woodland,gun",
+            "shmel:shmelirons,shmelmuzzle,shmel,none,none,shmelround,shmelsling,own,own", "shmel:reddot,shmelmuzzle,shmel,none,none,shmelround,shmelsling,tan,own" };        // 111 and 112: the Shmel, in its own place in the list: a tank 100 m away. 107 to 110: the Saiga-12. 102 to 106: the SCAR-H, in its own place in the list. 98 to 101: the AS Val, on the QUICKSILVER. 95 to 97: the Mk 18, on the JOLT-20-S. 90 to 94: the PKM, on the GREASER. 83 to 86: the Makarov, on the INGRESS 700. 87 to 89: the M32, on the Thumper: a tank 100 m away. 78 to 82: the RPD, on the M1 GARRET. 73 to 77: the Dragunov, on the RECON LRR. 68 to 72: the M16A4 (72: bare rails), on the PATRIOT TAC; each counts its bursts. 64 to 67: the M240B, on the SUPERNOVA; 65 looks at a soldier and a jeep or whatever stands near through the heat sight. 60 to 63: the RPG-7, on the SLAM-R. 57 to 59: the AT4, on the DAGGER. 53 to 56: the Mossberg, on the 76 EAGLE. 50 to 52: the Skorpion, on the AUTOMATICO. 44 to 49: the MP5, on the RIPCORD. 41 to 43: the Barrett M107, on the SL-DEFENDER. 34 to 40: the AK, on the RK-44. 32 and 33: the Javelin on a tank 260 m away, from above and straight. 24 to 27: the M249, on the HMG; 28 to 31: the M17, on the S-IND7
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
@@ -761,6 +801,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("igla")) { guns.Value = true; yield return Igla(from); }
         if (only != null && only.Split(',').Contains("igla-heli")) { guns.Value = true; yield return IglaHeli(from); }
+        if (only != null && only.Split(',').Contains("shmel-house")) { guns.Value = true; yield return ShmelHouse(from); }
         if (only != null && only.Split(',').Contains("knife")) { guns.Value = true; yield return Knife(from); }
         if (only != null && only.Split(',').Contains("kit")) { guns.Value = true; yield return SquadKit(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
@@ -771,7 +812,7 @@ public class GunLab : BaseUnityPlugin
             if (builds[i].StartsWith("javelin:")) { guns.Value = true; yield return Javelin(i + 1, builds[i] == "javelin:top", from); continue; }
             if (ours) build.SetValue(null, parse.Invoke(null, new object[] { builds[i], null }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
-            if (builds[i].StartsWith("at4:") || builds[i].StartsWith("rpg7:") || builds[i].StartsWith("m32:")) { yield return At4(i + 1, builds[i], from); continue; }
+            if (builds[i].StartsWith("at4:") || builds[i].StartsWith("rpg7:") || builds[i].StartsWith("m32:") || builds[i].StartsWith("shmel:")) { yield return At4(i + 1, builds[i], from); continue; }
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
             me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = builds[i].StartsWith("saiga:") ? WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Reloaded Saiga-12") : builds[i].StartsWith("scar:") ? scar : builds[i].StartsWith("val:") ? quick : builds[i].StartsWith("mk18:") ? jolt : builds[i].StartsWith("pm:") ? ingress : builds[i].StartsWith("rpd:") ? garret : builds[i].StartsWith("pkm:") ? greaser : builds[i].StartsWith("svd:") ? recon : builds[i].StartsWith("m16:") ? tac : builds[i].StartsWith("m590:") ? eagle : builds[i].StartsWith("skorpion:") ? automatico : builds[i].StartsWith("mp5:") ? ripcord : builds[i].StartsWith("m107:") ? defender : builds[i].StartsWith("ak:") ? rk : builds[i].StartsWith("m17:") ? pistol : builds[i].StartsWith("m240:") ? nova : builds[i].StartsWith("m249:") ? hmg : builds[i].StartsWith("m21:") ? dmr : i == 10 && gl != null ? gl : entry });

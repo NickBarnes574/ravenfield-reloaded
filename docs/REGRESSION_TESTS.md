@@ -1221,3 +1221,10 @@ Death (Hud > DeathCard on):
 - [ ] The recording (`.avi`, same folder) plays with game sound in step with the picture, also across a pause, a death and a map change
 - [ ] Quitting the game while recording keeps the recording
 - [ ] * F6 does the same as Share, tap and hold
+
+## The enemy's Shmel (our own maps)
+
+- [ ] Hide in a house in sight of an enemy with a Shmel: the radio warns you, he is marked, and the shot comes 5 s later at the earliest
+- [ ] Leave the house after the warning: no shot, and he takes his rifle again
+- [ ] The rocket breaks the wall wider than an RPG does, and nobody of his own side stands in it
+- [ ] In the open he never fires it at you
