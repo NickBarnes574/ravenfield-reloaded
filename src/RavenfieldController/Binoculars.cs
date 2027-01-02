@@ -29,7 +29,7 @@ namespace RavenfieldController
         static readonly Vector3 WristAt = new Vector3(0.092f, -0.074f, -0.058f), Elbow = new Vector3(0.55f, -1f, -0.25f);
         static readonly Quaternion[] Rest = { new Quaternion(-0.2304f, 0.0889f, 0.7730f, 0.5845f), new Quaternion(-0.7093f, 0.4244f, 0.3502f, 0.4406f), new Quaternion(-0.6592f, 0.4588f, 0.3038f, 0.5125f) };       // upper arm, forearm, wrist
 
-        internal class Arm { public bool Left, Push, Pushed; public Transform Upper, Fore, Wrist, Hand; public float A, B; public Vector3 From, PushedTo, HandAt, HandWas; public Quaternion HandTurn, HandTurnWas, UpperWas, ForeWas; public bool Brought; }      // Push: its shoulder may come forward for a hand that is far out (GunKit.Bring), From: where it was, PushedTo: where it went. HandAt, HandTurn: how Bring left the hand; ...Was: how the animation had the arm
+        internal class Arm { public bool Left, Push, Pushed; public Transform Upper, Fore, Wrist, Hand, View; public float A, B; public Vector3 From, PushedTo, HandAt, HandWas; public Quaternion HandTurn, HandTurnWas, UpperWas, ForeWas; public bool Brought; }      // Push: its shoulder may come forward for a hand that is far out (GunKit.Bring), From: where it was, PushedTo: where it went. HandAt, HandTurn: how Bring left the hand; ...Was: how the animation had the arm
         class Pair { public Weapon W; public Transform Glasses, Outside; public Arm[] Arms; public ScopeView View; public ScopeZoom Zoom; public float Aim, Taken, Run; }
 
         static readonly List<Pair> pairs = new List<Pair>();

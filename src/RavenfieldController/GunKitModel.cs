@@ -1231,6 +1231,9 @@ namespace RavenfieldController
         };
 
         public static List<GunPart> For(GunSlot s) { return Parts.Where(p => p.Slot == s).ToList(); }
+        // How far down a shoulder goes before it comes forward for a hand that is so much too far away, metres. Up to 9 cm it just comes along, as when the M240B stands
+        // still. While that gun comes up its hand is up to 20 cm too far: the shoulder came straight after it and the sleeve's open end was in the picture (test of 0.85.20.526).
+        public static float ShoulderDown(float more) { return Math.Max(0f, more - 0.09f) * 6f; }
         // While it loads: how much of GunPart.HandUp the left hand takes, by how far right of the gun's middle it is. All of it on the magazine's side, nothing once it
         // has reached over to the bolt handle (6 to 11 cm right in the AK's clip): lifted there too, it hid the receiver (test of 0.85.20.497).
         public static float AtMagazine(float right) { float t = Math.Max(0f, Math.Min(1f, (0.05f - right) / 0.04f)); return t * t * (3f - 2f * t); }
