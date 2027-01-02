@@ -16,40 +16,29 @@ using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
-    internal class SettingsTab : FrontTab
+    internal class SettingsTab : KitScreen
     {
         public static readonly SettingsTab Instance = new SettingsTab();
-        protected override string TabName => "SETTINGS";
 
         static ConfigEntry<bool> showAdvanced;
         public static bool ShowAdvanced { get => showAdvanced != null && showAdvanced.Value; set { if (showAdvanced != null) showAdvanced.Value = value; } }
         public static void Bind(ConfigFile c) => showAdvanced = c.Bind("Settings", "ShowAdvanced", false, "Show fine-tuning settings in Settings.");
 
         // ---------- opening ----------
-        bool standalone;          // opened on its own (pause menu, shortcuts) rather than as a frontend tab
         int closedFrame = -10;
-        public static bool StandaloneOpen => Instance.standalone && Instance.IsOpen;
+        public static bool StandaloneOpen => Instance.IsOpen;
         // True while open from the pause menu, and for a frame after (so the same Esc doesn't also resume).
         public static bool BlocksPauseClose => StandaloneOpen || Time.frameCount - Instance.closedFrame <= 1;
 
-        // Pause menu SETTINGS / View, or a shortcut. category: open on that one (null = where you left it).
+        // Home, pause menu SETTINGS / View, or a shortcut. category: open on that one (null = where you left it).
         public static void OpenStandalone(string category = null)
         {
             var s = Instance;
             if (s.IsOpen) return;
-            s.standalone = true;
             if (category != null) s.wantCategory = category;
             s.Open();
         }
 
-        // In the frontend: the SETTINGS tab itself, on a category.
-        public static void OpenInFrontend(string category)
-        {
-            var s = Instance;
-            if (category != null) s.wantCategory = category;
-            if (Kit.Top is FrontTab ft && ft != s) Kit.Swap(ft, s);
-            else if (!s.IsOpen) OpenStandalone(category);
-        }
         string wantCategory;
 
         public override void OnShown()
@@ -57,10 +46,7 @@ namespace RavenfieldController
             SettingsSession.Begin();   // UX-02: changes are a draft until Apply
             var inVeh = CameraSettings.Current;   // camera rows start on the vehicle type you're in (CAM-3)
             if (inVeh != null) CameraSettings.Editing = inVeh.Value;
-            if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
-            TitleText.supportRichText = true;
-            TitleText.text = "SETTINGS"; PlaceTitle(false);
-            SubText.fontSize = TS.Body; SubText.fontStyle = FontStyle.Normal; SubText.color = Theme.TextSecondary;   // FrontTab styles it as the version line
+            TitleText.text = "SETTINGS";
             SubText.text = Plugin.SettingsContext == SettingsContext.InMatch ? "Paused  ·  " + Screens.PauseInfo() : "Ravenfield and Reloaded";
             Kit.Clear(TabRow);
             Shown();
@@ -68,7 +54,6 @@ namespace RavenfieldController
 
         public override bool OnTab(int dir)
         {
-            if (!standalone) { if (SettingsSession.Dirty) { Guard(() => base.OnTab(dir)); return true; } return base.OnTab(dir); }
             int n = cats.Count;
             Select(((cur + dir) % n + n) % n);
             MenuNav.RequestFocus(catCards[cur]);
@@ -79,7 +64,7 @@ namespace RavenfieldController
         public override bool OnPrimary()
         {
             if (SettingsSession.Dirty) { ApplyNow(); return true; }
-            return standalone ? false : base.OnPrimary();
+            return false;
         }
 
         void ApplyNow()
@@ -119,7 +104,7 @@ namespace RavenfieldController
         string focusedId;   // registry id of the focused row (picks the HUD or the reticle preview)
 
 
-        protected override void BuildTab()
+        protected override void Build()
         {
             catCards.Clear();
             // UX-02: the approved categories, every one built from SettingsLayout pages (0.76.3 pilot: Controls and
@@ -365,7 +350,7 @@ namespace RavenfieldController
             finally { GUI.matrix = old; }
         }
 
-        protected override void Shown()
+        void Shown()
         {
             int c = cur < 0 ? 0 : cur;
             if (wantCategory != null) { int w = cats.FindIndex(x => x.Name == wantCategory); if (w >= 0) c = w; wantCategory = null; }
@@ -376,12 +361,10 @@ namespace RavenfieldController
 
         public override void OnHidden()
         {
-            base.OnHidden();
             SettingsSession.End();   // UX-02: anything not applied is discarded (every normal exit asked first); saves the file once
             gameDirty = false;
             try { Profiles.SaveActive(); } catch { }
-            if (standalone) closedFrame = Time.frameCount;
-            standalone = false;
+            closedFrame = Time.frameCount;
         }
 
         void Select(int i)
@@ -722,6 +705,14 @@ namespace RavenfieldController
                         break;
                     }
                 case "About": l.AddRange(AboutRows()); break;
+                case "Mods":
+                    {
+                        // Menu rebuild step 2: the Mods tab of the old main menu.
+                        var d = new SettingDef { Label = it.Text, Value = () => "Open", RouteLabel = "Open", Activate = () => ModsTab.Instance.Open(), Locked = () => Plugin.SettingsContext == SettingsContext.InMatch ? "Only in the main menu" : null };
+                        descs[d] = "Workshop mods: what each one brings, switching them on and off, and the way to the Workshop and the game's map editor.";
+                        l.Add(d);
+                        break;
+                    }
                 case "ResetAll":
                     {
                         var d = new SettingDef { Label = it.Text, Value = () => "Reset…", IsAction = true, RouteLabel = "Reset", Activate = ResetAll };
@@ -976,9 +967,9 @@ namespace RavenfieldController
             panel.AddPrompts(p, def);   // UX-01: only the actions this row really has
             if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset (hold: page)"));
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Open"));
-            p.Add(new KeyValuePair<string, string>("LB RB", standalone ? "Category" : "Tabs"));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
             if (SettingsSession.Dirty) p.Add(new KeyValuePair<string, string>("Start", "Apply"));
-            p.Add(new KeyValuePair<string, string>("B", def != null ? (page != null && SettingsLayout.Parent(page) != null ? "Back" : "Categories") : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Play"));
+            p.Add(new KeyValuePair<string, string>("B", def != null ? (page != null && SettingsLayout.Parent(page) != null ? "Back" : "Categories") : Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back"));
         }
 
         static string CategoryHelp(string cat)
@@ -1004,9 +995,9 @@ namespace RavenfieldController
                 MenuNav.RequestFocus(catCards[cur]);
                 return true;
             }
-            if (SettingsSession.Dirty) { Guard(() => { if (standalone) Close(); else base.OnBack(); }); return true; }
-            if (standalone) { Close(); return true; }
-            return base.OnBack();
+            if (SettingsSession.Dirty) { Guard(() => Close()); return true; }
+            Close();
+            return true;
         }
     }
 }

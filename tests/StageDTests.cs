@@ -110,17 +110,7 @@ static class StageDTests
         Eq("In Nick's session · Guest view", LobbyModel.Subtitle(g), "guest subtitle");
         Eq("Hosting · Host view", LobbyModel.Subtitle(h), "host subtitle");
 
-        // ---------- Quick Play row ----------
-        bool en;
-        Eq("Archipelago / Battle", PlayModel.QuickPlay(true, "Archipelago", true, "Battle", false, out en), "quick play value");
-        Eq(true, en, "quick play enabled");
-        Eq("Leave the co-op session to use Quick Play", PlayModel.QuickPlay(true, "Archipelago", true, "Battle", true, out en), "co-op blocks");
-        Eq(false, en, "co-op disabled");
-        Eq("Play a match first: Quick Play repeats your last solo match", PlayModel.QuickPlay(false, null, false, null, false, out en), "no last match");
-        Eq("Canyon isn't installed: open Instant Action", PlayModel.QuickPlay(true, "Canyon", false, "Battle", false, out en), "missing map honest");
-        Eq(false, en, "missing map disabled");
-        Eq("Citadel  ·  Spec Ops  ·  Night", PlayModel.QuickLine("Citadel", "Spec Ops", true), "quick play line");
-        Eq("Citadel", PlayModel.QuickLine("Citadel", null, null), "quick play line, map only");
+        // ---------- last result ----------
         Eq(true, PlayModel.ResultFits("citadel", "Spec Ops", "Citadel", "Spec Ops"), "result of the same match");
         Eq(false, PlayModel.ResultFits("citadel", "Battle", "citadel", "Spec Ops"), "result of another mode");
         Eq(false, PlayModel.ResultFits("island", "Spec Ops", "citadel", "Spec Ops"), "result of another map");

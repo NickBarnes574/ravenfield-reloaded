@@ -286,7 +286,6 @@ namespace RavenfieldController
 
         protected override void Build()
         {
-            TitleText.text = "MORE MATCH SETTINGS";
             var col = Kit.Child("Rules", Body);
             Kit.Fill(col, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             KitHousing.Round(col);
@@ -298,11 +297,12 @@ namespace RavenfieldController
             Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => Close(), 220);
         }
 
-        public static void Show(string context, MatchSettings s, Func<MapEntryData> map, Action onDone)
+        public static void Show(string context, MatchSettings s, Func<MapEntryData> map, Action onDone, string title = "MORE MATCH SETTINGS")
         {
             var i = Instance;
             i.s = s; i.map = map; i.onDone = onDone;
             i.Open();
+            i.TitleText.text = title;
             Kit.Clear(i.TabRow);
             i.Rebuild();
             i.panel.Rows.Focus(i.FirstRow());

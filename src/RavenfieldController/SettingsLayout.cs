@@ -367,6 +367,8 @@ namespace RavenfieldController
                 };
                 case Support: return new List<PageItem>
                 {
+                    H("CONTENT"),
+                    Sp("Mods", "Mods, Workshop and map editor"),
                     Sp("About"),
                     H("COMPATIBILITY & FALLBACK"),
                     S("Interface.ReloadedFrontend", "Reloaded main menu"),

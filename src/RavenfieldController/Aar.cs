@@ -246,7 +246,7 @@ namespace RavenfieldController
             if (MatchScreen.Enabled)
             {
                 try { var e = GameManager.instance.lastMapEntry; if (e != null) MatchScreen.PendingMap = e.sceneName; } catch { }
-                MatchScreen.ReopenTab = MatchScreen.Instance;
+                MatchScreen.ReopenTab = CoopBridge.Active || !OwnMaps.Is(MatchScreen.PendingMap) ? MatchScreen.Instance : (KitScreen)MissionsScreen.Instance;
             }
             GameManager.ReturnToMenu();
         }

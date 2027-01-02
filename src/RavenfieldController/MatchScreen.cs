@@ -1,7 +1,7 @@
 // Match workspace of Instant Action (UX-03b, 0.78.2; replaces the game's Instant Action form since v0.26).
 // Battlefield + Match Settings (MatchBuilder), common rules here and the rest on More Match Settings. The standalone
-// draft (Current/CurrentMap) is remembered between sessions (BepInEx/Reloaded/last-match.txt) and Quick Play on the
-// Play tab relaunches it. Start Match plays only this draft; the working rotation (Queue) is separate.
+// draft (Current/CurrentMap) is remembered between sessions (BepInEx/Reloaded/last-match.txt) and Home's START MISSION
+// relaunches it. Start Match plays only this draft; the working rotation (Queue) is separate.
 // Also here: the static workspace hub (tabs, Done routing), MakeDefs (setting rows) and the Instant Action hooks.
 using System;
 using System.Collections.Generic;
@@ -388,8 +388,11 @@ namespace RavenfieldController
         internal static void BackFromHub(KitScreen self)
         {
             if (CoopBridge.Active) { Kit.Swap(self, LobbyScreen.Instance); return; }
+            if (MissionsScreen.Any) { Kit.Swap(self, MissionsScreen.Instance); return; }   // Other maps: back to Missions
             LeaveHub();
         }
+        // Where a single match is set up: Missions for our own maps.
+        internal static KitScreen Setup { get { string m; PeekLast(out m); return MissionsScreen.Any && (m == null || OwnMaps.Is(m)) ? MissionsScreen.Instance : (KitScreen)Instance; } }
         internal static KitScreen ReopenTab;   // shown when Instant Action comes back (e.g. after the game's team editor)
 
         // The workspace Armies & Mutators was opened from (Done returns there).
@@ -1432,7 +1435,7 @@ namespace RavenfieldController
             if ((!wasActive || ReopenTab != null) && !classic && !Kit.AnyOpen)
             {
                 wasActive = true;
-                var tab = ReopenTab ?? (CoopBridge.Active ? (KitScreen)LobbyScreen.Instance : ScreenOf(WorkspaceModel.ReturnTo(MapLists.ReturnToRotation)));
+                var tab = ReopenTab ?? (CoopBridge.Active ? (KitScreen)LobbyScreen.Instance : MapLists.ReturnToRotation ? RotationScreen.Instance : Setup);
                 ReopenTab = null;
                 tab.Open();
             }

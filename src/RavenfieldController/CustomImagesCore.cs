@@ -78,12 +78,12 @@ namespace RavenfieldController
             "Put your own pictures here to replace the built-in ones (PNG or JPG):\r\n\r\n" +
             "  splash.png          startup splash screen\r\n" +
             "  Splash/             optional folder: one of its pictures is picked at random each launch\r\n" +
-            "  instant-action.png  PLAY tab, Instant Action card\r\n" +
-            "  service-record.png  PLAY tab, Service Record card\r\n" +
-            "  map-lists.png       PLAY tab, Map Lists card\r\n\r\n" +
+            "  instant-action.png  (not shown since the menus of January 2027)\r\n" +
+            "  service-record.png  (not shown since the menus of January 2027)\r\n" +
+            "  map-lists.png       (not shown since the menus of January 2027)\r\n\r\n" +
             "Use exactly these names (.jpg or .jpeg also work). Pictures are cropped to fill, so a\r\n" +
             "wide 16:9 image works best for the splash and a tall one for the cards (about 3:4).\r\n" +
-            "Changes show the next time the PLAY tab opens; the splash shows at the next start.\r\n" +
+            "Changes show at the next start.\r\n" +
             "Delete a file to get the default back. The splash and the loading screen then change every start.\r\n";
     }
 }
