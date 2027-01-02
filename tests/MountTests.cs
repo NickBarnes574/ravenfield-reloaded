@@ -159,6 +159,7 @@ static class MountTests
         T(FxRecipes.WeaponKind("ExplodingProjectile", "Reloaded " + a.Name + " " + a.Fires, a.Rocket.BlastRange) == BlastKind.Frag && ShotPathModel.KindOf("ExplodingProjectile", "Reloaded " + a.Name + " " + a.Fires, a.Rocket.BlastRange, a.Shots.Speed) == SwayKind.None, "its grenades too");
         float drop = (float)Math.Tan((GunRocket.Rise(a.Shots.Speed, 9.81f, 600f) - GunRocket.Rise(a.Shots.Speed, 9.81f, a.Rocket.Zero)) * Math.PI / 180.0) * 192f; T(Near(drop, 11.1f, .1f), "its marks fit the round: " + drop);
         T(a.Rocket.Blast < g.Rocket.Blast && a.Rocket.Kill < g.Rocket.Kill && a.Shots.Rounds < g.Shots.Rounds, "the Mk 19 is the stronger one");
+        T(!a.Armed(5f) && a.Armed(20f) && a.Arms > a.Rocket.End * 1.5f && a.Arms < MountCrew.Closest && g.Armed(0f), "its crew is out of reach of its own first grenade");
         var ap = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + a.Model + ".bin"))).Pieces; T(Near(Span(ap["round"], 0)[1], .015f, .001f) && ap.ContainsKey("empty"), "30 mm");
         // the whole case of an empty one is there, and a round fits the barrel
         var p = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + g.Model + ".bin"))).Pieces; T(Near(Span(p["round"], 0)[1], .02f, .002f) && p.ContainsKey("empty"), "40 mm");

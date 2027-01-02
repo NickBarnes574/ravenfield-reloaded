@@ -173,6 +173,16 @@ namespace RavenfieldController
             [HarmonyPrefix]
             static bool Ours(int team, TurretSpawner.TurretSpawnType type, ref GameObject __result) { var go = For(team, type); if (go == null) return true; __result = go; return false; }
 
+            // Too near to go off: the grenade only strikes what it hits and is gone. What is left of the game's own end of a round: out of sight, its trail stopped, back to the pool later.
+            [HarmonyPatch(typeof(ExplodingProjectile), "Explode")]
+            [HarmonyPrefix, HarmonyPriority(Priority.First)]
+            static bool Dud(ExplodingProjectile __instance, Vector3 __0, ref bool __result)
+            {
+                var w = __instance.sourceWeapon as MountedStabilizedTurret; var m = w != null ? SpecOf(w) : null; if (m == null || m.Arms <= 0f || m.Armed(Vector3.Distance(__0, w.configuration.muzzles[0].position))) return true;
+                __result = false; __instance.enabled = false; if (__instance.renderers != null) foreach (var r in __instance.renderers) if (r != null) r.enabled = false;
+                if (__instance.trailParticles != null) __instance.trailParticles.Stop(); __instance.Invoke("StopSmoke", 0f); return false;
+            }
+
             // A launcher's round falls on its way, so yours leaves a little upward and comes down on the line of sight where the sights are set for. Soldiers reckon the fall in themselves.
             [HarmonyPatch(typeof(Weapon), "SpawnProjectile")]
             [HarmonyPrefix, HarmonyPriority(Priority.High)]

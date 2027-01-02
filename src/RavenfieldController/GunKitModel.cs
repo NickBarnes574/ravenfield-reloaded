@@ -1315,7 +1315,7 @@ namespace RavenfieldController
         public static bool Ordinary(bool primary, bool normal, bool far, bool auto, int pellets, int rounds, bool loud, bool blast) { return primary && normal && !far && (auto || rounds >= 8) && !blast && loud && pellets <= 1 && rounds > 0 && rounds <= 60; }
         // A gun for far away: a sniper's or a marksman's rifle, whether it loads itself or not.
         public static bool Marksman(bool primary, bool normal, bool far, int pellets, int rounds, bool loud, bool blast) { return primary && normal && far && loud && !blast && pellets <= 1 && rounds > 0 && rounds <= 30; }
-        // An ordinary pistol, his second gun, gives way to the Makarov: one that fires single shots, loud, nothing that explodes. Machine pistols and silenced ones stay.
+        // An ordinary pistol, his second gun, gives way to the Makarov: one that fires single shots, loud, nothing that explodes. Silenced ones stay, machine pistols: MachinePistol.
         public static bool Sidearm(bool secondary, bool normal, bool auto, int pellets, int rounds, bool loud, bool blast) { return secondary && normal && !auto && loud && !blast && pellets <= 1 && rounds >= 5 && rounds <= 30; }
         // An automatic with a silencer, not one for far away, gives way to the AS Val: he stays as hard to hear as he was. The game lists its silenced guns as Stealth, not Normal; EnemyGuns lets both through here.
         public static bool Quiet(bool primary, bool normal, bool far, bool auto, int pellets, int rounds, bool loud, bool blast) { return primary && normal && !far && auto && !loud && !blast && pellets <= 1 && rounds > 0 && rounds <= 60; }
@@ -1340,6 +1340,10 @@ namespace RavenfieldController
         // Theirs is the plain one; one in four has the black grip.
         public static readonly string[] SidearmMix = { "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own", "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own", "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmblack,black,own", "pm:pmirons,pmmuzzle,pm,none,none,pm8,pmbrown,black,own" };
         public static GunBuild PickSidearm(int seed) { return GunBuild.Parse(SidearmMix[(int)((uint)seed % (uint)SidearmMix.Length)]); }
+        // A machine pistol as his second gun (the game's AUTOMATICO) gives way to the Skorpion, the gun ours stands in for anyway. Two in three have the wooden grip (lighter copies: docs/weapons/source/expsk.py).
+        public static bool MachinePistol(bool secondary, bool normal, bool auto, int pellets, int rounds, bool loud, bool blast) { return secondary && normal && auto && loud && !blast && pellets <= 1 && rounds >= 5 && rounds <= 40; }
+        public static readonly string[] MachinePistolMix = { "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own", "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skfoldblack,black,own", "skorpion:skirons,skmuzzle,skorpion,none,none,sk20,skfold,black,own" };
+        public static GunBuild PickMachinePistol(int seed) { return GunBuild.Parse(MachinePistolMix[(int)((uint)seed % (uint)MachinePistolMix.Length)]); }
         // A machine gun, by its belt. No army brings the game's HMG by itself, so one in ten of those who would get the AK gets the PKM too.
         public static bool Gunner(bool primary, bool normal, bool auto, int pellets, int rounds, bool loud) { return primary && normal && auto && loud && pellets <= 1 && rounds > 60; }
         public static bool Belt(int rifles) { return rifles % 10 == 4; }
