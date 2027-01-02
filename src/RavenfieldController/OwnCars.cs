@@ -1,5 +1,6 @@
 // Our own cars and trucks on our own maps (Nick, 2 Jan 2027): the Humvee for your side, the UAZ for the enemy's, in place of the game's jeep with a gun; the Willys and the LMTV for yours, the Ural for theirs without one. Wheels that can be shot off, people who are
 // hit through doors and glass, an engine in front, fuel that burns. The game's jeep stays underneath: driving, seats, sound. Rules and numbers: VehicleCars.cs; recipe: docs/VEHICLES.md.
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -45,7 +46,7 @@ namespace RavenfieldController
             }
             for (int i = 0; i < axles * 2; i++)
             {
-                var w = wheelOf[i]; bool left = i < axles; string side = left ? "L" : "R"; var z = s.WheelAt(i); w.suspensionAcceleration *= 2f / axles * (s.Carry != null ? s.Carry[i % axles] : 1f); w.wheelRadius = s.WheelR; if (i % axles > 0 && i % axles < s.Steered) w.turnAngle *= .62f; w.transform.localPosition = new Vector3(z.X, -s.Under + Rest * (w.suspensionHeight + s.WheelR) - w.suspensionHeight, z.Z);
+                var w = wheelOf[i]; bool left = i < axles; string side = left ? "L" : "R"; var z = s.WheelAt(i); w.suspensionAcceleration *= 2f / axles * (s.Carry != null ? s.Carry[i % axles] : 1f); w.suspensionDrag *= s.Damping; w.suspensionHeight = s.Spring; w.wheelRadius = s.WheelR; if (i % axles > 0 && i % axles < s.Steered) w.turnAngle *= .62f; w.transform.localPosition = new Vector3(z.X, -s.Under + Rest * (w.suspensionHeight + s.WheelR) - w.suspensionHeight, z.Z);
                 foreach (var n in new[] { "wheel", "hub" }) { var r = Hang(s, n + side, w.wheelModel, Vector3.zero, n + i); r.transform.rotation = Quaternion.identity; near.Add(r); }
             }
 
@@ -138,10 +139,17 @@ namespace RavenfieldController
             var x = body.Find("Reloaded spare"); spare = x != null ? x.gameObject : null; x = transform.Find("Windshield Shatter Effect"); shatter = x != null ? x.gameObject : null; FindRear(); if (s.Manned) turn = ((MountedStabilizedTurret)v.seats[1].weapons[0]).bearingTransform; if (turn != null) gunOut = v.seats[1].exitOffset;
         }
         Vector3 gunOut; Renderer scopes;
+        static readonly System.Reflection.FieldInfo inAir = AccessTools.Field(typeof(ArcadeCar), "centerOfMassAir"), onGround = AccessTools.Field(typeof(ArcadeCar), "centerOfMassGrounded");
+        // The game reads where the weight is when the car appears, so this comes after it.
+        protected void Weigh(Vector3 inTheAir, Vector3 grounded) { if (car == null || inAir == null || onGround == null) return; inAir.SetValue(car, inTheAir); onGround.SetValue(car, grounded); v.rigidbody.centerOfMass = inTheAir; }
+        void Balance()
+        {
+            if (car == null || s.Sled || s.Axles == null) return; var at = OwnVehicles.V(s.Weight) - new Vector3(0f, s.Under, 0f); Weigh(at, at); v.rigidbody.inertiaTensor = OwnVehicles.V(s.Spread) * v.rigidbody.mass; v.rigidbody.inertiaTensorRotation = Quaternion.identity;
+        }
         // Every second truck drives without its canvas.
         protected virtual void Start()
         {
-            if (!s.Cover || UnityEngine.Random.value < .5f) return; foreach (Transform t in body) if (t.name.StartsWith("Reloaded cover") || t.name == "Reloaded far_cover") t.gameObject.SetActive(false);
+            Balance(); if (!s.Cover || UnityEngine.Random.value < .5f) return; foreach (Transform t in body) if (t.name.StartsWith("Reloaded cover") || t.name == "Reloaded far_cover") t.gameObject.SetActive(false);
         }
         protected virtual void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
 

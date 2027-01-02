@@ -73,7 +73,6 @@ namespace RavenfieldController
     internal class OwnSled : OwnCar
     {
         const float Aside = .24f, Over = .06f;      // while you ride behind, you sit this much to the right and higher: otherwise all you see is the driver's helmet
-        static readonly System.Reflection.FieldInfo inAir = AccessTools.Field(typeof(ArcadeCar), "centerOfMassAir"), onGround = AccessTools.Field(typeof(ArcadeCar), "centerOfMassGrounded");
         MeshFilter track; Mesh[] links; GameObject lying; float run; int shown; Vector3 behind;
 
         protected override void Awake()
@@ -83,7 +82,7 @@ namespace RavenfieldController
         // Its weight lies in the middle between the springs and not where its boxes and the two seats' put it, so it stands level.
         protected override void Start()
         {
-            base.Start(); if (car == null || inAir == null || onGround == null) return; var c = new Vector3(0f, .5f - s.Under, 0f); inAir.SetValue(car, c); onGround.SetValue(car, c - new Vector3(0f, car.extraStability, 0f)); v.rigidbody.centerOfMass = c;
+            base.Start(); if (car == null) return; var c = new Vector3(0f, .5f - s.Under, 0f); Weigh(c, c - new Vector3(0f, car.extraStability, 0f));
         }
         protected override void OnDestroy() { base.OnDestroy(); if (lying != null) Destroy(lying, 20f); }
 

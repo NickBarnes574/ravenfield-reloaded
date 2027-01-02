@@ -62,6 +62,19 @@ namespace RavenfieldController
             return low > 0f && Ceiling > 0f ? Ceiling : low;
         }
         public static float Shrink(float hips, float tall, float roof) { return Math.Max(.8f, Math.Min(1f, (roof - .01f - hips) / tall)); }
+        // ---- its weight and its springs. Left alone, the engine puts the weight where the colliders are, and most of those are the seats' doors: the jeep's hung .74 m behind its middle, its front wheels carried next to nothing, and it galloped (Nick, 2 Jan 2027).
+        // So it lies where every spring carries its share, low enough for the track; `Spread`: the square of how far it reaches around each axis, never closer than the wheels, or one end throws the other up.
+        public P3 Weight { get { float z = 0f, all = 0f; for (int i = 0; i < Axles.Length; i++) { float c = Carry != null ? Carry[i] : 1f; z += c * Axles[i]; all += c; } return new P3(0f, Math.Min(.88f, .9f * WheelX) - Steady, z / all); } }
+        public P3 Spread
+        {
+            get
+            {
+                float mid = Weight.Z, pitch = 0f, all = 0f; for (int i = 0; i < Axles.Length; i++) { float c = Carry != null ? Carry[i] : 1f; pitch += c * (Axles[i] - mid) * (Axles[i] - mid); all += c; }
+                return new P3(Math.Max(pitch / all, (Long * Long + 1f) / 12f), (Long * Long + Wide * Wide) / 12f, Math.Max(WheelX * WheelX, (Wide * Wide + 1f) / 12f));
+            }
+        }
+        // The game's jeep has a spring of .2 m on a wheel of .58; a smaller wheel gets a longer one, so that it reaches as far down. And twice the damping, shared by all axles.
+        public float Spring { get { return Math.Max(.2f, .78f - WheelR); } } public float Damping { get { return 2f * 2f / Axles.Length; } }
         public P3 WheelAt(int i) { int n = Axles.Length; return new P3(i < n ? -WheelX : WheelX, WheelY, Axles[i % n]); }
         // The wheel an explosion takes: the nearest one whose tire is within reach.
         public VehiclePart WheelNear(P3 p, float reach)
