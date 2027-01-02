@@ -306,6 +306,7 @@ Vehicles.LandChaseCameraDistance
 Vehicles.LandTurretElevationSpeed
 Vehicles.LandTurretTraverseSpeed
 Vehicles.LandVehicleControls
+Vehicles.RidingHelp
 Vehicles.LandWarThunderAiming
 Vehicles.LandWarThunderCamera
 Vehicles.LandWarThunderDriving

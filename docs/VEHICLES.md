@@ -189,6 +189,20 @@ The Polaris Military 850 TITAN 155 (your side, white) and the Russian A-1 (the e
 - A blast close by takes a ski or the track, whichever is nearer. Repairs 20 s a part, as on the cars.
 - Health 600 and 700; they pull at 90 and 65 % of the quad (the quad's limit would be about 144 km/h on flat ground, worked out from its drag, not measured).
 
+## Motorcycles: the dirt bike
+
+The Christini AWD 450 Military Edition in olive green, your side's. Looks, controls and plan approved by Nick from pictures, 2 Jan 2027 ("Looks amazing"). Status: Built, Automated-test verified (rules and numbers), UNTESTED IN GAME. All numbers are our choices. The rules of riding are in `RidingModel.cs`, sticks, keys and camera in `Riding.cs`, numbers and parts in `VehicleBikes.cs`, the vehicle in `OwnBikes.cs`.
+
+- **Where:** it takes the quad's place on your side on our maps without snow, also in the vehicle spawner. `OwnVehicles.Named("dirtbike")` gives one on any of our maps. The enemy gets none of this kind.
+- **Controls:** left stick steers, right stick leans and moves your weight back and ahead, RT gas, LT brakes and then goes backward, A slides the rear wheel, RB held looks around, X held gets off. Aiming and firing do nothing while you ride. Keyboard: W, A, S, D as in any car and it leans by itself; Q and E lean further, Shift and Ctrl move your weight back and ahead, Space slides, the mouse looks around.
+- **The lean:** steering alone gives a little over half of a turn, the lean the rest. Leaned as far as the turn needs, it holds best. Weight back with full gas lifts the front wheel. In the air the right stick turns the whole bike.
+- **Riding help** (setting `Vehicles.RidingHelp`): On leans half as far as needed by itself, and you fall only from real mistakes (hitting something hard, landing on your side). Full leans by itself and never falls. Off leaves all of it to you.
+- **A fall** throws off everybody on it and costs up to 40 health, never the last. The bike lies there until somebody gets on, which stands it up.
+- **Underneath** it is the game's quad, whose body stays upright on four springs close together; only what one sees and what shots meet leans (`Reloaded body`). So soldiers drive it as they drive a car, and lean as the turn asks. They fall only when a wheel is shot off.
+- **Damage:** health 450. Five rifle bullets take a wheel, and without one it doesn't drive until it is repaired (20 s). Engine 8 bullets, tank 7. The bodies stop no rifle.
+- **Another motorcycle:** a `VehicleSpec` with `Bike` filled in, pieces `hull`, `grilles`, `grilles_burnt`, `bars` (fork and handlebar, already tilted, zero at `Bars`), `wheelF`, `wheelR`, `hubF`, `hubR`, `far_hull`. **With a sidecar:** `Side` -1 (left) or +1 (right), `SideX`, a third place in `At`, pieces `wheelS`, `hubS` and `FarSide`. It then neither leans nor falls, for you or for soldiers, and drives with the normal car controls. Its zones and boxes need `Wheel2` and `wheel box2`.
+- **Test:** `GUNLAB=vehicle-dirtbike` rides it with both sticks first, then shoots at every part.
+
 ## Helicopters: Black Hawk and Huey
 
 Shapes approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. The space's zero is on the ground under the rotor's mast, the game's zero 1.9 m above it.

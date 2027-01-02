@@ -61,11 +61,12 @@ namespace RavenfieldController
                 if (mw != null && (mw.overrideCamera == cam || (mw.aimCamera == cam && cam != seat.camera))) { State = "gun sight (still)"; return; }
                 var cp = CameraSettings.Of(seat.vehicle);
                 float strength = CameraModel.MotionStrength(cp.Motion);
-                if (strength <= 0f) { State = "off"; return; }
+                float level = Riding.Level;      // on a motorcycle your head stays more upright than the bike
+                if (strength <= 0f && level == 0f) { State = "off"; return; }
                 if (!model.Primed) { State = "waiting for physics"; return; }
                 var type = CameraSettings.CategoryOf(seat.vehicle);
                 float aimT = AimT(cam, mw, ctrl);
-                var p = model.Step(type, strength, aimT, Time.deltaTime);
+                var p = model.Step(type, strength, aimT, Time.deltaTime); p.Roll -= level;
                 Last = p;
                 State = CameraModel.TypeName(type) + ", " + cp.Motion + (aimT > 0.01f ? ", LT " + (aimT * 100f).ToString("0") + "%" : "");
 

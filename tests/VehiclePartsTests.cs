@@ -293,7 +293,7 @@ static class VehiclePartsTests
             var st_ = new VehicleState(c); check("sleds: " + c.Id + " needs no push with both skis", st_.Crawls(4, 1f, 0f, 5f) == 0f); st_.Wear(V.Wheel0, K.Rocket, 0);
             check("sleds: " + c.Id + " crawls without a ski, also when only two springs touch, and not in the air", st_.Crawls(2, 1f, 0f, 5f) > 5f && st_.Crawls(3, 1f, 0f, 5f) > 1f && st_.Crawls(2, -1f, 0f, 5f) < -5f && st_.Crawls(0, 1f, 0f, 5f) == 0f && st_.Crawls(3, 1f, 3f, 5f) == 0f && st_.Crawls(3, 0f, 0f, 5f) == 0f && st_.Drags(0f) == 0f && st_.Drags(5f) > .2f); st_.Wear(V.TrackL, K.Rocket, 0); check("sleds: " + c.Id + " doesn't without its track", st_.Crawls(3, 1f, 0f, 5f) == 0f);
         }
-        foreach (var c in VehicleSpec.All) if (!c.Sled && DriverView.Has(c))
+        foreach (var c in VehicleSpec.All) if (!c.Saddle && DriverView.Has(c))
         {
             const float high = 54.5f; float down = DriverView.Down(c, high), edge = down + high / 2f, rim = DriverView.Below(c, c.SteerRim, 0f), wrists = DriverView.Hands(c);      // the game's usual picture, 54.5 degrees high
             check("cars: the driver of " + c.Id + " sees the upper rim (" + rim.ToString("0") + ") and his wrists (" + wrists.ToString("0") + ") over the picture's edge (" + edge.ToString("0") + " degrees below level) and looks down no more than " + down.ToString("0.0"), rim < edge - 2f && wrists < edge - .5f && down <= DriverView.Most);
@@ -301,13 +301,13 @@ static class VehiclePartsTests
         }
         var bare = DriverView.Cuff(P(1.1f, .25f, 0), P(0, 0, 0), P(1, 0, 0)); var sleeve = P(.9f, .2f, 0); var same = DriverView.Cuff(sleeve, P(0, 0, 0), P(1, 0, 0));
         check("cars: a cuff that stands out past the wrist ends at it, no wider than the sleeve; the sleeve stays", Math.Abs(bare.X - 1f) < .001f && Math.Abs(bare.Y - .2f) < .001f && (same - sleeve).Length < .0001f);
-        foreach (var c in VehicleSpec.All) if (c.Car && !c.Sled && !c.Boat)
+        foreach (var c in VehicleSpec.All) if (c.Car && !c.Saddle && !c.Boat)
         {
             var weight = c.Weight; var far = c.Spread; float lean = 0f; for (int i = 0; i < c.Axles.Length; i++) lean += (c.Carry != null ? c.Carry[i] : 1f) * (c.Axles[i] - weight.Z);
             check("cars: " + c.Id + ", no axle is without its share of the weight", Math.Abs(lean) < .01f && Math.Abs(weight.Z) < .35f); check("cars: " + c.Id + ", its weight is low for its track, " + weight.Y.ToString("0.00") + " m", weight.Y > .4f && weight.Y <= c.WheelX * .92f);
             check("cars: " + c.Id + ", a push at one end does not throw the other up", far.X > .9f && far.Y > 0f && far.Z > 0f); check("cars: " + c.Id + ", its springs reach 7 cm down", (c.Spring + c.WheelR) * .098f > .07f);
         }
-        foreach (var c in VehicleSpec.All) if (c.Car && !c.Sled && !c.Boat)
+        foreach (var c in VehicleSpec.All) if (c.Car && !c.Saddle && !c.Boat)
         {
             float flat = 132f * c.Pull, kmh = 0f; for (int i = 0; i < 6000; i++) kmh += (flat * c.Throttle(kmh, flat) - kmh) * .3f * .02f;
             check("cars: " + c.Id + " ends at its real top speed, " + kmh.ToString("0") + " km/h", c.TopKmh > 0f && Math.Abs(kmh - c.TopKmh) < 1f); check("cars: " + c.Id + " pulls as before at half speed", c.Throttle(c.TopKmh * .5f, flat) == 1f);
@@ -389,7 +389,7 @@ static class VehiclePartsTests
             var g = GunModelFile.Read(System.IO.File.ReadAllBytes(System.IO.Path.Combine(src, "../../assets/weapons/socr.bin"))); var gone = "hull grilles grilles_burnt steer turret far_hull tube0 tube0x tube1 tube1x mini minimount m240 m240mount".Split(' ').Where(q => !g.Pieces.ContainsKey(q)).ToArray(); check("river boat: its file has every piece" + (gone.Length > 0 ? ", missing " + string.Join(" ", gone) : ""), gone.Length == 0);
             int near = g.Pieces.Where(q => !q.Key.EndsWith("x") && !q.Key.StartsWith("far_") && q.Key != "grilles_burnt").Sum(q => q.Value.Tris.Length / 3) + so.SideGuns.Take(1).Concat(so.SideGuns.Skip(2).Take(1)).Sum(x => (g.Pieces[x.Piece].Tris.Length + g.Pieces[x.Mount].Tris.Length) / 3), away = g.Pieces["far_hull"].Tris.Length / 3; check("river boat: light enough for ten metres with five guns, " + near + " triangles near, " + away + " far", near < 34000 && away < 1400);
         }
-        foreach (var v in VehicleSpec.All.Where(q => q.Car && !q.Sled && !q.Boat))
+        foreach (var v in VehicleSpec.All.Where(q => q.Car && !q.Saddle && !q.Boat))
         {
             check("cars: " + v.Id + " complete", v.Seats.Length > 0 && v.Axles.Length > 1 && v.Zones.Any(z => z.Part == V.Engine) && v.Zones.Any(z => z.Part == V.Fuel) && v.Zones.Any(z => z.Part == V.Driver) && v.Zones.Count(z => VehicleSpec.IsWheel(z.Part)) == v.Axles.Length * 2 && v.Zones.Count(z => z.Part >= V.Passenger1 && z.Part <= V.Passenger11) == v.Seats.Length - 1 && v.Zones.All(z => z.X0 < z.X1 && z.Y0 < z.Y1 && z.Z0 < z.Z1) && v.Boxes.All(q => q.X0 < q.X1 && q.Y0 < q.Y1 && q.Z0 < q.Z1) && (v.RoofGunMount == null || MountSpec.All.Any(q => q.Id == v.RoofGunMount)));
             check("cars: " + v.Id + "'s boxes have their names", Enumerable.Range(0, v.Axles.Length * 2).All(i => v.Boxes.Any(q => q.Name == "wheel box" + i && q.Pass && q.Thin == 0)) && Enumerable.Range(0, v.Panes).All(i => v.Boxes.Any(q => q.Name == "glass" + i && q.Pass && q.Thin == 2)) && v.Boxes.Any(q => q.Name == "engine box"));

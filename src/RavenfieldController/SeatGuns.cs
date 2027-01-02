@@ -74,9 +74,9 @@ namespace RavenfieldController
             [HarmonyPostfix]
             static void Eyes(FpsActorController __instance, Seat seat)
             {
-                if (seat == null || seat.vehicle == null || seat.animation != Seat.SitAnimation.Chair && seat.animation != Seat.SitAnimation.Quad) return; var t = OwnVehicles.Of(seat.vehicle); if (t == null || t.State == null) return; var s = t.State.Spec; bool drives = s.Car && DriverView.Has(s) && seat.vehicle.seats.Count > 0 && seat.vehicle.seats[0] == seat; if (!drives && (s.Sled || s.EyeAhead == VehicleSpec.EyeUsual)) return;
+                if (seat == null || seat.vehicle == null || seat.animation != Seat.SitAnimation.Chair && seat.animation != Seat.SitAnimation.Quad) return; var t = OwnVehicles.Of(seat.vehicle); if (t == null || t.State == null) return; var s = t.State.Spec; bool drives = s.Car && DriverView.Has(s) && seat.vehicle.seats.Count > 0 && seat.vehicle.seats[0] == seat; if (!drives && (s.Saddle || s.EyeAhead == VehicleSpec.EyeUsual)) return;
                 var eyes = root == null ? null : root.GetValue(__instance) as Transform; if (eyes == null) return;
-                eyes.localPosition = drives && s.Sled ? OwnVehicles.V(s.Eyes) : new Vector3(0f, VehicleSpec.EyeHigh, s.EyeAhead - (drives ? DriverView.Back : 0f));
+                eyes.localPosition = drives && s.Saddle ? OwnVehicles.V(s.Eyes) : new Vector3(0f, VehicleSpec.EyeHigh, s.EyeAhead - (drives ? DriverView.Back : 0f));
                 if (drives) { var high = tall == null || __instance.fpParent == null ? 0f : (float)tall.GetValue(__instance.fpParent); eyes.localRotation = Quaternion.Euler(DriverView.Down(s, high > 1f ? high : 54.5f), 0f, 0f); }      // the game looks on from wherever that points
             }
         }

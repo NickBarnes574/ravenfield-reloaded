@@ -29,7 +29,7 @@ static class SettingsLayoutTests
         "Sticks.IgnoreWhenUnfocused", "Sticks.Deadzone", "Sticks.OuterDeadzone", "Sticks.SwapSticks", "Camera.Framing",
         "Camera.SmoothTransitions", "Camera.Editing", "Camera.ChaseLag", "Markers.Enabled", "Markers.MaxMarkers",
         "Markers.ShowDistance", "Markers.MarkVehicles", "Markers.MarkerLifetime", "Vehicles.InvertFlightPitch", "Vehicles.PlaneControls",
-        "Vehicles.HelicopterControls", "Vehicles.PlaneAssistStrength", "Vehicles.AircraftCameraLag", "Vehicles.LandVehicleControls", "Vehicles.LandCameraLag",
+        "Vehicles.HelicopterControls", "Vehicles.PlaneAssistStrength", "Vehicles.AircraftCameraLag", "Vehicles.LandVehicleControls", "Vehicles.RidingHelp", "Vehicles.LandCameraLag",
         "Vehicles.ChaseCameraRecenterDelay", "Vehicles.LandTurretTraverseSpeed", "Vehicles.LandTurretElevationSpeed", "Hud.ReloadedHud", "Hud.HudPreset",
         "Hud.HudScale", "Hud.HudOpacity", "Hud.SafeArea", "Hud.VehicleHud", "Hud.ShowHealth",
         "Hud.HealthOpacity", "Hud.HealthScale", "Hud.ShowWeapon", "Hud.WeaponOpacity", "Hud.WeaponScale",

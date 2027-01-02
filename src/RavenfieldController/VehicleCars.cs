@@ -45,7 +45,7 @@ namespace RavenfieldController
         public VehicleHit Meet(P3 p, P3 d, float yaw, VehicleShot k)
         {
             d = d.Unit; var h = new VehicleHit { Side = SideOf(d), Window = -1 }; bool small = k <= VehicleShot.Heavy; float reach = small ? Jets ? 1f : 3f : Depth(k); var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true);
-            var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach && !(small && !Sled && IsWheel(z.Part) && FromInside(z, p, d, at))) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
+            var met = new List<KeyValuePair<float, VehiclePart>>(); foreach (var z in Zones) { if (small && IsMan(z.Part)) continue; float at = z.Turns ? z.Meets(tp, td) : z.Meets(p, d); if (at >= 0f && at <= reach && !(small && !Saddle && IsWheel(z.Part) && FromInside(z, p, d, at))) met.Add(new KeyValuePair<float, VehiclePart>(at, z.Part)); }
             met.Sort((a, b) => a.Key.CompareTo(b.Key));
             foreach (var m in met) { if (h.Parts.Count > 1) break; if (!h.Parts.Contains(m.Value)) h.Parts.Add(m.Value); if (small && (IsWheel(m.Value) && (!Boat || Jets) || m.Value == VehiclePart.Engine || m.Value == VehiclePart.TrackL || StopsHeavy)) break; }      // no bullet goes on through thick armor
             if (h.Parts.Contains(VehiclePart.Engine)) h.Times = 1.5f; return h;
@@ -85,7 +85,7 @@ namespace RavenfieldController
         }
         // The game's jeep has a spring of .2 m on a wheel of .58; a smaller wheel gets a longer one, so that it reaches as far down. And twice the damping, shared by all axles.
         public float Spring { get { return Math.Max(.2f, .78f - WheelR); } } public float Damping { get { return 2f * 2f / Axles.Length; } }
-        public P3 WheelAt(int i) { if (Boat) return ChamberAt[i]; int n = Axles.Length; return new P3(i < n ? -WheelX : WheelX, WheelY, Axles[i % n]); }
+        public P3 WheelAt(int i) { if (Bike != null) return Bike.At[i]; if (Boat) return ChamberAt[i]; int n = Axles.Length; return new P3(i < n ? -WheelX : WheelX, WheelY, Axles[i % n]); }
         // The wheel an explosion takes: the nearest one whose tire is within reach.
         public VehiclePart WheelNear(P3 p, float reach)
         {
@@ -282,8 +282,8 @@ namespace RavenfieldController
         public readonly bool[] Wheel; readonly float[] worn; float engineWorn, fuelWorn, gunWorn, ammoWorn;      // Wheel: true = it is off
         public int WheelsOff { get { int n = 0; foreach (bool w in Wheel) if (w) n++; return n; } }
         // How fast it still is: one wheel of four less, half; one of six, two thirds (1 - 2/6). With half of them gone it lies there.
-        public float Pace { get { int n = WheelsOff; return Spec.Boat ? BoatPace : Spec.Sled ? 1f - .15f * n : n == 0 ? 1f : Math.Max(0f, 1f - 2f * n / Wheel.Length); } }
-        string WheelName(int i) { if (Spec.Jets) return jet[i] + " waterjet"; if (Spec.Boat) return chamber[i] + " chamber"; if (Spec.Sled) return (i == 0 ? "Left" : "Right") + " ski"; int axles = Wheel.Length / 2, a = i % axles; return (a == 0 ? "Front " : a == axles - 1 ? "Rear " : "Middle ") + (i < axles ? "left" : "right") + " wheel"; }
+        public float Pace { get { int n = WheelsOff; return Spec.Bike != null ? BikePace : Spec.Boat ? BoatPace : Spec.Sled ? 1f - .15f * n : n == 0 ? 1f : Math.Max(0f, 1f - 2f * n / Wheel.Length); } }
+        string WheelName(int i) { if (Spec.Bike != null) return BikeWheel(i); if (Spec.Jets) return jet[i] + " waterjet"; if (Spec.Boat) return chamber[i] + " chamber"; if (Spec.Sled) return (i == 0 ? "Left" : "Right") + " ski"; int axles = Wheel.Length / 2, a = i % axles; return (a == 0 ? "Front " : a == axles - 1 ? "Rear " : "Middle ") + (i < axles ? "left" : "right") + " wheel"; }
 
         // A hit on one of a car's parts; what broke in a few words, null = it holds.
         public string Wear(VehiclePart p, VehicleShot k, float now)
