@@ -106,6 +106,7 @@ namespace RavenfieldController
             bool leans = SoldierKit.Leans(a); if (leans && GearRoles.OnBack(role)) role = GearRole.None;      // off while he leans back in one of our vehicles
             if (a.accessoryRenderer.Count > 0) { FitRadioPack(a); var pack = RadioPack; if (pack != null && pack.mesh != null) foreach (var r in a.accessoryRenderer) { var s = r as SkinnedMeshRenderer; if (s != null && (s.sharedMesh == pack.mesh || movedPacks.Contains(s.sharedMesh)) && s.forceRenderingOff != leans) s.forceRenderingOff = leans; } }
             if (w != null && w.Role == role && w.Skin == SoldierKit.Full(a.skinnedRenderer.sharedMesh)) return;
+            if (role != GearRole.None && !Ready(SoldierKit.Full(a.skinnedRenderer.sharedMesh), role)) return;      // as he is until it is measured
             if (w != null) { Strip(a, w); worn.Remove(a); }
             if (role != GearRole.None) Wear(a, role);
         }
@@ -187,7 +188,8 @@ namespace RavenfieldController
             {
                 var s = r as SkinnedMeshRenderer;
                 if (s == null || s.sharedMesh != pack.mesh) continue;
-                var moved = MovedPack(SoldierKit.Full(a.skinnedRenderer.sharedMesh), pack.mesh);
+                var skin = SoldierKit.Full(a.skinnedRenderer.sharedMesh); if (!Ready(skin, GearRole.None)) return;
+                var moved = MovedPack(skin, pack.mesh);
                 if (moved != null) s.sharedMesh = moved;
             }
         }
@@ -219,12 +221,46 @@ namespace RavenfieldController
         // The skin itself can be measured (readable mesh on the soldier rig).
         static bool Own(Mesh skin) { return Skin(skin) != null; }
 
-        static GearSkin Rig(Mesh mesh)
+        static V3[] BonesOf(Mesh mesh) { return mesh.bindposes.Select(b => G(b.inverse.MultiplyPoint3x4(Vector3.zero))).ToArray(); }
+        static GearSkin Rig(Mesh mesh) { return Rig(mesh.vertices, mesh.triangles, mesh.boneWeights, BonesOf(mesh)); }
+        static GearSkin Rig(Vector3[] at, int[] tris, BoneWeight[] weights, V3[] bones) { return GearSkin.From(at.Select(G).ToArray(), tris, weights.Select(Main).ToArray(), bones); }
+
+        // Measuring one of our detailed soldiers and fitting gear to him takes half a second (the first enemy pilot held the
+        // game up that long), so it is done beside the game: false until it is there, asked again at the next look.
+        class Measuring { public GearRole Role; public GearSkin Rig; public GearFit Fit; public GearMesh Shape; public volatile bool Done; public Exception Wrong; }
+        static readonly Dictionary<Mesh, Measuring> measuring = new Dictionary<Mesh, Measuring>();
+        static Mesh shapeFor; static GearRole shapeRole; static GearMesh shape;      // the last one that came back, for Gear right after
+
+        static bool Ready(Mesh skin, GearRole role)
         {
-            var bones = mesh.bindposes.Select(b => G(b.inverse.MultiplyPoint3x4(Vector3.zero))).ToArray();
-            return GearSkin.From(mesh.vertices.Select(G).ToArray(), mesh.triangles,
-                mesh.boneWeights.Select(Main).ToArray(), bones);
+            if (skin == null) return true;
+            Measuring j;
+            if (measuring.TryGetValue(skin, out j))
+            {
+                if (!j.Done) return false;
+                measuring.Remove(skin);
+                if (j.Wrong != null) { Plugin.Log.LogInfo("[Gear] skin mesh '" + skin.name + "': " + j.Wrong.Message); skins[skin] = null; return true; }
+                skins[skin] = j.Rig; fits[skin] = j.Fit; shapeFor = skin; shapeRole = j.Role; shape = j.Shape;
+            }
+            GearSkin rig; bool known = skins.TryGetValue(skin, out rig); GearFit fit = null; if (known) fits.TryGetValue(skin, out fit);
+            if (known && (rig == null || fit != null && (role == GearRole.None || Built(skin, role) || shapeFor == skin && shapeRole == role && shape != null))) return true;
+            if (!skin.isReadable) { skins[skin] = null; return true; }
+            j = measuring[skin] = new Measuring { Role = role, Rig = rig, Fit = fit }; var job = j;
+            var at = known ? null : skin.vertices; var tris = known ? null : skin.triangles; var weights = known ? null : skin.boneWeights; var bones = known ? null : BonesOf(skin);
+            System.Threading.ThreadPool.QueueUserWorkItem(x =>
+            {
+                try
+                {
+                    if (job.Rig == null) job.Rig = Rig(at, tris, weights, bones);
+                    if (job.Fit == null) job.Fit = new GearFit(job.Rig);
+                    if (job.Rig != null && job.Role != GearRole.None) job.Shape = RoleGearModel.Build(job.Role, job.Fit);
+                }
+                catch (Exception e) { job.Wrong = e; }
+                job.Done = true;
+            });
+            return false;
         }
+        static bool Built(Mesh skin, GearRole role) { Dictionary<GearRole, Mesh> set; Mesh m; return built.TryGetValue(skin, out set) && set.TryGetValue(role, out m) && m != null; }
         static int Main(BoneWeight w)
         {
             int i = w.boneIndex0; float best = w.weight0;
@@ -259,7 +295,8 @@ namespace RavenfieldController
             if (!built.TryGetValue(source, out set)) built[source] = set = new Dictionary<GearRole, Mesh>();
             Mesh m;
             if (set.TryGetValue(role, out m) && m != null) return m;
-            var g = RoleGearModel.Build(role, Fit(source));
+            var g = shapeFor == source && shapeRole == role && shape != null ? shape : RoleGearModel.Build(role, Fit(source));
+            shapeFor = null; shape = null;
             m = new Mesh { name = "Reloaded gear " + role };
             m.vertices = g.V.Select(v => U(rig.ToMesh(v))).ToArray();
             m.normals = g.N.Select(v => U(rig.DirToMesh(v))).ToArray();
@@ -295,7 +332,7 @@ namespace RavenfieldController
 
         static void Forget()
         {
-            worn.Clear(); jobs.Clear(); known.Clear();
+            worn.Clear(); jobs.Clear(); known.Clear(); measuring.Clear(); shapeFor = null; shape = null;
             // Skins of mods that were unloaded.
             foreach (var k in built.Keys.Where(k => k == null).ToList()) { foreach (var m in built[k].Values) if (m != null) UnityEngine.Object.Destroy(m); built.Remove(k); }
             foreach (var k in packs.Keys.Where(k => k == null).ToList()) { if (packs[k] != null) { movedPacks.Remove(packs[k]); UnityEngine.Object.Destroy(packs[k]); } packs.Remove(k); }
