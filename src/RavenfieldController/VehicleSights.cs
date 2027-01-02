@@ -191,14 +191,15 @@ namespace RavenfieldController
 
         static void PilotStep()
         {
+            SightStep();
             var v = (Helicopter)seat.vehicle; var t = v.transform; var f = t.forward; var vel = v.rigidbody != null ? v.rigidbody.velocity : Vector3.zero; if (new Vector2(f.x, f.z).sqrMagnitude > 0.01f) heading = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
             p.Pitch = Mathf.Asin(Mathf.Clamp(f.y, -1f, 1f)) * Mathf.Rad2Deg; p.At = ladder; p.Climb = vel.y; p.Speed = vel.magnitude * 3.6f; p.Height = Mathf.Max(0f, v.altitude);
             var n = Place(f); noseShown = p.NoseShown = n != null; if (n != null) p.Nose = nose = new Vector2(n[0], n[1]);
-            var flown = Place(vel.sqrMagnitude > 0.04f ? vel.normalized : f); p.PathShown = flown != null; if (flown != null) { float x = flown[0], y = flown[1]; M.Keep(ref x, ref y); p.Path = new Vector2(x, y); }
+            var flown = Place(vel.sqrMagnitude > 0.04f ? vel.normalized : f); p.PathShown = flown != null; if (flown != null) { float x = flown[0], y = flown[1]; M.Keep(ref x, ref y); if (p.Plain) { var low = Place(Quaternion.AngleAxis(M.PlainLow, t.right) * f); if (low != null) y = Mathf.Max(y, low[1]); } p.Path = new Vector2(x, y); }
             var level = Quaternion.Euler(0f, -heading, 0f) * vel; p.Right = level.x; p.Ahead = level.z; p.Slow = new Vector2(level.x, level.z).magnitude < M.SlowBelow && v.IsAirborne();
             p.FlaresReady = v.hasCountermeasures && v.CountermeasuresAreReady(); p.Flares = !v.hasCountermeasures ? null : p.FlaresReady ? "FLARES READY" : "FLARES LOADING"; p.Ammo = null;
             if (gun != null && SeatCaps.IsWeapon(gun)) { var w = gun.GetActiveSubWeapon() ?? gun; var kind = Reticles.KindOf(gun, v); p.Ammo = M.AmmoWord(kind) + (w.reloading ? " LOADING" : w.configuration.ammo > 0 ? " " + w.ammo : ""); }
-            SightStep(); if (MenuNav.MenuMode) VehicleSightScreen.Hide(); else VehicleSightScreen.Pilot(p);
+            if (MenuNav.MenuMode) VehicleSightScreen.Hide(); else VehicleSightScreen.Pilot(p);
         }
 
         // The bottom strip of the HUD with the same numbers isn't needed then.
@@ -220,8 +221,8 @@ namespace RavenfieldController
                 }
                 if (view == View.Pilot)
                 {
-                    if (p.Sighted) return;      // the sight's own ring is the mark
-                    if (noseShown) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
+                    if (p.Sighted) return;      // the sight's own ring is the mark. One mark at a time: the nose's only where no weapon has one (two dots a degree apart, Nick's recordings of 0.85.20.579)
+                    if (noseShown && !seen) TurretSight.DrawAim(mid + new Vector2(nose.x, -nose.y) * ScopeGraphic.Radius, s * 1.3f, 0f);
                     if (seen) TurretSight.DrawMark(hit, s * 1.3f, Reticles.ReadyFraction(gun), kind); return;
                 }
                 // At an open gun: not for the ones with a sight of their own to look through.

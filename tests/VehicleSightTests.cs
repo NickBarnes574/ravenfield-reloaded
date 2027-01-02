@@ -58,7 +58,7 @@ static class VehicleSightTests
         float a0 = 3f, b0 = 0f; M.Keep(ref a0, ref b0); Near(0.95f, a0, 0.001f, "kept in the picture"); a0 = 0.2f; b0 = -0.3f; M.Keep(ref a0, ref b0); Near(0.2f, a0, 0f, "untouched");
 
         // The Huey: no speed or height, and a sight that is down before the view goes in.
-        Sound(M.Pilot(0.002f, 0f, at, 5f, true), "pilot without numbers"); True(M.Pilot(0.002f, 0f, at, 5f, true).Points.Count < M.Pilot(0.002f, 0f, at, 5f).Points.Count, "no climb bar"); True(!M.Covers(M.PlainWords, -0.68f, -0.05f, -0.58f, 0f) && M.Covers(M.PlainWords, 0.6f, -0.2f, 0.8f, -0.18f), "only its words");
+        True(!M.Covers(M.PlainWords, -0.68f, -0.05f, -0.58f, 0f) && M.Covers(M.PlainWords, 0.6f, -0.14f, 0.8f, -0.05f), "only its words");
         Near(0f, M.Down(0f), 0f, "up"); Near(0f, M.Into(0f), 0f, "not in"); Near(1f, M.Down(1f), 0f, "down"); Near(1f, M.Into(1f), 0f, "in"); for (float q = 0.05f; q < 1f; q += 0.05f) True(M.Down(q) >= M.Into(q) && M.Down(q) >= M.Down(q - 0.05f) && M.Into(q) >= M.Into(q - 0.05f), "sight before view " + q);
         Near((float)Math.Tan(30 * Math.PI / 180) / 2.5f, (float)Math.Tan(M.Zoomed(60f, 2.5f) * Math.PI / 360), 0.0001f, "2.5 times nearer"); Near(60f, M.Zoomed(60f, 1f), 0.001f, "no zoom");
         float zf = M.Zoomed(60f, M.SightZoom), mil = ScopeModel.Mil(zf); Sound(M.Reflex(0.002f, mil, 1f), "lit ring"); True(M.Reflex(0.002f, mil, 0f).Points.Count == 0, "dark"); float glass = 125f * mil, ring = M.SightRing * mil;      // 5 cm at 40 cm

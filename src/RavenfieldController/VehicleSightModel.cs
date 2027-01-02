@@ -137,8 +137,8 @@ namespace RavenfieldController
 
         // Before the pilot's eyes: the horizon and a step every ten degrees, where they really are. The nose and where the weapon hits are drawn by TurretSight.
         // at: where a direction is on the screen, in units: degrees right of the nose, degrees above the horizon; null = behind you. pitch: the nose, up.
-        // climb: metres a second; the bar stays beside the height, and goes with it. plain: no height.
-        public static ScopePicture Pilot(float soft, float pitch, Func<float, float, float[]> at, float climb, bool plain = false)
+        // climb: metres a second; the bar stays beside the height, and goes with it.
+        public static ScopePicture Pilot(float soft, float pitch, Func<float, float, float[]> at, float climb)
         {
             var p = new ScopePicture { Soft = soft }; float w = Math.Max(0.0024f, soft * 0.55f);
             int from = (int)Math.Round(pitch / 10f);
@@ -152,7 +152,6 @@ namespace RavenfieldController
                     if (flat) { var c = at(k * 7f, -1f); if (c != null) Both(p, a[0], a[1], c[0], c[1], w * 0.8f, 0.85f); }      // the short ends point at the ground
                 }
             }
-            if (plain) return p;
             // Climbing or sinking: a bar beside the height, from its middle.
             const float X = 0.60f; Both(p, X, -0.16f, X, 0.16f, w * 0.7f, 0.6f); Both(p, X - 0.012f, 0f, X + 0.012f, 0f, w, 0.9f); float v1 = Math.Max(-1f, Math.Min(1f, climb / 10f)) * 0.16f; if (Math.Abs(v1) > 0.004f) Both(p, X, 0f, X, v1, 0.0075f);
             return p;
@@ -179,6 +178,7 @@ namespace RavenfieldController
 
         // The flight path stays in the picture: out of it, it waits at the edge.
         public static void Keep(ref float x, ref float y) { float l = (float)Math.Sqrt(x * x / (0.95f * 0.95f) + y * y / (0.72f * 0.72f)); if (l > 1f) { x /= l; y /= l; } }
+        public const float PlainLow = 12f;              // degrees under the nose: in the Huey the flight path waits there, above the panel
         public const float SlowBelow = 8f;              // metres a second over the ground: below it the drift line shows
 
         // What is wrong with a camera, or null. m..: its picture's own numbers (width, height, depth, depth, perspective); one of them zero and nothing can be drawn.
@@ -191,7 +191,7 @@ namespace RavenfieldController
 
         // Where the views have numbers and words, each as left, bottom, right, top in units. What else is drawn over the world keeps its own text off them.
         public static readonly float[][] PilotWords = { new[] { -0.82f, -0.24f, -0.46f, 0.06f }, new[] { 0.56f, -0.24f, 0.88f, 0.06f } };
-        public static readonly float[][] PlainWords = { new[] { -0.82f, -0.24f, -0.46f, -0.16f }, new[] { 0.56f, -0.24f, 0.88f, -0.16f } };      // without speed and height
+        public static readonly float[][] PlainWords = { new[] { 0.52f, -0.17f, 0.88f, -0.02f } };      // the Huey's: on the right in its windshield, off the panel
         public static float[][] GunnerWords(int steps, float wordY, float rangeY) { float half = (steps - 1) * 0.13f + 0.115f; return new[] { new[] { -half, wordY - 0.055f, half, wordY + 0.055f }, new[] { -0.13f, rangeY - 0.055f, 0.13f, rangeY + 0.055f } }; }
         public static bool Covers(float[][] words, float left, float bottom, float right, float top)
         {

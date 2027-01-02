@@ -17,7 +17,7 @@ namespace RavenfieldController
     internal sealed class PilotFacts
     {
         public float Pitch, Climb, Speed, Height; public Func<float, float, float[]> At; public Vector2 Path, Nose; public bool PathShown, NoseShown, Slow; public float Right, Ahead; public string Flares = "", Ammo = ""; public bool FlaresReady;
-        public bool Plain, Sighted; public Vector2 Aim; public float Mil, Lit;      // Plain: no speed, height or climb. Sighted: the eye is in the sight, only its lit ring (at Aim, Lit = how bright) and the ammunition show
+        public bool Plain, Sighted; public Vector2 Aim; public float Mil, Lit;      // Plain: no numbers, no horizon lines, nothing over the panel. Sighted: the eye is in the sight, only its lit ring (at Aim, Lit = how bright) and the ammunition show
     }
 
     internal static class VehicleSightScreen
@@ -107,10 +107,10 @@ namespace RavenfieldController
         public static void Pilot(PilotFacts f)
         {
             Kind(false, !f.Plain); words = f.Plain ? M.PlainWords : M.PilotWords; all.localRotation = Quaternion.identity; all.anchoredPosition = Vector2.zero; builtMarks = null; float u = ScopeGraphic.Radius;
-            var p = f.Sighted ? M.Reflex(1f / u, f.Mil, f.Lit) : M.Pilot(1f / u, f.Pitch, f.At, f.Climb, f.Plain); if (!f.Sighted && f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); marks.Set(p); marks.rectTransform.anchoredPosition = f.Sighted ? f.Aim * u : Vector2.zero;
+            var p = f.Sighted ? M.Reflex(1f / u, f.Mil, f.Lit) : f.Plain ? new ScopePicture { Soft = 1f / u } : M.Pilot(1f / u, f.Pitch, f.At, f.Climb); if (!f.Sighted && f.PathShown) M.FlightPath(p, f.Path.x, f.Path.y); marks.Set(p); marks.rectTransform.anchoredPosition = f.Sighted ? f.Aim * u : Vector2.zero;
             bool slow = f.Slow && f.NoseShown && !f.Sighted; Show(drift, slow); if (slow) { var d = new ScopePicture { Soft = 1f / u }; M.Drift(d, f.Right, f.Ahead); drift.Set(d); drift.rectTransform.anchoredPosition = f.Nose * u; }
             if (!f.Plain) { Say(speed, f.Speed.ToString("0"), -0.64f, 0f, 0.095f, 0, Bright); Say(kmh, "km/h", -0.64f, -0.075f, 0.042f, 0, Small); Say(height, f.Height.ToString("0"), 0.70f, 0f, 0.095f, 0, Bright); Say(metres, "m", 0.70f, -0.075f, 0.042f, 0, Small); }
-            Say(flares, f.Flares, -0.64f, -0.20f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, -0.20f, 0.054f, 0, Bright);
+            Say(flares, f.Flares, f.Plain ? 0.70f : -0.64f, f.Plain ? -0.13f : -0.20f, 0.054f, 0, f.FlaresReady ? Bright : Small); Say(ammo, f.Ammo, 0.70f, f.Plain ? -0.06f : -0.20f, 0.054f, 0, Bright);
         }
     }
 
