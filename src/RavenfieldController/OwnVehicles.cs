@@ -238,6 +238,10 @@ namespace RavenfieldController
             [HarmonyPatch(typeof(MuzzleFlashManager), nameof(MuzzleFlashManager.RegisterMuzzleFlash))]
             [HarmonyPrefix]
             static bool NoFlashInside(Vector3 position, bool isMountedWeapon) { return !OwnHelicopter.LitInside(position, isMountedWeapon); }
+            // A rocket carries a light of its own, without shadows too, and it goes on as the rocket leaves: off for the whole flight of one fired that near. The next flight of the same rocket switches it on again itself.
+            [HarmonyPatch(typeof(Rocket), nameof(Rocket.StartTravelling))]
+            [HarmonyPostfix]
+            static void NoRocketLightInside(Rocket __instance, Light ___light) { if (___light != null && OwnHelicopter.LitInside(__instance.transform.position, true)) ___light.enabled = false; }
 
             // Who dies behind a helicopter's glass: the game puts his body outside, where it hangs at the shut cockpit, and the other pilot needs the seat. So it is put out of sight.
             [HarmonyPatch(typeof(Actor), "Die")]
