@@ -38,6 +38,11 @@ namespace RavenfieldController
 
             // ---- our look
             var body = Empty("body", root, new Vector3(0f, -s.Under, 0f)); var near = new List<Renderer> { Hang(s, "hull", body, Vector3.zero) }; var far = new List<Renderer> { Hang(s, "far_hull", body, Vector3.zero) };
+            near.Add(Hang(s, "cabin", body, Vector3.zero)); if (h.Inside != null)
+            {
+                // No part of the distances below: it is off until the player sits in there. Only what the eyes in there can see is in the file, so its shadows come from both sides of each face.
+                var t = Empty("inside", body, Vector3.zero).gameObject; t.AddComponent<MeshFilter>().sharedMesh = Inside(h.Inside); var r = t.AddComponent<MeshRenderer>(); r.sharedMaterial = GunKit.LoosePaint(h.Inside); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided; t.SetActive(false);
+            }
             for (int i = 0; i < s.Panes; i++) { var g = Hang(s, "glass" + i, body, Vector3.zero, "pane" + i); if (g != null && clear != null) g.sharedMaterial = clear; near.Add(g); }
 
             for (int i = 0; i < h.Fans.Length; i++) { var place = Empty("fan place" + i, body, V(h.Fans[i].At)); place.localRotation = Quaternion.Euler(h.Fans[i].Pitch, h.Fans[i].Yaw, 0f); near.Add(Hang(s, "fan", place, Vector3.zero)); }
@@ -71,6 +76,8 @@ namespace RavenfieldController
             go.AddComponent<OwnHelicopter>().Id = s.Id;
             Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
         }
+
+        static Mesh Inside(string file) { string key = file + "/inside"; Mesh m; return meshes.TryGetValue(key, out m) && m != null ? m : meshes[key] = GunKit.Loose(file, "inside", p => p); }
 
         // A door gun's camera goes between two places on its gun. Where that gun is gone and the camera stayed for the second pilot, it would fail in every frame: it stays where Eye put it.
         static void Unled(GameObject go) { foreach (var a in go.GetComponentsInChildren<AimTransform>(true)) if (a.idleTransform == null || a.aimTransform == null) UnityEngine.Object.DestroyImmediate(a); }
@@ -235,6 +242,14 @@ namespace RavenfieldController
         }
 
         // ---------- each frame ----------
+        // The detailed cockpit while he sits in any of its seats and looks out in first person; from outside, through a drone or the PDA, and in a wreck the plain one.
+        GameObject inside, cabin; bool looked;
+        void LateUpdate()
+        {
+            if (inside == null && looked) return; if (!looked) { looked = true; var t = body.Find("Reloaded inside"); inside = t != null ? t.gameObject : null; t = body.Find("Reloaded cabin"); cabin = t != null ? t.gameObject : null; if (inside == null) return; }
+            var a = LocalPlayer.actor; var me = LocalPlayer.controller; var x = a != null && me != null && !a.dead && !v.dead ? a.seat : null; bool see = x != null && x.vehicle == v && !me.UseThirdPersonVehicleCamera(); if (see) { var eye = me.GetActiveCamera(); see = eye != null && eye.transform.IsChildOf(transform); }
+            if (inside.activeSelf == see) return; inside.SetActive(see); if (cabin != null) cabin.SetActive(!see);
+        }
         void Update()
         {
             if (dead || Time.deltaTime <= 0f) return;
