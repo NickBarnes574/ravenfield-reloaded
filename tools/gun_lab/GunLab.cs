@@ -29,7 +29,7 @@ public class GunLab : BaseUnityPlugin
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
-    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Planes]") || t.Contains("[Gadgets]") || t.Contains("[Kit]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Planes]") || t.Contains("[Gadgets]") || t.Contains("[Kit]") || t.Contains("[Flash]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
     void Update()
     {
         if (started || Time.frameCount % 30 != 0) return;
@@ -485,6 +485,43 @@ public class GunLab : BaseUnityPlugin
         Destroy(eye.gameObject);
     }
 
+    // Our M84 (GUNLAB=flash): in the hand and thrown; then one among four soldiers (facing it, turned away, behind a wall, one of yours); then one in your own face.
+    IEnumerator Flash(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- M84"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Flashbang"); var isDazed = AccessTools.Method(type, "Dazed"); if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } Pick(from); from = stand; var look = facing;
+        var eye = new GameObject("lab eye").AddComponent<Camera>(); eye.enabled = false; eye.fieldOfView = 45f; eye.nearClipPlane = .05f; eye.depth = 50f;
+        var e = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && (bool)AccessTools.Method(type, "Is").Invoke(null, new object[] { x })); if (e == null) { W("NO ENTRY for the M84"); yield break; }
+        W("entry " + e.name + ", hidden " + e.hidden + ", slot " + e.slot + ", yours " + AccessTools.Method(typeof(LoadoutUi), "CanUseWeaponEntry").Invoke(null, new object[] { e }) + ", called " + AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Called").Invoke(null, new object[] { e.name }));
+        me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } Face(ctrl, look); yield return new WaitForSeconds(2.5f);
+        var w = me.activeWeapon; if (w == null) { W("no weapon"); yield break; } W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo); foreach (var f in w.GetComponentsInChildren<MeshFilter>(true)) W("  " + f.name + ": " + (f.sharedMesh != null ? f.sharedMesh.name : "-")); yield return Shot("fl-a-hand");
+        GameObject first = null; float firstAt = 0f;
+        for (int k = 0; k < 3; k++)
+        {
+            for (float wait = 0f; wait < 8f && !w.CanFire(); wait += Time.deltaTime) yield return null; me.SetHealth(100f); ctrl.SetPositionAndRotation(from + Vector3.up * .3f, look); Face(ctrl, look); yield return new WaitForSeconds(.5f);
+            Func<GrenadeProjectile> flying = () => FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(x => x.name.StartsWith("Reloaded M84") && x.enabled && x.gameObject != first);
+            GrenadeProjectile p = null; fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 20 && p == null; q++) { yield return new WaitForSeconds(.08f); if (k == 0) yield return Shot("fl-b-throw-" + q.ToString("00")); p = flying(); }
+            if (p == null) { W("NOTHING THROWN: " + Ready(me, w)); continue; } float left = Time.time; W("throw " + k + ": levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name == "Reloaded m84_lever")); if (k == 0) { first = p.gameObject; firstAt = left; }
+            yield return new WaitForSeconds(1.3f); var at = p.transform.position; var who = new List<Actor>(); GameObject wall = null; string[] names = { "facing it", "turned away", "behind a wall", "yours" };
+            if (k == 1)
+            {
+                var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(3).ToList(); foes.AddRange(ActorManager.instance.actors.Where(x => x != null && x != me && x.team == me.team).Take(1)); var spots = new[] { new Vector3(0f, 0f, 5f), new Vector3(3.5f, 0f, 3.5f), new Vector3(-5f, 0f, 0f), new Vector3(4f, 0f, -3f) };
+                wall = GameObject.CreatePrimitive(PrimitiveType.Cube); wall.layer = 0; wall.transform.position = at + look * new Vector3(-3.5f, 1f, 0f); wall.transform.rotation = look; wall.transform.localScale = new Vector3(.3f, 5f, 5f);
+                for (int q = 0; q < foes.Count; q++) { if (!foes[q].dead) foes[q].KillSilently(); var g = at + look * spots[q]; RaycastHit h; if (Physics.Raycast(g + Vector3.up * 4f, Vector3.down, out h, 30f, 1)) g = h.point; var d = look * spots[q]; foes[q].SpawnAt(g + Vector3.up * .1f, Quaternion.LookRotation(q == 1 ? d : -d)); who.Add(foes[q]); }
+            }
+            if (k == 2) { ctrl.SetPositionAndRotation(at - look * Vector3.forward * 3f + Vector3.up * .5f, look); Face(ctrl, look); }
+            while (p != null && Time.time < left + 1.97f) yield return null; var spot = p != null ? p.transform.position : at;
+            for (int q = 0; q < 16; q++)
+            {
+                if (q < 3 || q % 3 == 0) yield return Shot("fl-" + "cde"[k] + "-" + q.ToString("00"));
+                if (k == 1 && (q == 1 || q == 4)) yield return Side(eye, spot + look * new Vector3(3f, 1.8f, -3f), spot + look * new Vector3(0f, 1f, 4f), "fl-d-side-" + q);
+                if (q % 2 == 1) for (int i = 0; i < who.Count; i++) W("  " + (Time.time - left - 2f).ToString("0.0") + " s, " + names[i] + ": " + (who[i].dead ? "DEAD" : "health " + who[i].health.ToString("0") + ", dazed " + isDazed.Invoke(null, new object[] { who[i] }) + ", target " + ((AiActorController)who[i].controller).HasTarget() + ", speed " + who[i].Velocity().magnitude.ToString("0.0")));
+                yield return new WaitForSeconds(q < 2 ? .1f : .4f);
+            }
+            W("  your health " + me.health.ToString("0") + ", " + Ready(me, w)); if (wall != null) Destroy(wall);
+        }
+        while (first != null && Time.time < firstAt + 30f) yield return null; W(first != null ? "the first one is STILL THERE after 30 s" : "the first one gone after " + (Time.time - firstAt).ToString("0") + " s"); Destroy(eye.gameObject);
+    }
+
     // Our C4 and Claymore (GUNLAB=gadgets): in the hand, putting one down, how it lies there, the firing device, the blast on soldiers in front, beside and behind; then a mine an enemy walks into.
     IEnumerator Gadgets(Vector3 from)
     {
@@ -763,6 +800,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null && only.Split(',').Contains("igla-heli")) { guns.Value = true; yield return IglaHeli(from); }
         if (only != null && only.Split(',').Contains("knife")) { guns.Value = true; yield return Knife(from); }
         if (only != null && only.Split(',').Contains("kit")) { guns.Value = true; yield return SquadKit(from); }
+        if (only != null && only.Split(',').Contains("flash")) { guns.Value = true; yield return Flash(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {

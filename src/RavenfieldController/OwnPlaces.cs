@@ -39,7 +39,7 @@ namespace RavenfieldController
                 var from = game.FirstOrDefault(e => e.prefab.name == g.Carrier); if (from == null) { Plugin.Log.LogWarning("[Guns] no place for the " + g.Name + ": the game has no " + g.Carrier); continue; }
                 var e2 = Copy(from, g.Prefab, g.Name, new[] { g.Tag }); list.Add(e2); made.Add(e2);
             }
-            Mine(game, list);
+            Mine(game, list); Flash(game, list);
             var c = ScriptableObject.CreateInstance<WeaponCollection>(); c.name = "Reloaded weapons"; c.hideFlags = HideFlags.DontUnloadUnusedAsset; c.weapons = list.ToArray();
             Plugin.Log.LogInfo("[Guns] places of our own in the weapon list: " + (list.Count > 0 ? string.Join(", ", list.Select(e => e.name).ToArray()) : "none")); return c;
         }
@@ -61,6 +61,13 @@ namespace RavenfieldController
         {
             var from = game.FirstOrDefault(e => e.prefab.name == Gadgets.Prefab); if (from == null) { Plugin.Log.LogWarning("[Gadgets] no place for the Claymore: the game has no " + Gadgets.Prefab); return; }
             var e2 = Copy(from, GadgetModel.OwnPrefab, GadgetModel.Claymore, from.tags); e2.type = Entry.LoadoutType.Normal; var c = e2.prefab.GetComponent<Weapon>().configuration; c.ammo = GadgetModel.Rounds; c.spareAmmo = GadgetModel.Spare; list.Add(e2); made.Add(e2);
+        }
+
+        // The M84 (Flashbang.cs) the same way, in the hands of the game's smoke grenade. Normal: the game must not take it for a smoke screen.
+        static void Flash(List<Entry> game, List<Entry> list)
+        {
+            var from = game.FirstOrDefault(e => e.prefab.name == FlashModel.Carrier); if (from == null) { Plugin.Log.LogWarning("[Flash] no place for the M84: the game has no " + FlashModel.Carrier); return; }
+            var e2 = Copy(from, FlashModel.OwnPrefab, FlashModel.Name, from.tags); e2.type = Entry.LoadoutType.Normal; var c = e2.prefab.GetComponent<Weapon>().configuration; c.ammo = FlashModel.Rounds; c.spareAmmo = FlashModel.Spare; list.Add(e2); made.Add(e2);
         }
 
         // Not already in Make: that runs while the game starts, and asking whether co-op is on belongs after all plugins are loaded.

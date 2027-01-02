@@ -306,6 +306,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Javelin.Patches));        // our own Javelin instead of the SCALPEL
             harmony.PatchAll(typeof(Gadgets.Patches));        // our own C4 and Claymore
             harmony.PatchAll(typeof(Grenades.Patches));       // our own M67 and RGD-5 instead of the frag grenade
+            harmony.PatchAll(typeof(Flashbang.Patches));      // our own M84 stun grenade
             harmony.PatchAll(typeof(SquadKit.Patches));       // our own M18, medic bag, ammo can and tool kit
             harmony.PatchAll(typeof(Knife.Patches));          // our own Ka-Bar: the kick button stabs whoever is right in front of you
             harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
@@ -1064,6 +1065,7 @@ namespace RavenfieldController
                 TankControls.DrawAimDot();
                 ModernFlight.DrawReticle();
             }
+            if (!MenuNav.MenuMode) Flashbang.DrawGui();      // white over all of the above
             if (MenuNav.MenuMode) SettingsTab.DrawPreview();
             if (MenuNav.MenuMode) ControlsScreen.DrawGui();
             menuNav.Draw();
