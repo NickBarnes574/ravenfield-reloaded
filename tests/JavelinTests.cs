@@ -94,7 +94,8 @@ static class JavelinTests
             && no(x => { x.Flying = true; return x; }) == IglaUse.Flying && no(x => { x.Since = 3f; return x; }) == IglaUse.Waiting && no(x => { x.Running = true; return x; }) == IglaUse.Running, "Igla: why he doesn't fire, in order");
         var rifle = good; rifle.Up = rifle.Loaded = rifle.Locked = false; var blind = rifle; blind.Sees = false; var out_ = rifle; out_.Meters = 501f; var calm = rifle; calm.Noticed = false;
         check(IglaUse.Takes(rifle) && !IglaUse.Takes(good) && !IglaUse.Takes(blind) && !IglaUse.Takes(out_) && !IglaUse.Takes(calm), "Igla: taken up for an aircraft in view within 500 m");
-        check(IglaUse.Fires(true, 500f, 10f) && !IglaUse.Fires(true, 501f, 99f) && !IglaUse.Fires(true, 100f, 9f) && IglaUse.Fires(false, 550f, 10f), "Igla: one shot in ten seconds, aircraft up to 500 m");
+        check(IglaUse.Fires(true, 500f, 15f) && !IglaUse.Fires(true, 501f, 99f) && !IglaUse.Fires(true, 100f, 14f) && IglaUse.Fires(false, 550f, 15f), "Igla: one shot in fifteen seconds, aircraft up to 500 m");
+        check(!IglaUse.Spent(-1, 7) && !IglaUse.Spent(7, 7) && IglaUse.Spent(7, 8) && IglaUse.Left(800f, 0f) == 800f && IglaUse.Left(800f, 800f) == 400f && IglaUse.Left(800f, 1200f) == 0f && 2f * IglaUse.Most < 2500f, "Igla: one hit a shot counts, and two never bring a Black Hawk down");
         check(IglaUse.Keeps(true, true, 500f) && !IglaUse.Keeps(false, true, 100f) && !IglaUse.Keeps(true, false, 100f) && !IglaUse.Keeps(true, true, 501f) && IglaUse.Sight > IglaUse.Reach, "Igla: an aircraft in reach isn't forgotten, unless he is calm or has no missile");
 
         Console.WriteLine("JavelinTests: " + run + " checks, " + failed + " failed"); return failed;
