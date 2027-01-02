@@ -105,7 +105,7 @@ namespace RavenfieldController
         // 0.82.5 (Nick's hybrid concept): the bottom band holds only the prompt bar; the deploy button lives in the
         // spawn panel; the strip is preset selector + slot cards.
         const float Bottom = 80f, Side = SpawnModel.Margin;   // screen margins (reference pixels, 1080 high): footer band, sides
-        const float Body = 124f;                               // panels start under the header (title + match line)
+        static float Body { get { return LoadoutStrip ? 124f : 168f; } }      // panels start under the header strip, as on every Kit screen; the old strip of weapons needs the room
         // Deployment refinement (13 Dec proposal: strip ~170-185, cards ~145-155 with label, picture and name).
         // Weapons and presets have their own screen before this one (LoadoutScreen; Nick, 29 Dec 2026: "the deploy menu basically no longer has any of the
         // weapon stuff"). The strip only shows when that screen is switched off (Interface.ModernWeaponPicker).
@@ -250,7 +250,7 @@ namespace RavenfieldController
             if (ambientBlur != null) { ambientBlur.Release(); Object.Destroy(ambientBlur); } ambientBlur = null; ambientSrc = null;
             zoomLT = zoomRT = null; selChipList.Clear(); selChipList2.Clear();
             deployBtn = null; deployKey = null; deployKeyText = null; deployKeyBg = null; deployPromptFor = -1; deployAliveKnown = false; deployTeamShown = -2; loadoutGlyph = spawnGlyph = null;
-            BriefReset();
+            BriefReset(); ReadyReset();
             PresetSelectorReset(); regionRings.Clear();
         }
 
@@ -385,13 +385,13 @@ namespace RavenfieldController
             if (loadoutTitle != null)
             {
                 loadoutTitle.text = "DEPLOYMENT"; loadoutTitle.fontSize = TitleFont.Size(TS.Display); loadoutTitle.color = Tac.Text;
-                Place(loadoutTitle.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Side, -28), new Vector2(700, 56));
+                Place(loadoutTitle.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Kit.HeaderEdge + Tokens.Space.L, -26), new Vector2(700, 56));
             }
             foreach (var h in header) if (h != null && h.name == "RF Loadout Accent") { var im = h.GetComponent<Image>(); if (im != null) im.enabled = false; }
             if (loadoutSub != null)
             {
                 loadoutSub.text = ""; loadoutSub.fontSize = TS.Body; loadoutSub.color = Tac.TextSecondary;
-                Place(loadoutSub.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Side, -84), new Vector2(760, 28));
+                Place(loadoutSub.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Kit.HeaderEdge + Tokens.Space.L + 2, -84), new Vector2(1200, 28));
             }
 
             // Score, top right (visual 01): "EAGLE 240   186 RAVEN" in team colours, time remaining under it. The
@@ -426,8 +426,9 @@ namespace RavenfieldController
             pillDots.gameObject.SetActive(false);
             var tgo = Make("RF Deploy Team", cv.transform);
             header.Add(tgo);
-            Place(tgo, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Side, -34), new Vector2(420, 30));
+            Place(tgo, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Kit.HeaderEdge - Tokens.Space.L, -56), new Vector2(420, 30));
             teamLbl = AddText(tgo, font, "", TS.SectionLabel, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleRight);
+            ReadyBuild(cv);      // the strip behind the header, and the SQUAD / MAP tabs before a mission (GetReady.cs)
 
             // The game's DEPLOYMENT / BATTLE PLAN tabs: kept (click, LB/RB), moved into the header and restyled flat.
             if (lo.tacticsButton != null && lo.deployButton != null)
@@ -707,13 +708,13 @@ namespace RavenfieldController
         static void ApplyColumns()
         {
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
-            bool strip = LoadoutStrip; if (Mathf.Abs(aspect - colAspect) < 0.01f && strip == stripShown) return;
+            bool strip = LoadoutStrip, ready = Ready; if (Mathf.Abs(aspect - colAspect) < 0.01f && strip == stripShown && ready == readyShown) return; readyShown = ready;
             colAspect = aspect; stripShown = strip; if (loadoutCol != null && loadoutCol.gameObject.activeSelf != strip) loadoutCol.gameObject.SetActive(strip);
             // 0.82.3: PRESETS | BATTLEFIELD | SPAWN POINTS across (Nick's review), YOUR LOADOUT below.
             float r = 1f - SpawnModel.ListShare(aspect);
             float l = 0f;   // 0.82.5: no presets column (the selector is in the strip)
             const float g = Tokens.Metrics.ColumnGap / 2f;   // half gutter: room for both housings
-            float panelsBottom = Bottom + (strip ? StripH + StripGap : 0f);
+            float panelsBottom = (ready ? ReadyBottom : Bottom) + (strip ? StripH + StripGap : 0f);
             float mapLeft = l > 0f ? g : Side;
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Side, Bottom), new Vector2(-Side, Bottom + StripH));
             if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft, panelsBottom), new Vector2(-g, -Body));
@@ -721,7 +722,9 @@ namespace RavenfieldController
             // The map's area inside its panel: under the caption row, MapPad from the other edges.
             if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft + MapPad, panelsBottom + MapPad), new Vector2(-g - MapPad, -(Body + MapPad)));
             if (listPanel != null) Stretch((RectTransform)listPanel.transform, new Vector2(r, 0), new Vector2(1, 1), new Vector2(g, panelsBottom), new Vector2(-Side, -Body));
-            if (deployBtn != null)
+            if (listPanel != null) listPanel.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)PanelPad, (int)PanelPad, 10, (int)(ready ? PanelPad : PanelPad * 2 + Tokens.Metrics.PrimaryButtonHeight));
+            if (deployBtn != null && ready) Stretch((RectTransform)deployBtn.transform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-Side - ReadyButtonW, 30), new Vector2(-Side, 94));      // where the squad tab has it
+            else if (deployBtn != null)
                 Stretch((RectTransform)deployBtn.transform, new Vector2(r, 0), new Vector2(1, 0), new Vector2(g + PanelPad, panelsBottom + PanelPad), new Vector2(-Side - PanelPad, panelsBottom + PanelPad + Tokens.Metrics.PrimaryButtonHeight));
             slotLayoutKey = "";
         }
@@ -774,7 +777,7 @@ namespace RavenfieldController
             deployOpenWas = open; planWas = plan;
 
             // Keyboard: Enter deploys (the controller's Menu/Start does the same through MenuNav, DeployStart).
-            if (open && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) DeployStart(false);
+            if (open && readyStep == ReadyStep.None && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) DeployStart(false);
             DeployPrompt();
 
             // Hidden while a weapon picker is up (the game hides the map then).
@@ -788,6 +791,7 @@ namespace RavenfieldController
             RegionRingsTick();
             SlotTextTick();
             BriefTick(show && open);
+            ReadyTick(open);
             UpdateDeployButton();
 
             var dict = MinimapUi.instance.minimapSpawnPointButton;
@@ -824,7 +828,7 @@ namespace RavenfieldController
             if (zoomText != null) zoomText.text = pad ? "Zoom (map region)" : "Mouse wheel / + -  Zoom";
 
             var pf = ReadFacts();
-            if (loadoutSub != null) loadoutSub.text = SpawnModel.Subtitle(pf);
+            if (loadoutSub != null) loadoutSub.text = Ready ? ReadyLine() : SpawnModel.Subtitle(pf);
             if (pillLeft != null)
             {
                 // 0.82.5: numbers under the bars; PauseFacts.Seconds is the time PLAYED (the old "remaining" was wrong).
@@ -895,7 +899,7 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             bool alive = a != null && !a.dead;
             int team = TourFixture == "raven" ? 1 : TourFixture == "eagle" ? 0 : GameManager.PlayerTeam();
-            if (deployAliveKnown && alive == deployAlive && deployBlocked == deployBlockedShown && team == deployTeamShown) return;
+            bool ready = Ready; if (deployAliveKnown && alive == deployAlive && deployBlocked == deployBlockedShown && team == deployTeamShown && ready == readyButton) return; readyButton = ready;
             deployAliveKnown = true; deployAlive = alive; deployBlockedShown = deployBlocked; deployTeamShown = team;
             if (deployBtn != null)
             {
@@ -903,7 +907,7 @@ namespace RavenfieldController
                 // tokens) with a dark label and glyph; RESPAWN while alive is the same button (its label says so and
                 // it still asks first). No valid destination = the disabled look, and it says why.
                 var cb = deployBtn.colors;
-                Color fill = team == 1 ? Theme.TeamRaven : Theme.TeamEagle;
+                Color fill = ready ? Theme.Accent : team == 1 ? Theme.TeamRaven : Theme.TeamEagle;      // one DEPLOY on both tabs of GET READY
                 if (deployBlocked)
                 {
                     cb.normalColor = cb.highlightedColor = cb.selectedColor = Theme.InteractiveDisabled;
@@ -1035,7 +1039,7 @@ namespace RavenfieldController
             if (ring != null && ring.gameObject.activeSelf) ring.gameObject.SetActive(false);   // proposal 7: no check on the map
             if (deployLbl != null)
             {
-                string lbl = SpecOpsDeploy ? (CoopInsert.Active ? CoopInsertModel.DeployLabel(CoopInsert.Facts()) : BriefingModel.DeployLabel(deployAlive)) : DeployModel.PrimaryLabel(pts, mf);
+                string lbl = SpecOpsDeploy ? (CoopInsert.Active ? CoopInsertModel.DeployLabel(CoopInsert.Facts()) : Ready ? "DEPLOY" : BriefingModel.DeployLabel(deployAlive)) : DeployModel.PrimaryLabel(pts, mf);
                 if (deployLbl.text != lbl) { deployLbl.text = lbl; deployPromptFor = -1; }
             }
             DeployBlockedLook(!SpecOpsDeploy && DeployModel.Blocked(pts, mf) != null);

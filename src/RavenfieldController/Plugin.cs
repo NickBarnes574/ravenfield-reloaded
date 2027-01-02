@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.617";
+        public const string Version = "0.85.20.621";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -38,11 +38,10 @@ namespace RavenfieldController
         {
             get { try { return GameManager.instance != null && GameManager.IsIngame(out bool noPlay) && !noPlay ? SettingsContext.InMatch : SettingsContext.Frontend; } catch { return SettingsContext.Frontend; } }
         }
-        // Reloaded's settings: the Settings screen on its AIMING category (in the frontend: the SETTINGS tab).
+        // Reloaded's settings: the Settings screen on its Controls category.
         internal static void OpenModSettings()
         {
-            if (SettingsContext == SettingsContext.InMatch) SettingsTab.OpenStandalone(SettingsLayout.Controls);
-            else SettingsTab.OpenInFrontend(SettingsLayout.Controls);
+            SettingsTab.OpenStandalone(SettingsLayout.Controls);
         }
         internal static bool SettingsOpen => SettingsTab.StandaloneOpen;
         internal static BepInEx.Logging.ManualLogSource Log;

@@ -1,12 +1,10 @@
 // COOP-01b (Milestone 03, brief section 3, visuals 10 + 11): the co-op entry flow.
 //
-//   PLAY > Instant Action > [ SINGLE PLAYER | CO-OP ]            (ChoiceScreen, only when RavenM's co-op API is there)
-//                                      CO-OP > [ HOST SESSION | JOIN SESSION ]
-//                                              Host -> SessionScreen;  Join -> JoinScreen -> SessionScreen
+//   HOME > CO-OP > [ HOST SESSION | JOIN SESSION ]            (ChoiceScreen, only when RavenM's co-op API is there)
+//                    Host -> SessionScreen;  Join -> JoinScreen -> SessionScreen
 //
-// One full-screen two-card component serves both choices. No tabs before a play context is chosen; B returns to
-// the previous choice and its focus (Kit.Push/Pop keep returnFocus). Without RavenM the Instant Action card goes
-// straight to the hub as before. Session state comes only from CoopBridge (RavenM's CoopSession), never from
+// B returns to the previous screen and its focus (Kit.Push/Pop keep returnFocus). Without RavenM Home has no CO-OP
+// line; the single player question is gone (menu rebuild step 2). Session state comes only from CoopBridge (RavenM's CoopSession), never from
 // which screen is showing.
 using System;
 using System.Collections.Generic;
@@ -21,29 +19,24 @@ namespace RavenfieldController
         // Co-op UI shows when RavenM's co-op API is loaded and usable.
         public static bool Offered => CoopBridge.Present && CoopBridge.Available;
 
-        // PLAY's Instant Action card.
-        public static void OpenInstantAction()
+        // Home's CO-OP line.
+        public static void Open()
         {
-            if (!Offered) { Frontend.OpenHub(null); return; }
             if (CoopBridge.Active) { if (InLobby) OpenLobby(); else SessionScreen.Instance.Open(); return; }
-            PlayModeScreen.Instance.Open();
+            CoopChoiceScreen.Instance.Open();
         }
 
-        // Back from the hub lands on PLAY; this reopens the choice the player came through (brief: B returns to the
-        // prior selection). Set when the hub is opened from a choice, consumed by PlayTab.
-        internal enum Resume { None, PlayMode, Session }
+        // Back from the lobby lands on Home; this reopens the session screen there when it still has something to say.
+        internal enum Resume { None, Session }
         internal static Resume AfterHub;
 
         // COOP-02a: the session's home is the hub's CO-OP tab (brief: Co-op initially active for host and guest).
         public static bool InLobby { get { var p = CoopBridge.Phase; return p == "Hosting" || p == "Lobby"; } }
         public static void OpenLobby() { AfterHub = Resume.None; Frontend.OpenHub(LobbyScreen.Instance); }
 
-        public static void OpenHubFrom(Resume r) { AfterHub = r; Frontend.OpenHub(null); }
-
-        public static bool ResumeOnPlay()
+        public static bool ResumeOnHome()
         {
             var r = AfterHub; AfterHub = Resume.None;
-            if (r == Resume.PlayMode && Offered && !CoopBridge.Active) { PlayModeScreen.Instance.Open(); return true; }
             if (r == Resume.Session && (CoopBridge.Active || CoopEntryModel.IsContent(CoopBridge.LastError))) { SessionScreen.Instance.Open(); return true; }
             return false;
         }
@@ -120,24 +113,12 @@ namespace RavenfieldController
         }
     }
 
-    // Visual 10.
-    internal class PlayModeScreen : ChoiceScreen
-    {
-        public static readonly PlayModeScreen Instance = new PlayModeScreen();
-        protected override string Heading => "INSTANT ACTION";
-        protected override string Sub => "Choose how you want to play.";
-        protected override Choice Left => new Choice { Title = "SINGLE PLAYER", Line1 = "Fight against AI on your own.", Line2 = "Configure a match or build a map rotation.", Icon = CoopEntry.Icon.One,
-            Pick = () => CoopEntry.OpenHubFrom(CoopEntry.Resume.PlayMode) };
-        protected override Choice Right => new Choice { Title = "CO-OP", Line1 = "Fight alongside a friend.", Line2 = "Host or join a session, over the internet or at home.", Icon = CoopEntry.Icon.Two,
-            Pick = () => CoopChoiceScreen.Instance.Open() };
-    }
-
     // Visual 11. Wording adapted to the approved scope: two players, direct LAN or a Steam friend over the internet (27 Dec).
     internal class CoopChoiceScreen : ChoiceScreen
     {
         public static readonly CoopChoiceScreen Instance = new CoopChoiceScreen();
         protected override string Heading => "CO-OP";
-        protected override string Sub => "Create or join a cooperative session.";
+        protected override string Sub => MissionsScreen.Any ? "Other maps only for now: our own missions are single player." : "Create or join a cooperative session.";
         protected override Choice Left => new Choice { Title = "HOST SESSION", Line1 = "Create a cooperative lobby.", Line2 = "Set up the match. A Steam friend can join from anywhere.", Icon = CoopEntry.Icon.HostPlus,
             Pick = CoopEntry.Host };
         protected override Choice Right => new Choice { Title = "JOIN SESSION", Line1 = "Join a friend's lobby.", Line2 = "Play using the host's match configuration.", Icon = CoopEntry.Icon.Two,

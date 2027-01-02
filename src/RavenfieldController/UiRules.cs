@@ -25,7 +25,7 @@ namespace RavenfieldController
 
         public static int Rank(string keys)
         {
-            string first = keys.Split(' ')[0];
+            string first = keys.Split(' ', '|')[0];      // "X|X" = X, with its own keyboard key
             int i = Array.IndexOf(order, first);
             return i < 0 ? order.Length : i;
         }

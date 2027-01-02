@@ -94,7 +94,7 @@ namespace RavenfieldController
             {
                 Header = (RectTransform)Kit.Child("Header", Root.transform).transform;
                 // The header sits in a worn strip (Nick 27 Dec 2026), whose outer edge lines up with the panels' housings below it.
-                float edge = Tokens.Metrics.PageInset - HudFrameModel.Left(HousingKind.Frame) + HudFrameModel.Left(HousingKind.Strip);
+                float edge = Kit.HeaderEdge;
                 var strip = Kit.Place(Kit.Child("Header Strip", Root.transform), new Vector2(0, 1), new Vector2(1, 1), new Vector2(edge, -118), new Vector2(-edge, -24));
                 KitHousing.Strip(strip); strip.transform.SetSiblingIndex(Header.GetSiblingIndex());
                 Kit.Fill(Header.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(edge + Tokens.Space.L, -118), new Vector2(-edge - Tokens.Space.L, -24));
@@ -283,7 +283,7 @@ namespace RavenfieldController
         }
 
         // Dev capture tour only: where a screen sits in the stack, and putting it back there afterwards
-        // (the tour raises the PLAY root for one shot and must not drop it from under Instant Action).
+        // (the tour raises the HOME root for one shot and must not drop it from under Instant Action).
         internal static int StackIndex(KitScreen s) => stack.IndexOf(s);
         internal static int Depth { get { int n = 0; foreach (var s in stack) if (s.IsOpen) n++; return n; } }   // open screens (UX-04 deploy tour)
         internal static void MoveTo(KitScreen s, int index)
@@ -625,6 +625,9 @@ namespace RavenfieldController
 
         // A footer prompt: glyphs or keycaps, then the label. See PromptModel for the key syntax.
         public static GameObject Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label).gameObject;
+
+        // Where the header strip starts, left and right (also used by the deploy screen, which is on the game's canvas).
+        public static float HeaderEdge => Tokens.Metrics.PageInset - HudFrameModel.Left(HousingKind.Frame) + HudFrameModel.Left(HousingKind.Strip);
 
         static Sprite outline;
         // A rounded 3 px ring (9-sliced): the focus outline drawn as uGUI, for static previews (gallery).

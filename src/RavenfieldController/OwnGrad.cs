@@ -111,10 +111,12 @@ namespace RavenfieldController
             if (dead || v == null || v.dead || Time.deltaTime <= 0f) return;
             try
             {
-                Hold(Bots); if (ours)      // it points where we want, not at whom they see
+                Hold(Bots); bool empty = v.seats[1].occupant == null;
+                if (!firing && (empty || ours && v.Velocity().magnitude > 1.5f)) { yaw = Mathf.MoveTowards(yaw, 0f, s.TurnSpeed * Time.deltaTime); pitch = Mathf.MoveTowards(pitch, 0f, s.TurnSpeed * Time.deltaTime); }      // it drives with the launcher flat, and lies down again when its gunner leaves
+                if (ours || empty)      // it points where we want, not at whom they see
                 {
                     w.bearingTransform.localRotation = Quaternion.Euler(0f, yaw, 0f); w.pitchTransform.localRotation = Quaternion.Euler(-pitch, 0f, 0f); looks.SetValue(w, w.pitchTransform.rotation);
-                    if (Left > 0 || w.reloading) emptyAt = -1f; else if (emptyAt < 0f) emptyAt = Time.time; else if (Time.time - emptyAt > GradModel.Refill) { w.InstantlyReload(); emptyAt = -1f; }
+                    if (!ours || Left > 0 || w.reloading) emptyAt = -1f; else if (emptyAt < 0f) emptyAt = Time.time; else if (Time.time - emptyAt > GradModel.Refill) { w.InstantlyReload(); emptyAt = -1f; }
                 }
                 else { yaw = Mathf.DeltaAngle(0f, w.bearingTransform.localEulerAngles.y); pitch = -Mathf.DeltaAngle(0f, w.pitchTransform.localEulerAngles.x); }
                 Show();

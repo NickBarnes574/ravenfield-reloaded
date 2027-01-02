@@ -16,40 +16,29 @@ using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
-    internal class SettingsTab : FrontTab
+    internal class SettingsTab : KitScreen
     {
         public static readonly SettingsTab Instance = new SettingsTab();
-        protected override string TabName => "SETTINGS";
 
         static ConfigEntry<bool> showAdvanced;
         public static bool ShowAdvanced { get => showAdvanced != null && showAdvanced.Value; set { if (showAdvanced != null) showAdvanced.Value = value; } }
         public static void Bind(ConfigFile c) => showAdvanced = c.Bind("Settings", "ShowAdvanced", false, "Show fine-tuning settings in Settings.");
 
         // ---------- opening ----------
-        bool standalone;          // opened on its own (pause menu, shortcuts) rather than as a frontend tab
         int closedFrame = -10;
-        public static bool StandaloneOpen => Instance.standalone && Instance.IsOpen;
+        public static bool StandaloneOpen => Instance.IsOpen;
         // True while open from the pause menu, and for a frame after (so the same Esc doesn't also resume).
         public static bool BlocksPauseClose => StandaloneOpen || Time.frameCount - Instance.closedFrame <= 1;
 
-        // Pause menu SETTINGS / View, or a shortcut. category: open on that one (null = where you left it).
+        // Home, pause menu SETTINGS / View, or a shortcut. category: open on that one (null = where you left it).
         public static void OpenStandalone(string category = null)
         {
             var s = Instance;
             if (s.IsOpen) return;
-            s.standalone = true;
             if (category != null) s.wantCategory = category;
             s.Open();
         }
 
-        // In the frontend: the SETTINGS tab itself, on a category.
-        public static void OpenInFrontend(string category)
-        {
-            var s = Instance;
-            if (category != null) s.wantCategory = category;
-            if (Kit.Top is FrontTab ft && ft != s) Kit.Swap(ft, s);
-            else if (!s.IsOpen) OpenStandalone(category);
-        }
         string wantCategory;
 
         public override void OnShown()
@@ -57,10 +46,7 @@ namespace RavenfieldController
             SettingsSession.Begin();   // UX-02: changes are a draft until Apply
             var inVeh = CameraSettings.Current;   // camera rows start on the vehicle type you're in (CAM-3)
             if (inVeh != null) CameraSettings.Editing = inVeh.Value;
-            if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
-            TitleText.supportRichText = true;
-            TitleText.text = "SETTINGS"; PlaceTitle(false);
-            SubText.fontSize = TS.Body; SubText.fontStyle = FontStyle.Normal; SubText.color = Theme.TextSecondary;   // FrontTab styles it as the version line
+            TitleText.text = "SETTINGS";
             SubText.text = Plugin.SettingsContext == SettingsContext.InMatch ? "Paused  ·  " + Screens.PauseInfo() : "Ravenfield and Reloaded";
             Kit.Clear(TabRow);
             Shown();
@@ -68,7 +54,6 @@ namespace RavenfieldController
 
         public override bool OnTab(int dir)
         {
-            if (!standalone) { if (SettingsSession.Dirty) { Guard(() => base.OnTab(dir)); return true; } return base.OnTab(dir); }
             int n = cats.Count;
             Select(((cur + dir) % n + n) % n);
             MenuNav.RequestFocus(catCards[cur]);
@@ -79,7 +64,7 @@ namespace RavenfieldController
         public override bool OnPrimary()
         {
             if (SettingsSession.Dirty) { ApplyNow(); return true; }
-            return standalone ? false : base.OnPrimary();
+            return false;
         }
 
         void ApplyNow()
@@ -119,7 +104,7 @@ namespace RavenfieldController
         string focusedId;   // registry id of the focused row (picks the HUD or the reticle preview)
 
 
-        protected override void BuildTab()
+        protected override void Build()
         {
             catCards.Clear();
             // UX-02: the approved categories, every one built from SettingsLayout pages (0.76.3 pilot: Controls and
@@ -365,7 +350,7 @@ namespace RavenfieldController
             finally { GUI.matrix = old; }
         }
 
-        protected override void Shown()
+        void Shown()
         {
             int c = cur < 0 ? 0 : cur;
             if (wantCategory != null) { int w = cats.FindIndex(x => x.Name == wantCategory); if (w >= 0) c = w; wantCategory = null; }
@@ -376,12 +361,10 @@ namespace RavenfieldController
 
         public override void OnHidden()
         {
-            base.OnHidden();
             SettingsSession.End();   // UX-02: anything not applied is discarded (every normal exit asked first); saves the file once
             gameDirty = false;
             try { Profiles.SaveActive(); } catch { }
-            if (standalone) closedFrame = Time.frameCount;
-            standalone = false;
+            closedFrame = Time.frameCount;
         }
 
         void Select(int i)
@@ -460,29 +443,6 @@ namespace RavenfieldController
         }
 
         static SettingDef Head(string text) => new SettingDef { Label = text, Header = true };
-
-        SettingDef Route(string label, Action a)
-        {
-            var d = new SettingDef { Label = label, Activate = a, Value = () => "" };
-            descs[d] = "Opens another screen.";
-            return d;
-        }
-
-        // ---------- the game's options ----------
-        // Fallback for what this screen doesn't cover (key bindings, resolution): Ravenfield's own Options.
-        // From the pause menu it opens over the pause menu (B returns there).
-        void OpenGameOptions(int tab)
-        {
-            if (SettingsSession.Dirty) { Guard(() => OpenGameOptions(tab)); return; }
-            if (Plugin.SettingsContext == SettingsContext.InMatch || standalone)
-            {
-                Close();
-                try { Options.Show(); Options.instance.OpenTab(tab); } catch (Exception e) { Plugin.Log.LogWarning("Options: " + e.Message); }
-                return;
-            }
-            Frontend.Go(5);
-            try { Options.instance.OpenTab(tab); } catch { }
-        }
 
         // CAM-5: the per-vehicle camera overrides made from Pause > CAMERA, each clearable here (A).
         bool rebuildAll;
@@ -651,9 +611,67 @@ namespace RavenfieldController
                 desc = "Camera values saved for one vehicle from Pause > CAMERA. Review or clear them here. Overrides are local: in co-op your partner never sees them.";
             }
             else if (target == SettingsLayout.ControlsLayout) desc = "Every button for on foot, vehicles, aircraft and menus, drawn on your controller. The same reference as Pause > CONTROLS.";
+            else if (target == SettingsLayout.KeyBinds)
+            {
+                value = () => { int n = KeyBindModel.Rows.Count(KeyBindings.Changed); return n == 0 ? "Default" : n + " changed"; };
+                desc = "The keyboard and mouse keys for everything you do on foot and in vehicles.";
+            }
+            else if (target == SettingsLayout.ScreenSizes)
+            {
+                value = () => ScreenSizes.Now.ToString();
+                desc = "How sharp the picture is. Your screen's own size looks best; a smaller one runs faster.";
+            }
             var d = new SettingDef { Label = it.Text, Value = value, RouteLabel = target == SettingsLayout.CameraOverrides ? "Manage" : "Open", Activate = () => GoPage(target) };
+            if (target == SettingsLayout.ScreenSizes) d.Locked = ScreenSizes.Locked;
             descs[d] = desc;
             return d;
+        }
+
+        // Keys are saved the moment they're pressed (like the game did), so they're no draft and Apply has nothing to do.
+        void KeyRows(List<SettingDef> l)
+        {
+            string g = null;
+            foreach (var r in KeyBindModel.Rows)
+            {
+                var row = r;
+                if (r.Group != g) { g = r.Group; l.Add(Head(g)); }
+                var d = new SettingDef
+                {
+                    Label = r.Label, Value = () => KeyBindings.Shown(row), IsAction = true, RouteLabel = "Change key",
+                    Activate = () => KeyCapture.Show(row, () => panel.Refresh()),
+                    Reset = () => KeyBindings.Reset(row), IsOverridden = () => KeyBindings.Changed(row),
+                    Sub = () => { var c = KeyBindModel.Clashes(row, KeyBindings.Key); return c.Count == 0 ? null : "Also: " + string.Join(", ", c.Select(x => x.Label).ToArray()); },
+                };
+                descs[d] = "A, then press the new key. It's saved at once.\n\nX puts the standard key back.";
+                defaults[d] = KeyBindings.DefaultShown(row);
+                l.Add(d);
+            }
+        }
+
+        void SizeRows(List<SettingDef> l)
+        {
+            int sw = Display.main.systemWidth, sh = Display.main.systemHeight;
+            var all = ScreenSizes.All();
+            foreach (bool fits in new[] { true, false })
+            {
+                var some = all.Where(x => ScreenSizeModel.SameShape(x, sw, sh) == fits).ToList();
+                if (some.Count == 0) continue;
+                l.Add(Head(fits ? "FITS YOUR SCREEN" : "OTHER SHAPES"));
+                foreach (var x in some)
+                {
+                    var size = x;
+                    var d = new SettingDef
+                    {
+                        Label = size.ToString(), IsAction = true, RouteLabel = "Use",
+                        Value = () => ScreenSizes.Now.Is(size.W, size.H) ? "In use" : "Use",
+                        Sub = () => size.Is(sw, sh) ? "Your screen's own size" : null,
+                        Activate = () => ScreenSizes.Try(size, () => rebuildSoon = true),
+                        Locked = ScreenSizes.Locked,
+                    };
+                    descs[d] = "A tries it. You then have 15 seconds to keep it, or it goes back by itself." + (fits ? "" : "\n\nThis shape doesn't match your screen, so you get black bars or a stretched picture.");
+                    l.Add(d);
+                }
+            }
         }
 
         void Special(PageItem it, List<SettingDef> l)
@@ -667,14 +685,8 @@ namespace RavenfieldController
                         l.Add(d);
                         break;
                     }
-                case "KeyBindings":
-                    {
-                        var d = Route(it.Text, () => OpenGameOptions(2));
-                        d.Value = () => "Game screen";
-                        descs[d] = "Keyboard and mouse bindings live on Ravenfield's own controls screen. Unsaved changes here are resolved first.";
-                        l.Add(d);
-                        break;
-                    }
+                case "KeyRows": KeyRows(l); break;
+                case "SizeRows": SizeRows(l); break;
                 case "LayoutShowing": l.AddRange(LayoutRows()); break;
                 case "Hitmarkers":
                 case "ControlHints": { var d = CombinedRow(it.Id, it.Text); if (d != null) l.Add(d); break; }
@@ -692,16 +704,15 @@ namespace RavenfieldController
                         l.Add(d);
                         break;
                     }
-                case "Resolution":
+                case "About": l.AddRange(AboutRows()); break;
+                case "Mods":
                     {
-                        var d = Route(it.Text, () => OpenGameOptions(1));
-                        d.Value = () => Screen.width + " × " + Screen.height;
-                        d.RouteLabel = "Open";
-                        descs[d] = "Resolution and window mode stay on Ravenfield's own video screen, which confirms and keeps a safe mode. Unsaved changes here are resolved first; B comes back.";
+                        // Menu rebuild step 2: the Mods tab of the old main menu.
+                        var d = new SettingDef { Label = it.Text, Value = () => "Open", RouteLabel = "Open", Activate = () => ModsTab.Instance.Open(), Locked = () => Plugin.SettingsContext == SettingsContext.InMatch ? "Only in the main menu" : null };
+                        descs[d] = "Workshop mods: what each one brings, switching them on and off, and the way to the Workshop and the game's map editor.";
                         l.Add(d);
                         break;
                     }
-                case "About": l.AddRange(AboutRows()); break;
                 case "ResetAll":
                     {
                         var d = new SettingDef { Label = it.Text, Value = () => "Reset…", IsAction = true, RouteLabel = "Reset", Activate = ResetAll };
@@ -825,6 +836,16 @@ namespace RavenfieldController
             var rows = Resettable();
             string what = page != null && SettingsLayout.Parent(page) != null ? SettingsLayout.Title(page) : cats[cur].Name;
             if (rows.Count == 0) { Toast.Show("Nothing to reset on this page"); return; }
+            if (page == SettingsLayout.KeyBinds)
+            {
+                ActionMenu.Show("Reset key bindings", "Put the standard keys back for all " + rows.Count + " changed actions? This is saved at once.",
+                    new List<KeyValuePair<string, Action>>
+                    {
+                        new KeyValuePair<string, Action>("Reset keys", () => { KeyBindings.ResetAll(); rebuildSoon = true; Toast.Show("Standard keys are back"); }),
+                        new KeyValuePair<string, Action>("Cancel", null),
+                    }, 1);
+                return;
+            }
             ActionMenu.Show("Reset " + what, "Set " + rows.Count + (rows.Count == 1 ? " setting" : " settings") + " on this page back to default? Nothing is saved until you Apply; Discard undoes it." +
                 (rows.Any(x => ids.TryGetValue(x, out var i) && SettingsMeta.ScopeOf(i) == SettingScope.Pad) ? "\n\nController settings reset for " + Profiles.EditingLabel + "." : ""),
                 new List<KeyValuePair<string, Action>>
@@ -946,9 +967,9 @@ namespace RavenfieldController
             panel.AddPrompts(p, def);   // UX-01: only the actions this row really has
             if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset (hold: page)"));
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Open"));
-            p.Add(new KeyValuePair<string, string>("LB RB", standalone ? "Category" : "Tabs"));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
             if (SettingsSession.Dirty) p.Add(new KeyValuePair<string, string>("Start", "Apply"));
-            p.Add(new KeyValuePair<string, string>("B", def != null ? (page != null && SettingsLayout.Parent(page) != null ? "Back" : "Categories") : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Play"));
+            p.Add(new KeyValuePair<string, string>("B", def != null ? (page != null && SettingsLayout.Parent(page) != null ? "Back" : "Categories") : Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back"));
         }
 
         static string CategoryHelp(string cat)
@@ -960,7 +981,7 @@ namespace RavenfieldController
                 case SettingsLayout.Support: return "Version, logs and problem reports, switches for falling back to Ravenfield's own screens, and Reset all preferences.";
                 case SettingsLayout.Gameplay: return "Bots, equipment slots, blood, and what happens when a match ends.";
                 case SettingsLayout.Hud: return "What the HUD shows and how big it is, feedback like hitmarkers and prompts, reticles, markers, Spec Ops and co-op help, and menu size.";
-                case SettingsLayout.Graphics: return "Quality, display and rendering detail (Ravenfield's own options). Resolution opens the game's video screen.";
+                case SettingsLayout.Graphics: return "Quality, display and rendering detail.";
                 case SettingsLayout.Audio: return "Effects and music volume, your own menu music, and output.";
             }
             return "";
@@ -974,9 +995,9 @@ namespace RavenfieldController
                 MenuNav.RequestFocus(catCards[cur]);
                 return true;
             }
-            if (SettingsSession.Dirty) { Guard(() => { if (standalone) Close(); else base.OnBack(); }); return true; }
-            if (standalone) { Close(); return true; }
-            return base.OnBack();
+            if (SettingsSession.Dirty) { Guard(() => Close()); return true; }
+            Close();
+            return true;
         }
     }
 }

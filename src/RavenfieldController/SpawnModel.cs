@@ -137,6 +137,16 @@ namespace RavenfieldController
             return string.Join("  ·  ", p.ToArray());
         }
 
+        // GET READY: the mission in one line, then what the squad should know (a note that is empty is left out).
+        public static string ReadyLine(PauseFacts f, params string[] notes)
+        {
+            var p = new List<string>();
+            if (!string.IsNullOrEmpty(f.Map)) p.Add(f.Map);
+            p.Add(f.Night ? "Night" : f.Time ?? "Day");
+            foreach (var n in notes) if (!string.IsNullOrEmpty(n)) p.Add(n);
+            return string.Join("  ·  ", p.ToArray());
+        }
+
         // Score strip, right of the title: per team score and flags, then time.
         public static List<string> Score(PauseFacts f)
         {

@@ -86,7 +86,7 @@ namespace RavenfieldController
             switch (t)
             {
                 case RefTab.Infantry:
-                    l.Add(new KbRow("Move", "Vertical", "Horizontal~", "Vertical~", "Horizontal"));
+                    l.Add(new KbRow("Move", "Vertical", "Horizontal", "Vertical~", "Horizontal~"));
                     l.Add(new KbRow("Sprint", "Sprint"));
                     l.Add(new KbRow("Jump", "Jump"));
                     l.Add(new KbRow("Crouch", "Crouch"));
@@ -96,7 +96,7 @@ namespace RavenfieldController
                     l.Add(new KbRow("Reload", "Reload"));
                     l.Add(new KbRow("Use / get in", "Use"));
                     l.Add(new KbRow("Knife / kick", "Kick"));
-                    l.Add(new KbRow("Lean", "Lean~", "Lean"));
+                    l.Add(new KbRow("Lean", "Lean", "Lean~"));
                     l.Add(new KbRow("Next / previous weapon", "NextWeapon", "PreviousWeapon"));
                     l.Add(new KbRow("Weapon slots", "Weapon1", "Weapon2", "Weapon3", "Weapon4", "Weapon5"));
                     l.Add(new KbRow("Fire mode / launcher", "FireMode"));
@@ -110,7 +110,7 @@ namespace RavenfieldController
                     break;
                 case RefTab.Ground:
                     l.Add(new KbRow("Throttle", "CarThrottle", "CarThrottle~"));
-                    l.Add(new KbRow("Steer", "CarSteer~", "CarSteer"));
+                    l.Add(new KbRow("Steer", "CarSteer", "CarSteer~"));
                     l.Add(new KbRow("Fire", "Fire"));
                     l.Add(new KbRow("Zoom", "Aim"));
                     l.Add(new KbRow("Next weapon", "NextWeapon"));
@@ -123,9 +123,9 @@ namespace RavenfieldController
                     break;
                 case RefTab.Helicopter:
                     l.Add(new KbRow("Throttle", "HeliThrottle", "HeliThrottle~"));
-                    l.Add(new KbRow("Yaw", "HeliYaw~", "HeliYaw"));
+                    l.Add(new KbRow("Yaw", "HeliYaw", "HeliYaw~"));
                     l.Add(new KbRow("Pitch", "HeliPitch", "HeliPitch~"));
-                    l.Add(new KbRow("Roll", "HeliRoll~", "HeliRoll"));
+                    l.Add(new KbRow("Roll", "HeliRoll", "HeliRoll~"));
                     l.Add(new KbRow("Fire", "Fire"));
                     l.Add(new KbRow("Zoom", "Aim"));
                     l.Add(new KbRow("Next weapon", "NextWeapon"));
@@ -139,8 +139,8 @@ namespace RavenfieldController
                 case RefTab.Aircraft:
                     l.Add(new KbRow("Throttle", "PlaneThrottle", "PlaneThrottle~"));
                     l.Add(new KbRow("Pitch", "PlanePitch", "PlanePitch~"));
-                    l.Add(new KbRow("Roll", "PlaneRoll~", "PlaneRoll"));
-                    l.Add(new KbRow("Yaw", "PlaneYaw~", "PlaneYaw"));
+                    l.Add(new KbRow("Roll", "PlaneRoll", "PlaneRoll~"));
+                    l.Add(new KbRow("Yaw", "PlaneYaw", "PlaneYaw~"));
                     l.Add(new KbRow("Fire", "Fire"));
                     l.Add(new KbRow("Zoom", "Aim"));
                     l.Add(new KbRow("Next weapon", "NextWeapon"));

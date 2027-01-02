@@ -321,6 +321,19 @@ Loading: real map art and mode/configuration context, genuine progress or an ind
 - The shared map browser states its purpose ("For: Standalone match", "For: match N in the queue") and its confirm (SELECT MAP, REPLACE MAP). Cancel returns focus to the caller.
 - Deviation from mock 05: the confirm button sits in the footer action row (as every KitScreen), not inside the details pane.
 
+### 8.7 Simpler menus (approved by Nick 2 Jan 2027, "Build them as drawn")
+
+Replaces the PLAY / MODS / SETTINGS tabs and the PLAY cards of 8.6, and the Quick Play strip and the two card pictures of 8.4.
+Drawings: project files `docs/ux/menus-2027/`.
+
+- Home (`HomeScreen`): a list, no tabs. START MISSION (the last mission with its choices, else the first), MISSIONS, CO-OP (only with the co-op mod), SERVICE RECORD, SETTINGS, QUIT. The squad stands in the middle, the next mission on the right.
+- Missions (`MissionsScreen`): our missions as picture cards, the drawn map, goals and choices, START MISSION. The game's and Workshop maps are behind the one line "Other maps", which opens the Match screen of 8.6.
+- Get Ready (`GetReady.cs`): SQUAD and MAP tabs with one header and the accent DEPLOY at the same place. The deploy screen has the header strip of every other page now (all modes); the time and progress block waits until the mission runs.
+- Picture cards in a list switch `KitDepth.Row` off, so an unselected card keeps its fill.
+- Mods, Workshop and the map editor are opened from Settings > Support (`ModsTab`), not during a match.
+- No original game screens for resolution, window mode, key bindings and saving: they are Settings pages and our own dialogs.
+- Different from the drawings for now: no ARMORY line until it can open outside a mission; no Difficulty row until it does something on our maps; "Squad and support" is one row that opens the existing list; squad rules are not in Settings yet.
+
 ## 9. Interaction and motion
 
 A confirm/select; B back/cancel; LB/RB major tabs; LT/RT secondary categories when used; View contextual actions; Menu screen primary action only when valid. X/Y are contextual but should be consistent within comparable screens. D-pad/left stick navigate; right stick scrolls where appropriate. Explicit navigation regions separate adjustment from spatial navigation (UX-01); simple values change directly. Restore original focus on return; no input leakage into hidden vanilla canvases; auto-scroll focused item into view. Destructive actions require appropriate confirmation. Show actual bindings, not assumed labels.

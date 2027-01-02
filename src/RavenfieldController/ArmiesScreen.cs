@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using BepInEx.Configuration;
 using Ravenfield.Configuration;
@@ -27,7 +28,6 @@ namespace RavenfieldController
         readonly KitFacts[] teamFacts = new KitFacts[2];
         GameObject mutatorCard; Text mutatorLine;
         Button loadBtn, saveBtn;
-        bool backFromSave;   // SAVE PRESET opened the game's save page; focus returns to it
         static ConfigEntry<string> savedFilter;
         internal static ConfigEntry<string> SavedFilter => savedFilter;
         public static void Bind(ConfigFile c) { savedFilter = c.Bind("Game", "MutatorFilters", "", "Mutator sort and filters on the ARMIES tab (Y)."); }
@@ -54,7 +54,7 @@ namespace RavenfieldController
             var bh = bb.AddComponent<HorizontalLayoutGroup>(); bh.spacing = Tokens.Space.M; bh.childAlignment = TextAnchor.MiddleRight;
             bh.childControlWidth = bh.childControlHeight = true; bh.childForceExpandWidth = bh.childForceExpandHeight = true;
             loadBtn = Kit.Button(bb.transform, "LOAD PRESET", Kit.Style.Secondary, PickPreset, 0f, IconId.Folder, true);
-            saveBtn = Kit.Button(bb.transform, "SAVE PRESET", Kit.Style.Secondary, SaveCurrent, 0f, IconId.Save, true);
+            saveBtn = Kit.Button(bb.transform, "SAVE PRESET", Kit.Style.Secondary, () => SaveCurrent(Refresh), 0f, IconId.Save, true);
 
             // ---------- two army cards ----------
             for (int t = 0; t < 2; t++)
@@ -133,8 +133,7 @@ namespace RavenfieldController
             MatchScreen.BuildHubTabs(TabRow, this);
             Refresh();
             // Back from the game's save page: focus returns to SAVE PRESET (UX-03e), otherwise the first army.
-            MenuNav.RequestFocus(backFromSave && saveBtn != null ? saveBtn.gameObject : teamCards[0]);
-            backFromSave = false;
+            MenuNav.RequestFocus(teamCards[0]);
             if (OpenPresetsOnShow) { OpenPresetsOnShow = false; PickPreset(); }
         }
 
@@ -169,15 +168,49 @@ namespace RavenfieldController
             ConfigPresets.Show(() => { Refresh(); MenuNav.RequestFocus(loadBtn.gameObject); });
         }
 
-        // Saving uses the game's own save page; the hub comes back on this tab afterwards.
-        internal static void SaveCurrent()
+        // Our own name box instead of the game's save page (menu rebuild step 1). The file is the game's: the same
+        // folder and format, with both armies inside it, so a later change to a team file leaves the preset alone.
+        internal static void SaveCurrent(Action saved)
         {
-            var ia = InstantActionConfigMenu.instance;
-            if (ia == null) return;
-            MatchScreen.ReopenTab = Instance;
-            Instance.backFromSave = true;
-            Kit.CloseAll();
-            ia.SaveGameConfig();
+            if (InstantActionConfigMenu.instance == null) return;
+            string label = MatchScreen.PresetLabel();
+            string name = string.IsNullOrEmpty(label) || label.StartsWith("DEFAULT") ? "My setup" : label;
+            RenameBox.Show("Save this setup as", name, s =>
+            {
+                string n = PresetFind.CleanName(s);
+                if (n.Length == 0) { Toast.Show("Use letters or numbers for the name"); return; }
+                string path = Path.Combine(SaveConfigurationPage.GetFolderPath(), n + ".rgc");
+                if (!File.Exists(path)) { Write(n, path, saved); return; }
+                ActionMenu.Show("Replace " + n + "?", "There is already a preset with this name. Its old armies and mutators are lost.", new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Cancel", null),
+                    new KeyValuePair<string, Action>("Replace", () => Write(n, path, saved)),
+                });
+            });
+        }
+
+        static void Write(string name, string path, Action saved)
+        {
+            try
+            {
+                var info = GameManager.instance.gameInfo;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var g = new SerializedGameInfo(info, null) { team0UnlinkedInfo = new SerializedTeamInfo(info.team[0]), team1UnlinkedInfo = new SerializedTeamInfo(info.team[1]) };
+                g.WriteToFile(path);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Save preset: " + e); Toast.Show("Couldn't save " + name); return; }
+            try
+            {
+                var ia = InstantActionConfigMenu.instance;
+                for (int i = 0; i < InstantActionConfigMenu.gameConfigConnectedTeams.Length; i++) InstantActionConfigMenu.gameConfigConnectedTeams[i] = "";
+                ia.SetupGameConfigurationPaths();
+                ia.SelectGameConfiguration(name);
+                InstantActionConfigMenu.gameConfigDirty = false;
+                MatchScreen.Current.Preset = name;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Preset list after saving: " + e.Message); }
+            Toast.Show("Saved as " + name);
+            saved?.Invoke();
         }
 
         void EditTeam(int team)

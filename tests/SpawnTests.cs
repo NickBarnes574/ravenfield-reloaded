@@ -57,6 +57,9 @@ static class SpawnTests
         // Header.
         var p = new PauseFacts { Map = "Island", Mode = "Battle", Night = true, Seconds = 75f, Flags = new[] { 3, 2 }, Neutral = 1, Score = new[] { "80 tickets", "12 tickets" } };
         Eq("Battle  ·  Island  ·  Night", SpawnModel.Subtitle(p), "subtitle");
+        Eq("Island  ·  Night", SpawnModel.ReadyLine(p), "get ready, night");
+        Eq("Mountain Base  ·  Day  ·  Seen at 40 m", SpawnModel.ReadyLine(new PauseFacts { Map = "Mountain Base" }, "", "Seen at 40 m", null), "get ready, empty notes left out");
+        Eq("Mountain Base  ·  Dusk", SpawnModel.ReadyLine(new PauseFacts { Map = "Mountain Base", Time = "Dusk" }), "get ready, time of day");
         Eq("EAGLE   80 tickets  ·  3 flags|RAVEN   12 tickets  ·  2 flags|1:15", string.Join("|", SpawnModel.Score(p)), "score strip");
         p.ListName = "Weekend"; p.ListIndex = 1; p.ListCount = 5; p.NextMap = "Desert";
         Eq("Battle  ·  Island  ·  Night  ·  Weekend, map 2 of 5, next: Desert", SpawnModel.Subtitle(p), "subtitle with map list");

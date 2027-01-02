@@ -51,6 +51,7 @@ namespace RavenfieldController
         public static void Show(string heading, string text, List<KeyValuePair<string, Action>> items, int focusIndex)
         {
             var m = Instance;
+            m.expired = null; m.left = null;
             m.Open();
             m.title.text = heading.ToUpperInvariant();
             bool hasText = !string.IsNullOrEmpty(text);
@@ -64,7 +65,7 @@ namespace RavenfieldController
             {
                 var act = it.Value;
                 var b = Kit.Button(m.list, it.Key, it.Key.StartsWith("Delete") || it.Key.StartsWith("Remove") || it.Key.StartsWith("Quit") || it.Key.StartsWith("End") ? Kit.Style.Danger : Kit.Style.Secondary,
-                    () => { m.Close(); act?.Invoke(); });
+                    () => { m.expired = null; m.Close(); act?.Invoke(); });
                 b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
                 if (first == null || idx == focusIndex) first = b.gameObject;
                 idx++;
@@ -72,10 +73,37 @@ namespace RavenfieldController
             if (first != null) MenuNav.RequestFocus(first);
         }
 
+        // A question that answers itself: closing it in any other way than an item (time's up, B, a scene change) runs onExpired.
+        Action expired;
+        Func<int, string> left;
+        float until;
+        public static void ShowTimed(string heading, Func<int, string> text, List<KeyValuePair<string, Action>> items, int seconds, Action onExpired)
+        {
+            Show(heading, text(seconds), items);
+            var m = Instance;
+            m.left = text; m.until = Time.unscaledTime + seconds; m.expired = onExpired;
+        }
+
+        public override void Tick()
+        {
+            if (expired == null || left == null) return;
+            int s = Mathf.CeilToInt(until - Time.unscaledTime);
+            if (s <= 0) { Close(); return; }
+            string t = left(s);
+            if (body.text != t) body.text = t;
+        }
+
+        public override void OnHidden()
+        {
+            var e = expired;
+            expired = null;
+            e?.Invoke();
+        }
+
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             p.Add(new KeyValuePair<string, string>("A", "Choose"));
-            p.Add(new KeyValuePair<string, string>("B", "Cancel"));
+            p.Add(new KeyValuePair<string, string>("B", expired != null ? "Go back" : "Cancel"));
         }
     }
 

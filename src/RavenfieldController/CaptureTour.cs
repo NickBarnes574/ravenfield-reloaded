@@ -20,17 +20,15 @@ namespace RavenfieldController
         static FullScreenMode startMode;
         static KitScreen startHub;
         static bool addedSamples;
-        static FrontTab startFront;
         static bool live;   // a real co-op session: capture its lobby only
-        static int playIndex = -2;   // -2 = PLAY not raised by the tour
+        static int playIndex = -2;   // -2 = HOME not raised by the tour
         static CoopEntry.Resume keepResume;
-        static FrontTab keepFront;
 
         static void PlayBack()
         {
             if (playIndex == -2) return;
-            if (playIndex < 0) PlayTab.Instance.Close(); else Kit.MoveTo(PlayTab.Instance, playIndex);
-            CoopEntry.AfterHub = keepResume; Frontend.Last = keepFront;
+            if (playIndex < 0) HomeScreen.Instance.Close(); else Kit.MoveTo(HomeScreen.Instance, playIndex);
+            CoopEntry.AfterHub = keepResume;
             playIndex = -2;
         }
 
@@ -85,7 +83,6 @@ namespace RavenfieldController
             startHub = OpenHub();
             if (startHub == null) { Toast.Show("Capture tour: open Instant Action (Match, Rotation or Armies) first"); return false; }
             startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
-            startFront = Frontend.Last;
             addedSamples = false;
             bool wasEmpty = Q.Empty;
 
@@ -131,16 +128,16 @@ namespace RavenfieldController
                     var kv = lp;
                     Step(p, "lobby-preview-" + kv.Key, () => { Hub(MatchScreen.Instance); LobbyScreen.Preview = kv.Value; LobbyScreen.PreviewMatch = LobbyScreen.HostMatch(); LobbyScreen.Instance.Open(); });
                 }
-                // PLAY is normally the root under Instant Action: raise it for the shot, then put it back in place
-                // (opening it plainly would also replay "back from the hub" and reopen the Single/Co-op choice).
-                Step(p, "play", () =>
+                // HOME is normally the root under Instant Action: raise it for the shot, then put it back in place
+                // (opening it plainly would also reopen the co-op session screen).
+                Step(p, "home", () =>
                 {
                     Hub(MatchScreen.Instance);
-                    playIndex = Kit.StackIndex(PlayTab.Instance); keepResume = CoopEntry.AfterHub; keepFront = Frontend.Last;
+                    playIndex = Kit.StackIndex(HomeScreen.Instance); keepResume = CoopEntry.AfterHub;
                     CoopEntry.AfterHub = CoopEntry.Resume.None;
-                    PlayTab.Instance.Open();
+                    HomeScreen.Instance.Open();
                 });
-                Step(p, ReviewShots.NoShot + "play back", PlayBack);
+                Step(p, ReviewShots.NoShot + "home back", PlayBack);
                 Step(p, "mods", () => { Hub(MatchScreen.Instance); ModsTab.Instance.Open(); });
                 Step(p, "mods-long-name", () => { if (!ModsTab.Instance.IsOpen) { Hub(MatchScreen.Instance); ModsTab.Instance.Open(); } ModsTab.Instance.ReviewLongestName(); });
                 Step(p, ReviewShots.NoShot + "gallery", () => { Hub(MatchScreen.Instance); ComponentGallery.Instance.Open(); });
@@ -209,7 +206,6 @@ namespace RavenfieldController
                 ReviewShots.Hold(1.5f);
             }
             catch (Exception e) { Plugin.Log.LogWarning("Capture tour restore: " + e.Message); }
-            if (startFront != null) Frontend.Last = startFront;
             startHub = null; live = false;
         }
     }
