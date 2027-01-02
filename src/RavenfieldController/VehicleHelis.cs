@@ -28,7 +28,7 @@ namespace RavenfieldController
         public HeliGun[] DoorGuns = new HeliGun[0]; public P3[] Pods = new P3[0], FixedGuns = new P3[0];      // Pods, FixedGuns: where a rocket and a bullet leave
         public HeliNose NoseGun; public HeliMissiles Missiles;      // the gunner's (VehiclePart.Gunner): VehicleHelisAttack.cs
         // A cockpit with all its lettering, dials and switches, in a file of its own (piece "inside", own 28 colors, up to InsideMost triangles): only the one the player sits in and looks out of shows it. Everybody else sees the hull file's "cabin", the plain one.
-        public string Inside; public const int InsideMost = 36000;
+        public string Inside; public const int InsideMost = 37000;
 
         public HeliFan[] Fans = new HeliFan[0];          // small fans in the cockpit, piece "fan"
 
@@ -56,6 +56,7 @@ namespace RavenfieldController
         public const float TakeOver = .6f, FireHurts = 90f;      // seconds until the second pilot has it; health a second
     }
     internal sealed class HeliFan { public P3 At; public float Yaw, Pitch; }      // middle of its blades; turned to the right and down, degrees
+    // Eye: the gunner's, which swings with his gun about At. Further than some 45 cm behind it, it sweeps into the door's or the window's frame (0.85.20.589); Aside: how far the gun turns each way, until that frame is all he would see.
     internal sealed class HeliGun { public VehiclePart Who; public string Name, Piece; public P3 At, Eye; public float SightY = .135f, SightZ = -.45f;      // the eye when aiming, from the gun's axis
         public float Turn, Muzzle, Cooldown, Aside = 65f, Up = 25f, Down = 55f; }
 
@@ -124,7 +125,7 @@ namespace RavenfieldController
                 Seats = new[] { new P3(.47f, 1f, 2.56f), new P3(-.6f, 1f, 1.65f), new P3(.6f, 1f, 1.65f), new P3(-.47f, 1f, 2.56f), new P3(-.7f, 1.05f, -1.33f), new P3(-.235f, 1.05f, -1.33f), new P3(.235f, 1.05f, -1.33f), new P3(.7f, 1.05f, -1.33f), new P3(-.7f, 1.05f, -.25f), new P3(-.235f, 1.05f, -.25f), new P3(.235f, 1.05f, -.25f), new P3(.7f, 1.05f, -.25f) }, SeatTurn = new[] { 0f, -90f, 90f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f },
                 PilotEye = new P3(.47f, 1.69f, 2.65f), SecondEye = new P3(-.47f, 1.69f, 2.65f), Engines = 2, Hub = new P3(0f, 3.56f, 0f), TailHub = new P3(.43f, 3.6f, -9.905f), TailAxis = new P3(.9397f, -.342f, 0f), RotorR = 8.18f, TailR = 1.675f, FuelHolds = 20f, FuelFire = new P3(0f, 1.3f, -2.2f),      // its tanks close a rifle's holes
                 Gear = new[] { 1.1f, .33f, 2.9f, -7.73f, .195f, .6f },
-                DoorGuns = new[] { new HeliGun { Who = VehiclePart.Gunner, Name = "M134 MINIGUN", Piece = "gunL", At = new P3(-1.29f, 1.4f, 1.65f), Eye = new P3(-.545f, 1.7f, 1.65f), Turn = -90f, Muzzle = .85f }, new HeliGun { Who = VehiclePart.GunnerR, Name = "M134 MINIGUN", Piece = "gunR", At = new P3(1.29f, 1.4f, 1.65f), Eye = new P3(.545f, 1.7f, 1.65f), Turn = 90f, Muzzle = .85f } },
+                DoorGuns = new[] { new HeliGun { Who = VehiclePart.Gunner, Name = "M134 MINIGUN", Piece = "gunL", At = new P3(-1.29f, 1.4f, 1.65f), Eye = new P3(-.91f, 1.62f, 1.65f), Turn = -90f, Muzzle = .85f, SightZ = -.38f, Aside = 50f, Down = 45f }, new HeliGun { Who = VehiclePart.GunnerR, Name = "M134 MINIGUN", Piece = "gunR", At = new P3(1.29f, 1.4f, 1.65f), Eye = new P3(.91f, 1.62f, 1.65f), Turn = 90f, Muzzle = .85f, SightZ = -.38f, Aside = 50f, Down = 45f } },
             },
         };
 
@@ -150,19 +151,20 @@ namespace RavenfieldController
                 new VehicleBox("pod L", VehicleOn.Hull, -1.89f, -1.49f, .35f, .74f, -.75f, .95f, thin: 1), new VehicleBox("pod R", VehicleOn.Hull, 1.49f, 1.89f, .35f, .74f, -.75f, .95f, thin: 1), Skin("mast", -.25f, .25f, 2.53f, 3.98f, -.25f, .25f, 0f, true), Skin("tail rotor", -.46f, -.16f, 2.83f, 3.33f, -8.89f, -8.39f, 0f, true),
                 Skin("glass0", -.95f, -.05f, 1.39f, 2.37f, 2.89f, 2.94f, -38f, true), Skin("glass1", .05f, .95f, 1.39f, 2.37f, 2.89f, 2.94f, -38f, true), Skin("glass2", -1.14f, -1.07f, 1.24f, 1.92f, 2.07f, 2.72f, 0f, true), Skin("glass3", 1.07f, 1.14f, 1.24f, 1.92f, 2.07f, 2.72f, 0f, true), Skin("glass4", -1.2f, -1.14f, 1.29f, 1.89f, 1.26f, 1.53f, 0f, true), Skin("glass5", 1.14f, 1.2f, 1.29f, 1.89f, 1.26f, 1.53f, 0f, true),
                 Skin("glass6", -.85f, -.1f, 2.27f, 2.33f, 1.85f, 2.5f, 0f, true), Skin("glass7", .1f, .85f, 2.27f, 2.33f, 1.85f, 2.5f, 0f, true),
+                Skin("glass8", -.95f, -.3f, .8f, 1.17f, 3.7f, 3.73f, 0f, true), Skin("glass9", .3f, .95f, .8f, 1.17f, 3.7f, 3.73f, 0f, true),      // the windows in the nose, under the panel: in front of the box "nose", which fills their rounding
             };
         }
         public static readonly VehicleSpec Huey = new VehicleSpec
         {
-            Id = "huey", Name = "UH-1 HUEY", Model = "huey", Under = 1.9f, Health = 1900f, Crew = 4, Panes = 8, Windows = new VehicleWindow[0], Zones = HueyZones(), Boxes = HueyBoxes(), Wide = 2.6f, Long = 12.8f, Smoke = new P3(0f, 2.45f, -2f), AmmoFire = new P3(0f, 1.2f, -1.5f),
+            Id = "huey", Name = "UH-1 HUEY", Model = "huey", Under = 1.9f, Health = 1900f, Crew = 4, Panes = 10, Windows = new VehicleWindow[0], Zones = HueyZones(), Boxes = HueyBoxes(), Wide = 2.6f, Long = 12.8f, Smoke = new P3(0f, 2.45f, -2f), AmmoFire = new P3(0f, 1.2f, -1.5f),
             Heli = new HeliSpec
             {
                 Inside = "huey_in", Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner, VehiclePart.GunnerR, VehiclePart.Copilot, VehiclePart.Passenger1, VehiclePart.Passenger2, VehiclePart.Passenger3 },
                 Seats = new[] { new P3(.47f, 1.06f, 1.83f), new P3(-.7f, 1.12f, .3f), new P3(.7f, 1.12f, .3f), new P3(-.47f, 1.06f, 1.83f), new P3(-.5f, 1.15f, -.4f), new P3(0f, 1.15f, -.4f), new P3(.5f, 1.15f, -.4f) }, SeatTurn = new[] { 0f, -90f, 90f, 0f, 0f, 0f, 0f },
                 PilotEye = new P3(.47f, 1.9f, 2.1f), SecondEye = new P3(-.47f, 1.9f, 2.1f),      // high and close to the glass: 13 degrees and more below level are free over the nose, and the guns point 1 down
-                Sight = "huey_sight", SightHinge = new P3(.47f, 2.228f, 2.515f), SightGlass = new P3(.47f, 1.893f, 2.5f), SightR = .056f, SightFold = -82f, SightTwist = -90f,
+                Sight = "huey_sight", SightHinge = new P3(.47f, 2.228f, 2.515f), SightGlass = new P3(.47f, 1.893f, 2.5f), SightR = .056f, SightFold = -79f, SightTwist = -90f,
                 Hub = new P3(0f, 3.75f, 0f), TailHub = new P3(-.33f, 3.08f, -8.64f), RotorR = 7.315f, TailR = 1.295f, FuelFire = new P3(0f, 1.2f, -1.5f), Gear = new[] { 1.75f, .3f, 2.8f, -.8f, .3f, 2.8f }, Agile = 4.5f, Attack = true,
-                DoorGuns = new[] { new HeliGun { Who = VehiclePart.Gunner, Name = "M240", Piece = "gunL", At = new P3(-1.3f, 1.33f, .33f), Eye = new P3(-.56f, 1.64f, .33f), Turn = -90f, Muzzle = .8f, Cooldown = .08f, SightY = .105f, Aside = 75f }, new HeliGun { Who = VehiclePart.GunnerR, Name = "M240", Piece = "gunR", At = new P3(1.3f, 1.33f, .33f), Eye = new P3(.56f, 1.64f, .33f), Turn = 90f, Muzzle = .8f, Cooldown = .08f, SightY = .105f, Aside = 75f } },
+                DoorGuns = new[] { new HeliGun { Who = VehiclePart.Gunner, Name = "M240", Piece = "gunL", At = new P3(-1.3f, 1.33f, .33f), Eye = new P3(-.85f, 1.58f, .33f), Turn = -90f, Muzzle = .8f, Cooldown = .08f, SightY = .105f, Aside = 75f }, new HeliGun { Who = VehiclePart.GunnerR, Name = "M240", Piece = "gunR", At = new P3(1.3f, 1.33f, .33f), Eye = new P3(.85f, 1.58f, .33f), Turn = 90f, Muzzle = .8f, Cooldown = .08f, SightY = .105f, Aside = 75f } },
                 Pods = new[] { new P3(1.69f, .545f, 1.05f), new P3(-1.69f, .545f, 1.05f) }, FixedGuns = new[] { new P3(1.72f, .83f, 1.3f), new P3(-1.72f, .83f, 1.3f) },
             },
         };
