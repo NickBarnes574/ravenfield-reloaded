@@ -29,6 +29,7 @@ namespace RavenfieldController
             foreach (var e in WeaponManager.instance.allWeapons) if (e != null && e.name == name) return Is(e);
             return false;
         }
+        static Sprite PictureOf(GrenadeSpec g) { if (g == GrenadeSpec.M67) return Picture; var t = Glyphs.Resource("art." + g.Piece + ".png"); return t != null ? Kit.Sprite(t) : null; }
         public static Sprite Picture { get { if (picture == null) { var t = Glyphs.Resource("art.m67.png"); if (t != null) picture = Kit.Sprite(t); } return picture; } }
 
         // A little deeper than the guns', as the binoculars': held this flat under the game's sun, olive comes out pale.
@@ -66,7 +67,7 @@ namespace RavenfieldController
         static void Dress(Weapon w, Actor a, Entry e, GrenadeSpec g)
         {
             var k = Of(g, e.prefab); var c = w.configuration; if (k.Round == null) k.Round = Round(g, c.projectilePrefab);
-            Reskin(w.transform, k); w.displayName = g.Name; if (g == GrenadeSpec.M67 && Picture != null) w.uiSprite = Picture;
+            Reskin(w.transform, k); w.displayName = g.Name; var art = PictureOf(g); if (art != null) w.uiSprite = art;
             Renderer[] copy; if (a.weaponImposterRenderers != null && a.weaponImposterRenderers.TryGetValue(w, out copy)) foreach (var r in copy) if (r != null) Reskin(r.transform, k);
             c.projectilePrefab = k.Round; c.ammo = w.ammo = GrenadeSpec.Rounds; c.spareAmmo = w.spareAmmo = GrenadeSpec.Spare; w.OnProjectilePrefabChanged();
             if (given++ < 10) Plugin.Log.LogInfo("[Grenades] " + (a.aiControlled ? a.name : "you") + ": " + g.Name + ", " + k.Body.triangles.Length / 3 + " triangles, " + g.Fuse + " s, deadly to " + g.Kill + " m");

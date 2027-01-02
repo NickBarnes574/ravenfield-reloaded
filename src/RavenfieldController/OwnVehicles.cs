@@ -30,11 +30,13 @@ namespace RavenfieldController
         // What a side gets for it; null = the game's. Later vehicles: by side and kind here.
         static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type)
         {
-            bool yours = team == GameManager.PlayerTeam(); if (!Here) return null;
-            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; case VehicleSpawner.VehicleSpawnType.TransportHelicopter: return yours ? VehicleSpec.BlackHawk : null; case VehicleSpawner.VehicleSpawnType.AttackHelicopter: return yours ? OneOf(VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird) : VehicleSpec.Mi24; case VehicleSpawner.VehicleSpawnType.Quad: return !Snow ? null : yours ? VehicleSpec.Titan : VehicleSpec.A1; default: return null; }
+            var of = Here ? VehicleLooks.For(type.ToString(), team == GameManager.PlayerTeam(), Snow) : null; return of == null || of.Length == 0 ? null : of[UnityEngine.Random.Range(0, of.Length)];      // a side with more than one of a kind gets any of them
         }
-        // A side with more than one of a kind gets any of them.
-        static VehicleSpec OneOf(params VehicleSpec[] of) { return of[UnityEngine.Random.Range(0, of.Length)]; }
+        // For the lists: those of ours that your side can get for this one of the game's; null = none, the game's stays.
+        internal static VehicleSpec[] Instead(GameObject prefab) { VehicleSpawner.VehicleSpawnType type; if (!Here || !KindOf(prefab, out type)) return null; var of = VehicleLooks.For(type.ToString(), true, Snow); return of.Length > 0 ? of : null; }
+        // Which of ours a prefab or a vehicle is; null = none of ours.
+        internal static VehicleSpec SpecOf(GameObject go) { var t = go != null ? go.GetComponent<OwnParts>() : null; return t != null ? VehicleSpec.Of(t.Id) : null; }
+        internal static VehicleSpec SpecOf(Vehicle v) { return v != null ? SpecOf(v.gameObject) : null; }
         // For a prefab picked from a list, by whatever makes a vehicle past the game's spawners: the vehicle spawner and the drops (your side), convoys and support (the enemy's).
         internal static GameObject Ours(GameObject prefab) { return Ours(prefab, GameManager.PlayerTeam()); }
         internal static GameObject Ours(GameObject prefab, int team) { VehicleSpawner.VehicleSpawnType type; if (!KindOf(prefab, out type)) return prefab; var s = For(team, type); return (s != null ? Prefab(s) : null) ?? prefab; }

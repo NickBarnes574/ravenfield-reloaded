@@ -213,7 +213,7 @@ namespace RavenfieldController
 
         static MapVehicle KindOf(Vehicle v)
         {
-            string st;
+            string st; var own = OwnVehicles.SpecOf(v); if (own != null) return MapMarkerModel.KindOfSpawn(VehicleLooks.Kind(own)) ?? MapVehicle.Car;      // also one that no spawner of the map made
             if (spawnTypeOf.TryGetValue(v, out st)) { var k = MapMarkerModel.KindOfSpawn(st); if (k.HasValue) return k.Value; }
             var names = new List<string>();
             for (var t = v.GetType(); t != null && t != typeof(Vehicle); t = t.BaseType) names.Add(t.Name);

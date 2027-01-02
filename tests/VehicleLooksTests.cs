@@ -1,0 +1,35 @@
+// How our own vehicles show in lists, on the map and above them (VehicleLooks.cs), and that every one of our guns and vehicles has its picture.
+using System;
+using System.IO;
+using System.Linq;
+using RavenfieldController;
+
+static class VehicleLooksTests
+{
+    static int n, failed;
+    static void check(string what, bool ok) { n++; if (!ok) { failed++; Console.WriteLine("FAIL: " + what); } }
+    static bool Png(string file, int w, int h)
+    {
+        if (!File.Exists(file)) return false; var b = File.ReadAllBytes(file);
+        return b.Length > 24 && b[1] == 'P' && b[2] == 'N' && (b[18] << 8 | b[19]) == w && (b[22] << 8 | b[23]) == h;
+    }
+    public static int Run(string src)
+    {
+        string assets = Path.Combine(src, "../../assets/"); var kinds = "Tank Apc JeepMachineGun Jeep TransportHelicopter AttackHelicopter Quad".Split(' ');
+        foreach (var s in VehicleSpec.All)
+        {
+            check(s.Id + " has its picture", Png(assets + "art/vehicles/" + s.Id + ".png", 768, 512) && VehicleLooks.Picture(s) == "art.vehicles." + s.Id + ".png");
+            check(s.Id + "'s icon is there", File.Exists(assets + "icons/tactical/" + VehicleLooks.Icon(s) + ".png"));
+            check(s.Id + " has a shape on the map", MapMarkerModel.KindOfSpawn(VehicleLooks.Kind(s)) != null);
+        }
+        foreach (var g in GunSpec.All) check(g.Id + " has its picture", Png(assets + "art/guns/" + g.Id + ".png", 768, 384));
+        foreach (var g in GrenadeSpec.All) check(g.Name + " has its picture", Png(assets + "art/" + g.Piece + ".png", 768, 384));
+        foreach (var yours in new[] { true, false }) foreach (var k in kinds) foreach (var s in VehicleLooks.For(k, yours, true))
+            check(s.Id + " counts as what it stands in for", VehicleLooks.Kind(s) == k);
+        check("no side gets the other's", !kinds.SelectMany(k => VehicleLooks.For(k, true, true)).Intersect(kinds.SelectMany(k => VehicleLooks.For(k, false, true))).Any());
+        check("snowmobiles only in the snow", VehicleLooks.For("Quad", true, false).Length == 0 && VehicleLooks.For("Quad", true, true)[0] == VehicleSpec.Titan && VehicleLooks.For("Quad", false, true)[0] == VehicleSpec.A1);
+        check("no transport helicopter of the enemy's yet, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Length == 0 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
+        check("finer icons", VehicleLooks.Icon(VehicleSpec.Bradley) == "vehicle-ifv" && VehicleLooks.Icon(VehicleSpec.M113) == "vehicle-apc" && VehicleLooks.Icon(VehicleSpec.Ural) == "vehicle-transport-truck" && VehicleLooks.Icon(VehicleSpec.Jeep) == "vehicle-jeep" && VehicleLooks.Icon(VehicleSpec.JeepGun) == "vehicle-armed-jeep");
+        Console.WriteLine("vehicle looks: " + (n - failed) + "/" + n); return failed;
+    }
+}

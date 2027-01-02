@@ -50,11 +50,7 @@ namespace RavenfieldController
             return v.transform.position;
         }
 
-        static string VehicleName(Vehicle v)
-        {
-            string n = v.gameObject.name.Replace("(Clone)", "").Trim();
-            return n.Length > 18 ? n.Substring(0, 18) : n;
-        }
+        static string VehicleName(Vehicle v) { return Tactical.VehicleName(v); }
 
         static void Prune()
         {
@@ -385,7 +381,7 @@ namespace RavenfieldController
                 bool armed = false;
                 for (int i = 0; i < v.seats.Count; i++)
                     if ((i == 0 || cat == VehCategory.Light) && v.seats[i] != null && v.seats[i].HasAnyMountedWeapons()) armed = true;
-                k.Art = TacticalArt.VehicleArt(cat, armed, VehicleCatalog.MadeForOf(v), MapMarkers.SpawnTypeOf(v));
+                var own = OwnVehicles.SpecOf(v); k.Art = own != null ? VehicleLooks.Icon(own) : TacticalArt.VehicleArt(cat, armed, VehicleCatalog.MadeForOf(v), MapMarkers.SpawnTypeOf(v));
                 float y = VehicleCenter(v).y, top = y + 1f;
                 foreach (var c in v.GetComponentsInChildren<Collider>())
                     if (c.enabled && !c.isTrigger && c.GetComponentInParent<Actor>() == null) top = Mathf.Max(top, c.bounds.max.y);

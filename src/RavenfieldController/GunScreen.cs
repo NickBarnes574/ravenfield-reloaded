@@ -102,10 +102,12 @@ namespace RavenfieldController
 
         // A side view of the whole gun for the lists, on nothing. Kept until the build changes.
         static readonly System.Collections.Generic.Dictionary<string, Sprite> pictures = new System.Collections.Generic.Dictionary<string, Sprite>(); static readonly System.Collections.Generic.Dictionary<string, string> pictured = new System.Collections.Generic.Dictionary<string, string>();
+        // The same view as a finished picture of the usual build (tools/pictures), for the menus, where there is no stage.
+        internal static Sprite Ready(string gun) { var t = Glyphs.Resource("art.guns." + gun + ".png"); return t != null ? Kit.Sprite(t) : null; }
         public static Sprite Picture(GunBuild b)
         {
             string s = b.Gun.Id + ":" + b; Sprite picture; pictures.TryGetValue(b.Gun.Id, out picture); string of; if (picture != null && pictured.TryGetValue(b.Gun.Id, out of) && of == s) return picture;
-            if (!MatchPreviewRig.Usable) return picture;
+            if (!MatchPreviewRig.Usable) return picture != null ? picture : Ready(b.Gun.Id);
             const int W = 768, H = 384; Ensure();
             bool was = cam.enabled; string before = shown; var kept = shownBuild; bool keptOpen = shownOpen; var target = cam.targetTexture; var pos = cam.transform.localPosition; var rot = cam.transform.localRotation; var back = cam.backgroundColor;
             var tmp = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var active = RenderTexture.active;
