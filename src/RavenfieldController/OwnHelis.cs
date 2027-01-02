@@ -56,8 +56,9 @@ namespace RavenfieldController
             foreach (var x in v.seats.Skip(h.Crew.Length)) { foreach (var w in x.weapons) if (w != null) UnityEngine.Object.DestroyImmediate(w.gameObject); x.weapons = new MountedWeapon[0]; }      // the gun of a seat we don't have
             var riding = v.seats[3].type; v.seats = v.seats.Take(h.Crew.Length).ToList(); Eye(v.seats[0], at(h.PilotEye)); int second = s.SeatOf(h.SecondPilot); if (second > 0) Eye(v.seats[second], at(h.SecondEye)); var display = root.Find("Pilot HUD"); if (display != null) display.gameObject.SetActive(false);
             foreach (var g in h.DoorGuns) near.Add(DoorGun(s, v, g, at));
+            if (h.Attack) Attacks(s, v, attack, at);      // while the game's door guns are still there: the fixed guns are made from one
             for (int i = 1; i <= 2 && i < v.seats.Count; i++) if (!h.DoorGuns.Any(g => g.Who == h.Crew[i])) { var x = v.seats[i]; foreach (var m in x.GetComponents<MonoBehaviour>()) if (m != null && !(m is Seat)) UnityEngine.Object.DestroyImmediate(m); var mount = x.weapons[0].transform; x.weapons = new MountedWeapon[0]; x.type = riding; x.handTargetL = x.handTargetR = null; if (x.camera != null && h.Crew[i] == h.SecondPilot) x.camera.transform.SetParent(root, true); else x.camera = null; UnityEngine.Object.DestroyImmediate(mount.gameObject); }      // no gun in that door
-            if (h.Attack) Attacks(s, v, attack, at); if (h.NoseGun != null) NoseGun(s, v, attack, at, body, near);
+            if (h.NoseGun != null) NoseGun(s, v, attack, at, body, near); Unled(go);
 
             var lod = go.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.085f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) }); lod.localReferencePoint = new Vector3(0f, 0f, -3f); lod.size = s.Long;      // the far one from about 150 m
 
@@ -68,6 +69,9 @@ namespace RavenfieldController
             go.AddComponent<OwnHelicopter>().Id = s.Id;
             Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
         }
+
+        // A door gun's camera goes between two places on its gun. Where that gun is gone and the camera stayed for the second pilot, it would fail in every frame: it stays where Eye put it.
+        static void Unled(GameObject go) { foreach (var a in go.GetComponentsInChildren<AimTransform>(true)) if (a.idleTransform == null || a.aimTransform == null) UnityEngine.Object.DestroyImmediate(a); }
 
         // What it stands on: a lying capsule of its own weight, held by a joint. Wheels or skids.
         static void Leg(Transform t, float[] gear, int i, float under)
@@ -116,7 +120,7 @@ namespace RavenfieldController
         // A door gun's weapon without what turns it: the same numbers, sound and flash, pointing ahead.
         static MountedWeapon FixedGun(Helicopter v, HeliSpec h, Func<P3, Vector3> at)
         {
-            var from = v.seats[1].weapons[0] as MountedStabilizedTurret; var go = UnityEngine.Object.Instantiate(from.gameObject, v.transform); go.name = "Fixed Guns"; go.transform.localRotation = Quaternion.identity; foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) UnityEngine.Object.DestroyImmediate(r); foreach (var x in go.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject); foreach (var x in go.GetComponentsInChildren<Seat>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject);
+            var from = v.seats[1].weapons[0] as MountedStabilizedTurret; var go = UnityEngine.Object.Instantiate(from.gameObject, v.transform); go.name = "Fixed Guns"; go.transform.localRotation = Quaternion.identity; foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) UnityEngine.Object.DestroyImmediate(r); foreach (var x in go.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject); foreach (var x in go.GetComponentsInChildren<Seat>(true)) UnityEngine.Object.DestroyImmediate(x.gameObject); foreach (var x in go.GetComponentsInChildren<SpinWhenHoldingFire>(true)) UnityEngine.Object.DestroyImmediate(x);      // it asks the turret, which goes
             var turret = go.GetComponent<MountedStabilizedTurret>(); var w = go.AddComponent<MountedWeapon>(); for (var t = typeof(MountedWeapon); t != null && typeof(Weapon).IsAssignableFrom(t); t = t.BaseType) foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) if (!f.IsInitOnly && (f.IsPublic || f.GetCustomAttributes(typeof(SerializeField), true).Length > 0)) f.SetValue(w, f.GetValue(turret));
             UnityEngine.Object.DestroyImmediate(turret); w.aimCamera = null; w.overrideCamera = null; w.displayName = "MINIGUNS"; Muzzles(w, h.FixedGuns, at); return w;
         }
