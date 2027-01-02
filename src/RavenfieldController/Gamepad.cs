@@ -16,6 +16,7 @@ namespace RavenfieldController
 
         public Vector2 LeftStick, RightStick;
         public float LeftTrigger, RightTrigger;
+        public bool ShareHeld { get; private set; }   // only the picture button (ShareButton.cs), so not a Btn: it never counts as a game press
 
         readonly bool[] cur = new bool[(int)Btn.Count];
         readonly bool[] prev = new bool[(int)Btn.Count];
@@ -63,7 +64,7 @@ namespace RavenfieldController
         {
             Array.Copy(cur, prev, cur.Length);
             ltWas = ltOn; rtWas = rtOn;
-            Interrupted = false;
+            Interrupted = false; ShareHeld = false;
             Array.Copy(raw, rawPrev, raw.Length); Array.Clear(raw, 0, raw.Length);
             if (!Available) { Array.Clear(cur, 0, cur.Length); return; }
 
@@ -89,6 +90,8 @@ namespace RavenfieldController
                 cur[b] = raw[b] = SDL.SDL_GameControllerGetButton(pad, b) != 0;
                 if (consumed[b]) { if (!cur[b]) consumed[b] = false; cur[b] = false; }
             }
+
+            ShareHeld = SDL.SDL_GameControllerGetButton(pad, 15) != 0;   // SDL's MISC1
 
             LeftStick = Stick(Axis(0), Axis(1));
             RightStick = Stick(Axis(2), Axis(3));

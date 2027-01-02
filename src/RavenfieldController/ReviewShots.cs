@@ -1,5 +1,5 @@
-// UX-03a visual review aid (0.77.0, developer). F10 saves a screenshot of what is on screen; in the F9 component
-// gallery it walks every gallery page and saves one each. Files go to BepInEx/ux03a-shots/<version>/<width>x<height>/
+// UX-03a visual review aid (0.77.0, developer). F6 or the controller's Share button saves what is on screen
+// as a reference picture (RefPictures.cs); in the F9 component gallery F6 walks every gallery page. Those and the capture tours go to BepInEx/ux03a-shots/<version>/<width>x<height>/
 // so before/after sets and resolutions never overwrite each other, and Claude reads them straight from the laptop.
 // Read-only: it never changes settings or game state. Debug.ReviewShots turns it off.
 using System;
@@ -25,10 +25,11 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Debug", "ReviewShots", true, "Developer (UX-03a visual review): the review key saves a screenshot of the screen (in the F9 gallery: every gallery page) to BepInEx/ux03a-shots/<version>/<width>x<height>/. Read-only; turn off after the review.");
+            on = c.Bind("Debug", "ReviewShots", true, "Developer (UX-03a visual review): the review key and the controller's Share button save a picture of the screen to BepInEx/reference-pictures/<version>/; the first start of another build deletes the older ones. In the F9 gallery the key saves every gallery page to BepInEx/ux03a-shots/. Read-only.");
             // F6: Ravenfield itself uses F7-F11 in a match (F10 toggles its AI debug overlay, F9 the orders debug, F11 FPS).
             key = c.Bind("Debug", "ReviewShotKey", KeyCode.F6, "Key for Debug.ReviewShots. Avoid F7-F11: the game uses them in a match.");
             if (key.Value == KeyCode.F10) key.Value = KeyCode.F6;   // 0.77.0-0.77.4.2 default collided with the game's F10 debug overlay
+            RefPictures.Clean();
         }
 
         // BepInEx/ux03a-shots/<version>/<width>x<height>/ (created on demand).
@@ -59,14 +60,21 @@ namespace RavenfieldController
                 string n = DateTime.Now.ToString("HHmmss") + "-" + (++seq).ToString("000") + "-" + Safe(name);
                 if (n.Length > 120) n = n.Substring(0, 120);
                 string path = Path.Combine(Dir(), n + ".png");
-                var sc = Type.GetType("UnityEngine.ScreenCapture, UnityEngine.ScreenCaptureModule");
-                var m = sc?.GetMethod("CaptureScreenshot", new[] { typeof(string) });
-                if (m == null) { Plugin.Log.LogWarning("Review shot: ScreenCapture not available"); return null; }
-                m.Invoke(null, new object[] { path });
+                if (!Save(path)) return null;
                 Plugin.Log.LogInfo("[ReviewShots] " + path);
                 return path;
             }
             catch (Exception e) { Plugin.Log.LogWarning("Review shot: " + e.Message); return null; }
+        }
+
+        // Unity writes the frame being drawn now to path, at the end of this frame.
+        public static bool Save(string path)
+        {
+            var sc = Type.GetType("UnityEngine.ScreenCapture, UnityEngine.ScreenCaptureModule");
+            var m = sc?.GetMethod("CaptureScreenshot", new[] { typeof(string) });
+            if (m == null) { Plugin.Log.LogWarning("Review shot: ScreenCapture not available"); return false; }
+            m.Invoke(null, new object[] { path });
+            return true;
         }
 
         // A capture sequence: each step puts the screen in a state, waits for it to settle (layout, fade-in), saves it.
@@ -127,12 +135,14 @@ namespace RavenfieldController
                 Apply();
                 return;
             }
+            RefPictures.Tick();
+            if (ShareButton.Tick(Plugin.Pad.ShareHeld)) { RefPictures.Take(ScreenName()); return; }
             if (UiInput.Typing || !Input.GetKeyDown(key.Value)) return;
             bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             if (ctrl && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && GameManager.instance != null && GameManager.instance.ingame && VehicleBrowser.Instance.IsOpen) { VehicleAudit.LimitTest(); return; }   // explicit test action: spawns
             if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { if (GameManager.instance != null && GameManager.instance.ingame && LoadoutUi.IsOpen()) DeployTour.TryStart(); else if (GameManager.instance != null && GameManager.instance.ingame && VehicleBrowser.Instance.IsOpen) { VehicleAudit.DumpMatch(); VehicleAudit.TryStartSpawner(); } else if (GameManager.instance != null && GameManager.instance.ingame) { VehicleAudit.DumpMatch(); GameplayTour.TryStart(); } else if (TeamEditor.Instance.IsOpen) VehicleAudit.TryStart(); else CaptureTour.TryStart(); return; }
             if (ComponentGallery.Instance.IsOpen) { Run(ComponentGallery.Instance.ShotPlan()); return; }
-            if (Capture(ScreenName()) != null) toastNext = "SAVED REVIEW SHOT";   // next frame, so the toast isn't in the picture
+            RefPictures.Take(ScreenName());   // the same as the controller's Share button
         }
     }
 }
