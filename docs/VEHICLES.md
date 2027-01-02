@@ -1,6 +1,6 @@
 # Our own vehicles
 
-Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day), then the Willys jeep for yours, then the trucks: the LMTV for your side and the Ural-4320 for the enemy's, then the first troop carriers on tracks, the M2 Bradley and the BMP-2. This page is also the recipe for the next ones.
+Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day), then the Willys jeep for yours, then the trucks: the LMTV for your side and the Ural-4320 for the enemy's, then the first troop carriers on tracks, the M2 Bradley and the BMP-2, and the two light ones, the M113 for your side and the MT-LB for the enemy's. This page is also the recipe for the next ones.
 
 **Status: Implemented, Built, Automated-test verified (rules, model file). UNTESTED IN GAME.**
 
@@ -11,6 +11,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `VehicleCars.cs` | pure: what cars have and tanks don't (wheels, fuel, thin metal, seats), and the numbers of each car |
 | `OwnCars.cs` | the same for cars as `OwnVehicles.cs` for tanks, on the game's jeep. `OwnCar`, on each of them: wheels, glass, fire, wreck. What tanks and cars share (repairs, fire, messages) is `OwnParts` in `OwnVehicles.cs` |
 | `VehicleCarriers.cs` | pure: what the troop carriers and every small turret have (`VehicleGun`, `VehicleMissile`), and the numbers of the Bradley and the BMP-2 |
+| `VehicleTroops.cs` | pure: the numbers of the M113 and the MT-LB, and helpers for walls and benches |
 | `SmallTurrets.cs` | `OwnVehicles.SmallTurret`: a small turret with a fast gun and maybe a missile, for any of our vehicles. The carriers' seats and tracks |
 | `VehicleOutline.cs` | the small drawing beside the vehicle panel, and the line that says what holds you up |
 | `assets/weapons/abrams.bin` | the model. `expabrams.py` from `abramsgame.py` and `abrams.py` (project files, docs/vehicles/source), then `fixfaces.py` |
@@ -18,8 +19,9 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/humvee.bin`, `uaz.bin` | `expcar.py humvee` or `uaz` on `car.py`, same folder, then `fixcar.py` |
 | `assets/weapons/jeep.bin`, `jeepgun.bin` | the Willys jeep without and with a gun. `expjeep.py` from `jeep.py` on `car.py`, same folder, then `fixcar.py` |
 | `assets/weapons/bradley.bin`, `bmp2.bin` | `expifv.py bradley` or `bmp2` from `bradley.py`, `bmp2.py` on `run.py`, same folder, then `fixfaces.py` |
+| `assets/weapons/m113.bin`, `mtlb.bin` | `expap.py m113` or `mtlb` from `m113.py`, `mtlb.py` on `carrier.py`, same folder, then `fixap.py` |
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural` (`vehicle-<Id>` for the next ones) |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural` (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
@@ -31,7 +33,7 @@ The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on you
 
 The LMTV has no place of its own either: no army's list has a truck. It brings your squad when it is driven in and is too big for one car (one truck instead of two cars), you can call one from the vehicle spawner (LMTV, among the light vehicles), and a map can ask for `OwnVehicles.Named("lmtv")`.
 
-The Bradley (your side) and the BMP-2 (the enemy's) take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
+The Bradley or the M113 (your side) and the BMP-2 or the MT-LB (the enemy's), picked at random each time, take the place of the game's armored carrier (MUDSKIPPER, `Apc`) in the same way, also in convoys, vehicle support and when your squad drives in. More carriers for a side go into the same line of `OwnVehicles.For`: `OneOf(a, b)` picks one of them each time.
 
 ## What a hit does
 
@@ -71,6 +73,11 @@ Made from the game's armored carrier, so they swim, throw smoke and carry a driv
 - **Bradley:** stops a .50. Its ammunition burns and the gun falls silent, the crew lives.
 - The ramp or the doors open for four seconds when somebody in the back gets in or out while it stands.
 
+**The M113 and the MT-LB** (looks approved by Nick, 2 Jan 2027, the plates around the M113's gun included). Driver, gunner and eight men on two benches each. Both have thin sides like the BMP-2, and neither carries shells that could blow it up.
+
+- **M113:** 1,700 health. No gun of its own: the M2 on the roof is the second seat, and its ring turns with it, plates included (`Cupola`). The plates stop a .50 from the front; from behind the man is open. Its fuel is in two armored boxes outside beside the ramp, so it burns away from the men.
+- **MT-LB:** 1,500 health. The driver has the small turret with a PKT (250 rounds, 700 a minute), which does nothing to armor. Two big windows: the left one leads to the driver, the right one to the gunner. They stay when the driver looks out (`GlassStays`). Its fuel lies under and beside the men at the back, so a .50 there lights it where they sit.
+
 ## Cars
 
 The Humvee (five people, M2 in a ring with plates) and the UAZ (three people, DShK on a post, no roof). All numbers are our choices.
@@ -106,6 +113,8 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 - `MainGun`: with a `Blast` it fires small shells, without one plain bullets (`Shots`, `Hard` for a heavy machine gun). `Missile = null` for none. Pieces of a turret: `turret`, `mantlet`, `barrel`, `far_turret`, `far_barrel`, and `launcher`, `far_launcher` (zero on `Missile.At`).
 - On a car: `OwnVehicles.SmallTurret(spec, vehicle, seat, at, near, far)` copies the turret over from the game's carrier. Uses `Ring`, `Trunnion`, `MuzzleZ`, `Sight`, `Up`, `Down`, `TurnSpeed`, `Aside`. No vehicle does this yet.
 
+- `Cupola = true`: the roof gun's ring is a piece `turret` (and `far_turret`), zero at `Ring`; boxes on `Turret` turn with it. `HatchOpens` says how the driver's hatch swings. `GlassStays`: the windows are not in that hatch. `DriverWindows`: the first so many windows are the driver's, the others the gunner's.
+
 ## A new car
 
 1. Model: same space, zero midway between front and rear axle (any place will do for more than two, `Axles` has the numbers). Pieces: `hull` (doors, seats and steering wheel in it), `grilles`, `grilles_burnt`, `glass0`, `glass1` (left, right; the trucks have three: front, left, right) and broken `glass0x`, `glass1x`, `wheelL`, `wheelR`, `hubL`, `hubR` (zero in the hub, outer side away from the car), `far_hull` with the wheels in it. If there are any: `turret` (turns with the gun: y from the ground, x and z from `Ring`), `port` (glass in it), `far_turret`, `spare`, `cover` and `far_cover` (canvas, with `Cover = true`; its boxes are called `cover ...`), and others by name in `Extras`. Under 20,000 triangles near, 1,000 far.
@@ -130,6 +139,7 @@ A car without a gun is used by the Willys. More than two axles (Ural), more seat
 - Every part in the lab's list, the messages, the drawing and its line, the repaired track.
 - The lid of the driver's hatch and his head, the lying track on a slope, the wreck.
 - The troop carriers: they stand level on six springs, turn on the spot, swim; the fast gun's sound keeps its pace; the launcher swings up beside the turret and the missile leaves it cleanly; six soldiers sit on their benches and get out behind it; soldiers use the missile on tanks; the thrown turret of the BMP-2; you can change to the missile and back with the controller.
+- The M113: the man at the M2 stands in the turning ring and his plates turn with him, driving without a gun, the ramp reaches the ground. The MT-LB: what the driver sees over the PKT, its sound (a loop of the tank's machine gun), the turret right of the middle. Both: eight men on the benches inside the walls, and the lab's .50 through the side hits the man, the fuel and the engine.
 - Frame time with three of them in sight.
 - Cars: they stand on their wheels (the lab says 0.73 m), steer, don't tip over; hands on the steering wheel; nobody sticks through roof, doors or the steering wheel; the gunner's feet on the deck, his view over the gun and through the thick glass; clear glass from inside; a missing wheel sinks that corner; the soldiers drive on with three wheels.
 - The Willys: its wheels stand 1.25 m apart and the game's 1.9 m, so watch whether it leans or tips over in turns (the lab says how far); four people in the plain one, the two in the back with their knees clear of the front seats; the M2 clears the folded windshield.

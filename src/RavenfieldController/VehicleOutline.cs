@@ -42,10 +42,16 @@ namespace RavenfieldController
         // A car: its wheels in place of the tracks, a seat for everybody, the tanks for its fuel, and a turret only as big as the gunner's place.
         static void Shape(VehicleSpec s)
         {
-            bool car = s.Car, gun = s.RoofGunMount != null, riders = car || s.Carrier; Active(oTrackL.gameObject, !car); Active(oTrackR.gameObject, !car); Active(outlineTurret.gameObject, !car || gun); At(oHull, 0f, 0f, car ? s.Wide - .5f : 2.1f, car ? s.Long : s.Carrier ? s.Long : 7.6f); At(oEngine, 0f, -2.85f, car ? 1f : 1.8f, car ? 1f : 1.3f); At(oTurret, 0f, car ? 0f : -.1f, car ? .9f : 2.5f, car ? .9f : 2.5f); At(oGun, 0f, car ? 1f : 2.7f, car ? .2f : .34f, car ? 1.2f : 3.4f);
+            bool car = s.Car, gun = s.RoofGunMount != null, riders = car || s.Carrier; Active(oTrackL.gameObject, !car); Active(oTrackR.gameObject, !car); Active(outlineTurret.gameObject, !car || gun); At(oHull, 0f, 0f, car ? s.Wide - .5f : 2.1f, car ? s.Long : s.Carrier ? s.Long : 7.6f); At(oEngine, 0f, -2.85f, car || s.Carrier ? 1f : 1.8f, car ? 1f : 1.3f); At(oTurret, 0f, car ? 0f : -.1f, car ? .9f : 2.5f, car ? .9f : 2.5f); At(oGun, 0f, car ? 1f : 2.7f, car ? .2f : .34f, car ? 1.2f : 3.4f);
             for (int i = 0; i < oWheels.Length; i++) { bool on = car && i < s.Axles.Length * 2; Active(oWheels[i].gameObject, on); if (on) { var p = s.WheelAt(i); At(oWheels[i], p.X, p.Z, .4f, s.WheelR * 2f); } }
             for (int i = 0; i < oSeats.Length; i++) { bool on = riders && i + 1 < s.Seats.Length; Active(oSeats[i].gameObject, on); if (on) At(oSeats[i], s.Seats[i + 1].X, s.Seats[i + 1].Z, .6f, .6f); }
-            if (s.Carrier) { At(oTurret, 0f, 0f, 1.8f, 1.8f); At(oGun, 0f, s.MainGun != null ? (s.MuzzleZ - s.Ring.Z) / 2f + .4f : 0f, .28f, s.MainGun != null ? s.MuzzleZ - s.Ring.Z - .8f : .28f); }
+            if (s.Carrier)      // as wide as its own tracks and turret, so that a small one hides nobody
+            {
+                float w = .9f; foreach (var b in s.Boxes) if (b.On == VehicleOn.Turret && !b.Pass) w = Mathf.Max(w, b.X1 - b.X0); w = Mathf.Min(w, 1.8f); float tip = s.MuzzleZ - s.Ring.Z, from = w / 2f - .1f, mid = (s.SprocketZ + s.IdlerZ) / 2f, l = Mathf.Abs(s.SprocketZ - s.IdlerZ) + s.IdlerR * 2f;
+                At(oTurret, 0f, 0f, w, w); At(oGun, 0f, s.MainGun != null ? (tip + from) / 2f : 0f, .28f, s.MainGun != null ? tip - from : .28f);
+                At(oHull, 0f, 0f, Mathf.Min(2.1f, s.TrackIn * 2f), s.Long); At(oTrackL, -s.TrackX, mid, s.TrackW + .1f, l); At(oTrackR, s.TrackX, mid, s.TrackW + .1f, l);
+            }
+            else { At(oTrackL, -1.45f, 0f, .62f, 7.2f); At(oTrackR, 1.45f, 0f, .62f, 7.2f); }
             int n = 0; if (riders) foreach (var z in s.Zones) if (z.Part == VehiclePart.Fuel && n < oFuel.Length) At(oFuel[n++], (z.X0 + z.X1) / 2f, (z.Z0 + z.Z1) / 2f, z.X1 - z.X0, z.Z1 - z.Z0); for (int i = 0; i < oFuel.Length; i++) Active(oFuel[i].gameObject, i < n);
         }
         // Everybody who is in it; the places nobody sits in are not drawn darker.

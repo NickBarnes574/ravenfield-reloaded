@@ -92,8 +92,8 @@ namespace RavenfieldController
             d = d.Unit; bool onTurret = p.Y > TurretY; var tp = p.Unturned(yaw, Ring.Z, false, Ring.X); var td = d.Unturned(yaw, Ring.Z, true); var h = new VehicleHit { Side = SideOf(onTurret ? td : d), Window = -1 }; h.Times = Armor(h.Side); if (!onTurret && h.Side == VehicleSide.Front && p.Y < LowFrontY && p.Z > LowFrontZ) h.Times = 1f;
             if (k == VehicleShot.Bullet || k == VehicleShot.Heavy)      // the armor stops them, except where there is none
             {
-                if (open) { if (Passes(p, d, Head) <= HeadR) h.Parts.Add(VehiclePart.Driver); }
-                else for (int i = 0; i < Windows.Length; i++) if (Through(Windows[i], p, d)) { h.Window = i; h.Parts.Add(VehiclePart.Window); break; }
+                if (open && Passes(p, d, Head) <= HeadR) h.Parts.Add(VehiclePart.Driver);
+                else if (!open || GlassStays) for (int i = 0; i < Windows.Length; i++) if (Through(Windows[i], p, d)) { h.Window = i; h.Parts.Add(VehiclePart.Window); break; }
                 if (ThinSides && k == VehicleShot.Heavy) { bool thin = !onTurret && (h.Side == VehicleSide.Side || h.Side == VehicleSide.Back) && !OnTrack(p); h.Times = thin ? 1f : 0f; if (thin && h.Parts.Count == 0) Inside(h, p, d, tp, td, 3f, 1, true); }      // through the side of a light one, and into the first thing behind it
                 return h;
             }
@@ -193,7 +193,7 @@ namespace RavenfieldController
             TurretY = 1.46f, TrackTop = .7f, TrackIn = 1.05f, LowFrontY = .94f, LowFrontZ = 2.5f, Zones = T72Zones(), Boxes = T72Boxes(), Wide = 3.59f, Long = 7.1f, Smoke = new P3(0f, 1.45f, -2.5f), AmmoFire = new P3(0f, 1.5f, .33f),
             Windows = new[] { new VehicleWindow(new P3(0f, 1.397f, 2.3f), new P3(0f, 0f, 1f)) }, WindowW = .36f,
         };
-        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural }); } }      // not a field: the cars' file may be set up after this one
+        static VehicleSpec[] all; public static VehicleSpec[] All { get { return all ?? (all = new[] { Abrams, T72, Bradley, Bmp2, M113, Mtlb, Humvee, Uaz, Jeep, JeepGun, Lmtv, Ural }); } }      // not a field: the cars' file may be set up after this one
         public static VehicleSpec Of(string id) { foreach (var s in All) if (s.Id == id) return s; return null; }
     }
 
@@ -229,7 +229,7 @@ namespace RavenfieldController
                 case VehiclePart.Engine: if (!Engine) { Engine = true; return "Engine hit"; } if (Fire) return null; Fire = true; return "Engine on fire";
                 case VehiclePart.Gun: if (Gun) return null; Gun = true; return "Main gun broken";
                 case VehiclePart.Ammo: if (Ammo) return null; Ammo = true; return "Ammunition burning";
-                case VehiclePart.Window: if (window < 0) return null; if (!Glass[window]) { Glass[window] = true; return "Window broken"; } return Do(VehiclePart.Driver, now, -1);
+                case VehiclePart.Window: if (window < 0) return null; if (!Glass[window]) { Glass[window] = true; return "Window broken"; } return Do(window < Spec.DriverWindows ? VehiclePart.Driver : VehiclePart.Gunner, now, -1);
                 case VehiclePart.Driver: if (Men < 1 || now < DriverAt) return null; DriverAt = now + Swap; return Lose("Driver");
                 case VehiclePart.Gunner: if (Men < 2 || now < GunnerAt) return null; GunnerAt = now + Swap; return Lose("Gunner");
                 case VehiclePart.Commander: return Men < 3 ? null : Lose("Commander");
@@ -264,7 +264,7 @@ namespace RavenfieldController
             if (Men > 0 && now < DriverAt) return "New driver in " + Seconds(DriverAt - now);
             if (Men > 1 && now < GunnerAt) return "New gunner in " + Seconds(GunnerAt - now);
             var n = Next; if (n != VehiclePart.None) { string what = n == VehiclePart.Wheel0 ? "Wheel off" : n == VehiclePart.Engine ? "Engine" : n == VehiclePart.Gun ? "Main gun" : "Track"; return what + (stands ? ", repair " + Left(RepairSeconds) : ", stop to repair"); }
-            return Ammo ? "No ammunition left" : Men == 1 ? "Nobody left to fire the gun" : "";
+            return Ammo ? "No ammunition left" : Men == 1 && !(Spec.Carrier && Spec.MainGun == null) ? "Nobody left to fire the gun" : "";
         }
         string Left(float of) { return Seconds(of - Work); }
         static string Seconds(float s) { return Math.Max(1, (int)Math.Ceiling(s)) + " s"; }
