@@ -13,6 +13,7 @@ static class PilotLooksTests
     public static int Run()
     {
         True(PilotLooks.Of("huey") == PilotLook.Bare && PilotLooks.Of("littlebird") == PilotLook.Open && PilotLooks.Of("blackhawk") == PilotLook.Open && PilotLooks.Of("cobra") == PilotLook.Cobra && PilotLooks.Of("mi24") == PilotLook.Hind && PilotLooks.Of("apache") == PilotLook.Cobra && PilotLooks.Of(null) == PilotLook.Full, "each its own");
+        True(PilotLooks.Ink("littlebird") == PilotLooks.Pale && PilotLooks.Ink("huey") == null && PilotLooks.Ink("blackhawk") == null, "the Little Bird in the Huey sight's color");
         foreach (var s in VehicleSpec.All) if (s.Heli != null) { var k = PilotLooks.Of(s.Id); True(k != PilotLook.Full, s.Id + " has a look"); True(PilotLooks.OnGlass(k) == (s.Heli.HudGlass != null), s.Id + " has its glass"); True((k == PilotLook.Bare) == (s.Heli.SightR > 0f), s.Id + " has its sight"); }
         // The glass is before the eye, and the line one degree down, where the guns point, goes through it.
         foreach (var s in VehicleSpec.All) if (s.Heli != null && s.Heli.HudGlass != null)

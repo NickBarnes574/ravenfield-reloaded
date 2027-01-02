@@ -186,7 +186,7 @@ namespace RavenfieldController
         static Vector2 Units(Vector3 screen) { return new Vector2(screen.x - Screen.width / 2f, screen.y - Screen.height / 2f) / ScopeGraphic.Radius; }
         static void LookStep()
         {
-            var spec = SeatZoom.Spec(seat); var h = spec != null ? spec.Heli : null; p.Look = PilotLooks.Of(spec != null ? spec.Id : null); p.Sighted = PilotAim > 0.5f; p.Lit = 0f; p.Mil = ScopeModel.Mil(cam.fieldOfView); p.AimShown = false; p.Glass = null;
+            var spec = SeatZoom.Spec(seat); var h = spec != null ? spec.Heli : null; p.Look = PilotLooks.Of(spec != null ? spec.Id : null); p.Ink = PilotLooks.Ink(spec != null ? spec.Id : null); p.Sighted = PilotAim > 0.5f; p.Lit = 0f; p.Mil = ScopeModel.Mil(cam.fieldOfView); p.AimShown = false; p.Glass = null;
             if (PilotLooks.OnGlass(p.Look) && h.HudGlass != null)
             {
                 // The corners of the glass where the eye sees them. One of them behind it: he looks elsewhere.
