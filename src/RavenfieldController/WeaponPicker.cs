@@ -173,7 +173,7 @@ namespace RavenfieldController
 
         static EquipItem Item(Entry e, int order, string team, WeaponSelectionUi w)
         {
-            var it = new EquipItem { Name = e.name, Shown = GunKit.Called(e.name), Pack = SourceName(e), Order = order, Ref = e };
+            var it = new EquipItem { Name = e.name, Shown = GunKit.Called(e.name), Pack = SourceName(e), Order = order, Ref = e }; if (it.Pack == "Vanilla" && it.Shown != it.Name) it.Pack = "Reloaded";      // one of ours in its place
             if (Removed(w, e)) { it.Restricted = true; it.RestrictReason = team.Length > 0 ? "Not allowed for " + team : "Not allowed for this team"; }
             try
             {
@@ -244,9 +244,33 @@ namespace RavenfieldController
             if (Gadgets.Is(e) && Gadgets.Picture(e) != null) return Gadgets.Picture(e);
             if (Grenades.Is(e) && Grenades.Picture != null) return Grenades.Picture;
             var kit = SquadKit.Picture(e); if (kit != null) return kit;
-            if (e.uiSprite != null) return e.uiSprite;
+            if (e.uiSprite != null) return Cut(e.uiSprite);
             var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
-            return w != null ? w.uiSprite : null;
+            return w != null ? Cut(w.uiSprite) : null;
+        }
+
+        // The game draws its weapons in white on a black sheet. Here they lie on panels beside ours, so the black goes: how bright a spot is, is how solid it is. Once per picture.
+        static readonly Dictionary<Sprite, Sprite> cuts = new Dictionary<Sprite, Sprite>(); const int CutWide = 512;
+        static Sprite Cut(Sprite s)
+        {
+            if (s == null) return null; Sprite had; if (cuts.TryGetValue(s, out had) && had != null) return had;
+            var cut = s; RenderTexture rt = null; var active = RenderTexture.active;
+            try
+            {
+                var src = s.texture; var r = s.packed ? s.textureRect : s.rect; float k = Mathf.Min(1f, CutWide / r.width); int w = Mathf.Max(1, Mathf.RoundToInt(r.width * k)), h = Mathf.Max(1, Mathf.RoundToInt(r.height * k));
+                rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32); Graphics.Blit(src, rt, new Vector2(r.width / src.width, r.height / src.height), new Vector2(r.x / src.width, r.y / src.height));
+                var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Reloaded cut " + s.name, wrapMode = TextureWrapMode.Clamp }; RenderTexture.active = rt; t.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                var px = t.GetPixels32();
+                if (PictureCut.OnBlack(px[0].r, px[0].g, px[0].b, px[0].a) && PictureCut.OnBlack(px[w - 1].r, px[w - 1].g, px[w - 1].b, px[w - 1].a) && PictureCut.OnBlack(px[w * h - 1].r, px[w * h - 1].g, px[w * h - 1].b, px[w * h - 1].a))
+                {
+                    for (int i = 0; i < px.Length; i++) PictureCut.Solid(ref px[i].r, ref px[i].g, ref px[i].b, ref px[i].a);
+                    t.SetPixels32(px); t.Apply(false, true); cut = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+                }
+                else UnityEngine.Object.Destroy(t);      // a mod's picture with a ground of its own, or none
+            }
+            catch (Exception ex) { Plugin.Log.LogWarning("[Pictures] " + s.name + " keeps its sheet: " + ex.Message); }
+            finally { RenderTexture.active = active; if (rt != null) RenderTexture.ReleaseTemporary(rt); }
+            return cuts[s] = cut;
         }
 
         internal static Sprite NothingSprite => LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;

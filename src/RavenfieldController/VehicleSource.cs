@@ -110,6 +110,24 @@ namespace RavenfieldController
             return madeFor.TryGetValue(v.gameObject.name.Replace("(Clone)", "").Trim(), out r) && r.Length > 0 ? r : null;
         }
 
+        // ---------- the menus: what stands in for the game's vehicles on our maps (Nick, 1 Jan 2027: only our own maps) ----------
+        // An army still holds the game's vehicle, as its file does. The lists show ours in its place: name, picture and a line that says so.
+        static bool InMenu { get { return GameManager.IsInMainMenu(); } }
+        static bool Yours(int team) { int mine = MatchScreen.Current != null ? MatchScreen.Current.Team ?? 0 : 0; return !SoldierWinter.Enemy(team, mine); }
+        static bool ownMap; static float ownMapAt = -99f;
+        static bool OwnMap { get { if (Time.unscaledTime - ownMapAt > 5f) { ownMapAt = Time.unscaledTime; ownMap = OwnMaps.Any(); } return ownMap; } }
+        public static VehicleSpec[] Ours(VehicleInfo vi, int team) { return InMenu && OwnMap && vi != null ? OwnVehicles.Meets(vi.prefab, Yours(team)) : null; }
+        public static string Called(VehicleInfo vi, int team) { var of = Ours(vi, team); return of != null ? VehicleLooks.Called(of) : vi.name ?? vi.prefab.name; }
+        // Whose picture to ask VehicleArt for.
+        public static GameObject Look(VehicleInfo vi, int team) { var of = Ours(vi, team); return of != null ? VehicleArt.Stand(of[0]) : vi != null ? vi.prefab : null; }
+        public static GameObject Look(EquipItem it) { return it == null ? null : it.Look as GameObject ?? (it.Ref as VehicleInfo)?.prefab; }
+        static void ShowOurs(EquipItem it, VehicleInfo vi, int team, PrefabFacts f)
+        {
+            var of = Ours(vi, team); if (of == null) return; string game = it.Name; bool one = of.Length == 1;
+            it.Name = VehicleLooks.Called(of); it.Look = VehicleArt.Stand(of[0]); it.Pack = f.Source = "Reloaded"; it.Seats = f.Seats = null; it.Health = f.Health = one ? of[0].Health : (float?)null; f.Weapons = null; f.DamagedBy = null;      // the game's numbers say nothing about ours
+            f.OurMaps = one ? of[0].Name : "Any of " + VehicleLooks.Listed(of); f.GameMaps = game; it.CustomFacts = VehicleQuery.Facts(f);
+        }
+
         static bool Official(VehicleInfo vi) => vi.sourceMod == null || vi.sourceMod.isOfficialContent;
 
         public static string Source(VehicleInfo vi) => OwnVehicles.SpecOf(vi.prefab) != null ? "Reloaded" : Official(vi) ? "Official" : (string.IsNullOrEmpty(vi.sourceMod.title) ? "Mod" : vi.sourceMod.title);
@@ -157,7 +175,7 @@ namespace RavenfieldController
             {
                 var si = SlotInfo(team, s);
                 foreach (RarityTier t in RarityTierUtils.AllTiers())
-                    foreach (var v in si.GetVehiclesInTier(t)) l.Add(new PoolEntry(Key(v), v.name ?? "", (int)t));
+                    foreach (var v in si.GetVehiclesInTier(t)) l.Add(new PoolEntry(Key(v), v.prefab != null ? Called(v, team) : v.name ?? "", (int)t));
             }
             catch (Exception ex) { Plugin.Log.LogWarning("[Vehicles] pool: " + ex.Message); }
             return l;
@@ -194,6 +212,7 @@ namespace RavenfieldController
                     Restricted = x.Locked, RestrictReason = x.Locked ? "Locked: unlock it in the game first" : "",
                     Ref = vi, Key = key, CustomFacts = VehicleQuery.Facts(f), Seats = f.Seats, Health = f.Health,
                 });
+                ShowOurs(items[items.Count - 1], vi, team, f);
             }
             // 0.85.0.97 shots: three different "M1 Abrams" rows from one pack looked identical; name the variant.
             foreach (var g in items.GroupBy(i => i.Name).Where(g => g.Count() > 1))
@@ -222,6 +241,7 @@ namespace RavenfieldController
                     Restricted = why != null, RestrictReason = why ?? "",
                     Ref = vi, Key = key, CustomFacts = VehicleQuery.Facts(f), Seats = f.Seats, Health = f.Health,
                 });
+                if (!own) ShowOurs(items[items.Count - 1], vi, MatchScreen.Current != null && MatchScreen.Current.Team == 1 ? 1 : 0, f);      // the drops are your side's
             }
             foreach (var g in items.GroupBy(i => i.Name).Where(g => g.Count() > 1))
                 foreach (var it in g) { var vi = it.Ref as VehicleInfo; if (vi != null && vi.prefab != null && vi.prefab.name != it.Name) it.Name += " (" + vi.prefab.name + ")"; }
@@ -358,13 +378,21 @@ namespace RavenfieldController
             catch (Exception e) { Plugin.Log.LogWarning("[VehArt] render: " + e.Message); pending = null; queue.Clear(); }
         }
 
+        // A place in the lists for one of ours that isn't made yet (the menus): an empty object that only says whose picture it asks for.
+        static readonly Dictionary<GameObject, VehicleSpec> stands = new Dictionary<GameObject, VehicleSpec>();
+        public static GameObject Stand(VehicleSpec s)
+        {
+            foreach (var kv in stands) if (kv.Value == s && kv.Key != null) return kv.Key;
+            var go = new GameObject("Reloaded picture of " + s.Id); go.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(go); stands[go] = s; return go;
+        }
+
         // Our own vehicles have finished pictures, all from the same side and in the same light: put on the lists' background, the small one whole across a square.
         static bool Ours(GameObject prefab, bool detail)
         {
-            var s = OwnVehicles.SpecOf(prefab); var from = s != null ? Glyphs.Once(VehicleLooks.Picture(s)) : null; if (from == null) return false;
+            VehicleSpec s; if (!stands.TryGetValue(prefab, out s)) s = OwnVehicles.SpecOf(prefab); var from = s != null ? Glyphs.Once(VehicleLooks.Picture(s)) : null; if (from == null) return stands.ContainsKey(prefab);      // an empty one has nothing to draw
             try
             {
-                if (from.width != DetailW || from.height != DetailH) return false;
+                if (from.width != DetailW || from.height != DetailH) return stands.ContainsKey(prefab);
                 var px = from.GetPixels32(); Color32 back = Theme.Thumbnail; int w = detail ? DetailW : ThumbSize, h = detail ? DetailH : ThumbSize, step = detail ? 1 : DetailW / ThumbSize, low = detail ? 0 : (ThumbSize * step - DetailH) / 2; var to = new Color32[w * h];
                 for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
                 {
@@ -682,7 +710,7 @@ namespace RavenfieldController
         public EquipSort[] Sorts => VehicleQuery.Sorts;
         public EquipSort Sort { get => sort; set => sort = value; }
 
-        static GameObject Prefab(EquipItem it) => (it.Ref as VehicleInfo)?.prefab;
+        static GameObject Prefab(EquipItem it) => VehicleCatalog.Look(it);
         static Sprite Icon(EquipItem it)
         {
             var slot = it.Tags.Count > 0 ? VehicleCatalog.Slots.FirstOrDefault(s => s.Name == it.Tags[0]) : null;

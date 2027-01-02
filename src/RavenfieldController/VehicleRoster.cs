@@ -182,7 +182,7 @@ namespace RavenfieldController
             var infos = VehicleCatalog.PoolInfos(team, c.def);
             var main = VehicleQuery.MainOf(pool);
             var mi = main != null ? infos.FirstOrDefault(i => VehicleCatalog.Key(i) == main.Key) : null;
-            c.mainPrefab = mi != null ? mi.prefab : null;
+            c.mainPrefab = VehicleCatalog.Look(mi, team);
             var art = VehicleArt.Thumb(c.mainPrefab);
             if (art == null && c.mainPrefab != null) VehicleArt.Want(c.mainPrefab, false);
             c.pic.sprite = art ?? Icons.Get(c.def.Category);
@@ -201,8 +201,8 @@ namespace RavenfieldController
             var main = VehicleQuery.MainOf(pool);
             var mi = main != null ? infos.FirstOrDefault(i => VehicleCatalog.Key(i) == main.Key) : null;
             pSlot.text = Def.Name;
-            var art = mi != null ? VehicleArt.Detail(mi.prefab) : null;
-            if (mi != null) VehicleArt.Want(mi.prefab, true);
+            var look = VehicleCatalog.Look(mi, team); var art = look != null ? VehicleArt.Detail(look) : null;
+            if (look != null) VehicleArt.Want(look, true);
             pArt.sprite = art ?? Icons.Get(Def.Category);
             pArt.enabled = pArt.sprite != null; pArt.color = Theme.White(pool.Count == 0 ? 0.35f : 1f);
             pBack.enabled = art == null;
@@ -214,7 +214,7 @@ namespace RavenfieldController
             var names = Names(pool, infos);
             pPool.text = pool.Count == 0 ? sec + "If this slot stays empty, " + TeamName(team) + " gets no " + Def.Name.ToLowerInvariant() + " on any map.</color>"
                 : string.Join("\n", pool.Select((e, i) => names[i] + "  " + sec + VehicleQuery.TierName(e.Tier) + "</color>").ToArray());
-            pNote.text = pool.Count == 1 ? "" : VehicleQuery.RollNote;
+            var ours = VehicleCatalog.Ours(mi, team); pNote.text = pool.Count != 1 ? VehicleQuery.RollNote : ours == null ? "" : (ours.Length > 1 ? "Our maps: any of " + VehicleLooks.Listed(ours) + ". " : "") + "The game's maps: " + (mi.name ?? mi.prefab.name) + ".";
             manageBtn.interactable = true;
         }
 
@@ -440,7 +440,7 @@ namespace RavenfieldController
             VehicleArt.Ready += p =>
             {
                 if (!IsOpen || p == null) return;
-                foreach (var it in view.Items) if ((it.Ref as VehicleInfo)?.prefab == p) view.RefreshArt(it);
+                foreach (var it in view.Items) if (VehicleCatalog.Look(it) == p) view.RefreshArt(it);
             };
         }
 
@@ -650,7 +650,7 @@ namespace RavenfieldController
             {
                 wantFrame = Time.frameCount + 10;
                 var vis = view.VisibleItems();
-                for (int i = vis.Count - 1; i >= 0; i--) { var p = (vis[i].Ref as VehicleInfo)?.prefab; if (p != null && VehicleArt.Thumb(p) == null) VehicleArt.Want(p, false); }
+                for (int i = vis.Count - 1; i >= 0; i--) { var p = VehicleCatalog.Look(vis[i]); if (p != null && VehicleArt.Thumb(p) == null) VehicleArt.Want(p, false); }
             }
             VehicleArt.Tick();
         }
