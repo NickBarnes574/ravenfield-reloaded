@@ -45,6 +45,10 @@ static class VehicleSightTests
         // The dark edge never turns inside out, however sharp the corner.
         foreach (float c in new[] { 0.05f, 0.075f, 0.21f, 1f }) { float h = Math.Max(c, M.HoleHigh); var s = M.Shade(SightGlass.Window, 1.69f, h, c); True(s.Points.Where((q, i) => i % 2 == 0).Take(11).All(q => q.X >= 1.69f - c - 0.0001f && q.Y >= h - c - 0.0001f), "corner " + c); }
 
+        // Nothing else writes over the numbers.
+        True(M.Covers(M.PilotWords, -0.68f, -0.05f, -0.58f, 0f) && M.Covers(M.PilotWords, 0.6f, 0f, 0.8f, 0.1f) && !M.Covers(M.PilotWords, -0.1f, -0.05f, 0.1f, 0f) && !M.Covers(M.PilotWords, -0.68f, 0.07f, -0.58f, 0.12f) && !M.Covers(null, 0f, 0f, 1f, 1f), "over the pilot's numbers");
+        var gw = M.GunnerWords(4, 0.66f, -0.66f); True(M.Covers(gw, 0.3f, 0.62f, 0.4f, 0.66f) && M.Covers(gw, -0.05f, -0.7f, 0.05f, -0.66f) && !M.Covers(gw, -0.1f, -0.1f, 0.1f, 0.1f), "over the gunner's words");
+
         // Pictures: whole triangles, small enough; the round one's corner is the circle itself.
         foreach (SightGlass g in new[] { SightGlass.Window, SightGlass.Round }) { float w = M.HalfWide(g), h = M.HalfHigh(g), c = M.Corner(g); Sound(M.Shade(g, w, h, c), g + " edge"); Sound(M.Worn(g, w, h, 1f), g + " glass"); Sound(M.Lines(w, h, c, 0.001f, 1f), g + " lines at 4K"); for (int i = 0; i < 8; i++) { var b = M.Band(w, h, c, i / 8f, 1f); True(b.Points.All(q => Math.Abs(q.X) <= w + 0.001f && Math.Abs(q.Y) <= h + 0.001f), "band inside"); } }
         Sound(M.Smoke(), "smoke"); Sound(M.Dust(), "dust"); foreach (float l in new[] { 0f, 0.4f, 1f }) { Sound(M.Gunner(0.002f, ScopeModel.Mil(7.5f), 400f, 1f, l, false, new[] { 0f, -0.1f }), "marks " + l); Sound(M.Gunner(0.002f, ScopeModel.Mil(60f), 400f, 1f, l, true, null), "marks of a missile " + l); }

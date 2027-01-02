@@ -274,7 +274,7 @@ namespace RavenfieldController
 
             // World marker (v0.55.8, Nick 2026-12-08): orange diamond + distance on the tracked objective,
             // an orange chevron at the screen edge pointing to it when it is off screen.
-            worldMarker = Kit.Child("RF Hud Mission Marker", root.transform);
+            worldMarker = Kit.Child("RF Hud Mission Marker", root.transform); markerAll = worldMarker.AddComponent<CanvasGroup>(); markerAll.blocksRaycasts = false;
             var wrt = (RectTransform)worldMarker.transform;
             wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0.5f, 0.5f); wrt.sizeDelta = new Vector2(MarkerSize, MarkerSize);
             // v0.65.2 (Nick): solid Accent diamond on the same dark diamond backing as the untracked markers.
@@ -303,7 +303,7 @@ namespace RavenfieldController
         const float MarkerSize = 30f, ArrowSize = 36f;   // 0.85.20.12: 30 (was 26) for the library icon's 2-unit margin
         const float EdgeInset = 90f;        // chevron distance from the screen edge (clear of the HUD's 32 px panels' corners)
         static GameObject worldMarker, edgeArrow;
-        static Image markerDiamond;
+        static Image markerDiamond; static CanvasGroup markerAll;
         static Text markerDist, arrowDist;
         static MissionMarkers markerMode;
 
@@ -336,6 +336,11 @@ namespace RavenfieldController
                         on = true;
                         ((RectTransform)worldMarker.transform).anchoredPosition = new Vector2(x, y);
                         if (markerDist.text != d) markerDist.text = d;
+                        // In a helicopter or at a gunner's sight: its distance never lies on a number of the view, and the mark itself goes faint there.
+                        float half = MarkerSize * 0.5f, wide = markerDist.preferredWidth * 0.5f;
+                        bool readable = !VehicleSightScreen.OnWords((x - wide) / kx, (y - half - 26f) / ky, (x + wide) / kx, (y - half - 4f) / ky), clear = !VehicleSightScreen.OnWords((x - half) / kx, (y - half) / ky, (x + half) / kx, (y + half) / ky);
+                        if (markerDist.enabled != readable) markerDist.enabled = readable;
+                        markerAll.alpha = clear ? 1f : 0.35f;
                     }
                     else
                     {

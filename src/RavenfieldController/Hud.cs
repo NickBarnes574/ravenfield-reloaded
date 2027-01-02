@@ -46,7 +46,7 @@ namespace RavenfieldController
             hudOpacity = c.Bind("Hud", "HudOpacity", 85, new ConfigDescription("How solid the HUD panel backgrounds are.", new AcceptableValueRange<int>(0, 100)));
             safeArea = c.Bind("Hud", "SafeArea", 0, new ConfigDescription("Extra margin from the screen edges, in percent of the screen (for TVs that cut the edges off).", new AcceptableValueRange<int>(0, 10)));
             vehicleDetail = c.Bind("Hud", "VehicleHud", VehicleHudDetail.Minimal, "Vehicle HUD. Minimal: vehicle health and, in armed seats, the weapon. Detailed: also speed, altitude and climb in aircraft (speed only on the ground). Warnings always show.");
-            quiet = c.Bind("Hud", "QuietPanels", true, "Spec Ops: the objective and squad panels fade out when nothing has changed for a few seconds. News, the squad button or the map brings them back.");
+            quiet = c.Bind("Hud", "QuietPanels", true, "Spec Ops: the objective and squad panels fade out when nothing has changed for a few seconds. News, the squad button or the map brings them back. At the controls of a helicopter in first person the squad panel does this in every mode.");
             for (int i = 0; i < HudLayout.Count; i++)
             {
                 string k = HudLayout.Keys[i], n = HudLayout.Names[i];
@@ -526,7 +526,8 @@ namespace RavenfieldController
             QuietAsked = !show || Plugin.WheelOpen || Plugin.Pad.Held(Btn.LB) || Plugin.Pad.Held(Btn.Back) || Input.GetKey(SquadTactics.Key) || Objectives.Held;
             bool critical;
             if (squadNews.Changed(facts, out critical)) squadQuiet.Wake();
-            float a = squadQuiet.Step(Time.unscaledDeltaTime, QuietOn, critical || QuietAsked);
+            float a = squadQuiet.Step(Time.unscaledDeltaTime, QuietOn || quiet.Value && VehicleSights.ShowsFlight,      // over a pilot's instruments in every mode
+                critical || QuietAsked);
             if (show && left != null) { LayoutLeft(facts, a); LayoutRight(facts); }
         }
 
