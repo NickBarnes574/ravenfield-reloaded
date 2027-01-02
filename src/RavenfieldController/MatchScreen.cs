@@ -107,7 +107,11 @@ namespace RavenfieldController
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         public static MatchSettings Current;
-        public static string CurrentMap;
+        // Setting it is a choice: only picking or starting a map may change what Home's START MISSION plays.
+        public static string CurrentMap { get { return map; } set { map = value; before = null; } }
+        static string map, before;   // before: the chosen map while the game's maps are only looked at (Other maps)
+        internal static void Look(string scene) { if (before == null) before = map; map = scene; }
+        internal static void EndLook() { if (before != null) CurrentMap = before; }
         static bool loaded;
         static string File => Path.Combine(Reloaded.Folder, "last-match.txt");
 
@@ -165,8 +169,11 @@ namespace RavenfieldController
             if (Current == null) Current = MatchSettings.FromInstantAction(ia);
             if (Lookup.Map(CurrentMap) == null)
             {
+                // No match yet, or its map is gone: our first mission, which is what Home offers then.
+                string own = MissionsScreen.Scenes().FirstOrDefault();
                 var m = fSelectedMap?.GetValue(ia) as MapEntryData;
-                CurrentMap = m != null ? m.sceneName : Lookup.Maps().Select(x => x.sceneName).FirstOrDefault();
+                if (own != null) MissionsScreen.Use(own);
+                else CurrentMap = m != null ? m.sceneName : Lookup.Maps().Select(x => x.sceneName).FirstOrDefault();
             }
             // The remembered Armies & mutators preset.
             if (!string.IsNullOrEmpty(Current.Preset)) ApplyPreset(Current.Preset, false);
@@ -177,7 +184,7 @@ namespace RavenfieldController
             try
             {
                 Directory.CreateDirectory(Reloaded.Folder);
-                var lines = new List<string> { "# Ravenfield: Reloaded last match", "map=" + CurrentMap };
+                var lines = new List<string> { "# Ravenfield: Reloaded last match", "map=" + (before ?? CurrentMap) };
                 Current.Write(lines, "");
                 System.IO.File.WriteAllLines(File, lines.ToArray());
             }
@@ -1359,6 +1366,7 @@ namespace RavenfieldController
             var why = WorkspaceModel.MatchBlock(Facts());
             if (why != null) { Toast.Show(why, 3f); return false; }
             var map = Lookup.Map(CurrentMap);
+            CurrentMap = map.sceneName;   // started, so chosen
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
             SaveLast();
             PushRecent(map.sceneName);

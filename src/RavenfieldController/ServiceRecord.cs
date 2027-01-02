@@ -199,7 +199,7 @@ namespace RavenfieldController
             KitHousing.Round(right, "THIS MATCH");
             var r = right.transform;
             picture = Kit.Picture(r, new Vector2(0, -PicH), Vector2.zero, tl, tr);
-            Kit.ShowWhole(picture);
+            Kit.ShowWhole(picture); Kit.FillFrame(picture, true);   // fills its frame, no strips beside squarer maps
             title = Kit.Label(r, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, tl, tr, new Vector2(pad, -PicH - 54), new Vector2(-pad, -PicH - 12));
             about = Kit.Label(r, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, tl, tr, new Vector2(pad, -PicH - 80), new Vector2(-pad, -PicH - 54));
             resultIcon = Icons.Place(r, IconId.Check, tl, new Vector2(pad, -PicH - 92), Tokens.Metrics.IconSize, Theme.Success);

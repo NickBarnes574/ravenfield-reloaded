@@ -148,7 +148,7 @@ namespace RavenfieldController
             if (!CoopEntryModel.QuickPlayAllowed(CoopBridge.Present ? CoopBridge.Phase : null)) { Toast.Show("Leave the co-op session first.", 3f); return; }
             string last; MatchScreen.PeekLast(out last);
             bool have = last != null && Lookup.Map(last) != null;
-            string first = have ? null : MissionsScreen.Scenes().FirstOrDefault();
+            string first = !have ? MissionsScreen.Scenes().FirstOrDefault() : OwnMaps.Is(last) ? last : null;
             if (have || first != null) RunInInstantAction(() => { MatchScreen.EnsureLoaded(); if (first != null) MissionsScreen.Use(first); return MatchScreen.StartMatch(); });
             else OpenHub(null);
         }

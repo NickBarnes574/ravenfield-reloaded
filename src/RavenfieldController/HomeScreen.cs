@@ -130,6 +130,7 @@ namespace RavenfieldController
 
         void Refresh()
         {
+            MatchScreen.EndLook();
             string map = null, name = null, time = null, mode = null; Sprite art = null; MapEntryData md = null; MatchSettings last = null;
             string own = MissionsScreen.Scenes().FirstOrDefault();
             bool own1 = false;

@@ -638,9 +638,15 @@ namespace RavenfieldController
                 var d = new SettingDef
                 {
                     Label = r.Label, Value = () => KeyBindings.Shown(row), IsAction = true, RouteLabel = "Change key",
-                    Activate = () => KeyCapture.Show(row, () => panel.Refresh()),
                     Reset = () => KeyBindings.Reset(row), IsOverridden = () => KeyBindings.Changed(row),
                     Sub = () => { var c = KeyBindModel.Clashes(row, KeyBindings.Key); return c.Count == 0 ? null : "Also: " + string.Join(", ", c.Select(x => x.Label).ToArray()); },
+                };
+                // Back to this row whichever way it was pressed, and whether a key was taken or not.
+                d.Activate = () =>
+                {
+                    int at = panel.Defs.IndexOf(d);
+                    KeyCapture.Show(row, () => { panel.Refresh(); panel.Rows.Focus(at); });
+                    KeyCapture.Instance.returnFocus = panel.Rows.Row(at);
                 };
                 descs[d] = "A, then press the new key. It's saved at once.\n\nX puts the standard key back.";
                 defaults[d] = KeyBindings.DefaultShown(row);

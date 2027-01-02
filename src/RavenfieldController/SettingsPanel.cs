@@ -171,6 +171,7 @@ namespace RavenfieldController
 
         // Sizes in canvas units at the 1080p reference (spec 7.1 row anatomy); colors are tokens only.
         // UI Kit 2.0 (UX-03a): switch and slider sizes are tokens now (58 x 32 switch, 8 px track, 22 px thumb).
+        const float HeadRise = 14;   // keeps a heading clear of the focus ring round the row below it
         const float SwitchW = Tokens.Metrics.SwitchWidth, SwitchH = Tokens.Metrics.SwitchHeight, Edge = 22, Gap = 18;
         // Slider (Nick 11 Dec, UX-02 follow-up): track, fill, thumb and the value; no chevrons. Same 1080p reference units.
         const float TrackW = 320, TrackH = Tokens.Metrics.SliderTrackHeight, Thumb = Tokens.Metrics.SliderThumbDiameter, SliderValueW = 110, HitH = 40;
@@ -215,15 +216,18 @@ namespace RavenfieldController
                 label.text = d.Label; label.fontSize = TS.SectionLabel; label.fontStyle = FontStyle.Bold; label.color = Theme.TextSecondary; label.alignment = TextAnchor.LowerLeft;
                 value.text = ""; img.color = Theme.Clear; b.interactable = false;
                 if (Graphic) HideGraphics(go, label, value);
+                label.rectTransform.offsetMin = new Vector2(Edge, HeadRise);
                 return;
             }
+            label.rectTransform.offsetMin = new Vector2(Edge, 0);
             b.interactable = true; img.color = Theme.Interactive;
             bool over = d.Overridden;
             string locked = d.Locked != null ? d.Locked() : null;
             label.text = over ? "●  " + d.Label : d.Label;   // changed here: a dot and the full-strength value (spec 6.2: text or icon, not color alone)
             label.fontSize = TS.Body; label.fontStyle = FontStyle.Normal; label.color = Theme.TextPrimary; label.alignment = TextAnchor.MiddleLeft;
             string v = d.Value != null ? d.Value() : "";
-            value.text = locked != null ? v + "   ·   LOCKED" : d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
+            // Graphical rows say "Locked: why" below the label, so the word isn't repeated beside it (the two ran into each other in narrow panels).
+            value.text = locked != null ? (Graphic ? v : v + "   ·   LOCKED") : d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
             // UX-02: not applied yet. The word, not only a color (spec 6.2); Warning = pending, as elsewhere.
             if (!Graphic && d.IsChanged != null && d.IsChanged()) { value.supportRichText = true; value.text = Theme.Rich(Tokens.Colors.Warning) + "UNSAVED</color>   " + value.text; }
             value.color = locked != null ? Theme.TextDim : Theme.TextPrimary;
@@ -294,7 +298,7 @@ namespace RavenfieldController
                 var sw = go.transform.Find("Switch");
                 sw.gameObject.SetActive(true);
                 KitControls.SetSwitch(sw.gameObject, on, locked != null);   // Kit 2.0: Track off, SwitchOn on, white thumb
-                value.text = (on ? "On" : "Off") + (locked != null ? "   ·   LOCKED" : "");
+                value.text = on ? "On" : "Off";
                 value.rectTransform.offsetMax = new Vector2(-Edge - SwitchW - 14, 0);
                 return;
             }
