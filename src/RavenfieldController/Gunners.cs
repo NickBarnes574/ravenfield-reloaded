@@ -17,7 +17,7 @@ namespace RavenfieldController
 
         // After the gun has put the two hand points where they belong in this frame.
         // workL, workR: 0 = that hand is on its grip, 1 = it is elsewhere in the reload.
-        internal void Tick(Seat seat, float workL, float workR)
+        internal void Tick(Seat seat, float workL, float workR, float stoop)
         {
             var a = seat != null && seat.IsOccupied() ? seat.occupant : null;
             if (!ReferenceEquals(a, who)) { who = a; since = Time.time; bone = null; wrote = told = false; state.Began = false; if (a != null && a.animator != null && a.animator.isHuman && !SoldierMoves.Skeleton(a, out bone, out arm)) bone = null; }
@@ -29,7 +29,7 @@ namespace RavenfieldController
             for (int i = 0; i < r.Length; i++) r[i] = To(turn * bone[i].rotation);
             // The lengths as they are now, not as they were when he sat down: the hands ended 5 to 7 cm beside the grips (0.85.20.619), probably because the game's reach may stretch his arms.
             for (int i = 1; i < r.Length; i++) { var k = bone[SoldierMotion.Parent[i]]; arm[i] = To(Quaternion.Inverse(k.rotation) * (bone[i].position - k.position)); }
-            var hips = To(turn * (bone[0].position - at)); GunnerModel.Pose(state, Time.deltaTime, To(turn * (seat.handTargetR.position - at)), To(turn * (seat.handTargetL.position - at)), workR, workL, ref hips, r, arm, p);
+            var hips = To(turn * (bone[0].position - at)); GunnerModel.Pose(state, Time.deltaTime, To(turn * (seat.handTargetR.position - at)), To(turn * (seat.handTargetL.position - at)), workR, workL, stoop, ref hips, r, arm, p);
             bone[0].position = at + root.rotation * To(hips); for (int i = 1; i < r.Length; i++) { bone[i].localRotation = To(r[SoldierMotion.Parent[i]].Back * r[i]); set[i] = bone[i].localRotation; }
             hipsAt = bone[0].localPosition; wrote = true;
             lastL = Vector3.Distance(bone[SoldierMotion.HandL].position, seat.handTargetL.position); lastR = Vector3.Distance(bone[SoldierMotion.HandR].position, seat.handTargetR.position);

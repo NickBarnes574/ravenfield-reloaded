@@ -12,13 +12,14 @@ namespace RavenfieldController
         public const float Bends = 24f, Ahead = .12f, Sinks = .18f;      // all the way down: degrees in the back, metres at the hips. 42 degrees brought his head into the gun (0.85.20.619): better a hand short of the box for a moment
         public const float Level = 18f;                                  // what the head gives back of that, to go on looking at his hands
         public const float Speed = 3.5f;                                 // leans a second
-        public const float Elbow = .7f, Sharp = 30f, Easy = 40f;         // how far the elbow goes to its best place, all the way if the wrist is bent more than Sharp; a hand that holds no grip gives way beyond Easy
+        public const float Elbow = .7f, Sharp = 30f, Easy = 30f, Most = 60f, Low = -.3f;         // how far the elbow goes to its best place, all the way if the wrist is bent more than Sharp; a hand that holds no grip gives way beyond Easy, any hand beyond Most; elbows hang at least so far below the line from shoulder to hand
         const float Arm = .985f;                                         // of its full length: never quite straight
         static readonly V3 up = new V3(0f, 1f, 0f), fingers = new V3(-1f, 0f, 0f);
 
         // right, left: where the wrists should be. hips, r, p come back changed; the feet stay where they are.
         // freeR, freeL: 0 = that hand holds its grip and lies on it exactly as the game turns it, 1 = it is at work elsewhere and may turn in the wrist.
-        public static void Pose(GunnerState s, float dt, V3 right, V3 left, float freeR, float freeL, ref V3 hips, Q4[] r, V3[] arm, V3[] p)
+        // stoop: how far he may lean for this gun, 0 to 1. Beside a long gun on a high stand a deep bow puts his arm over his helmet (M2, 0.85.20.623).
+        public static void Pose(GunnerState s, float dt, V3 right, V3 left, float freeR, float freeL, float stoop, ref V3 hips, Q4[] r, V3[] arm, V3[] p)
         {
             SoldierMotion.Place(hips, r, arm, p); const int R = SoldierMotion.HandR, L = SoldierMotion.HandL, FR = SoldierMotion.FootR, FL = SoldierMotion.FootL;
             Q4 handR = r[R], handL = r[L], solR = r[FR], solL = r[FL]; V3 footR = p[FR], footL = p[FL], kneeR = Bent(p, FR), kneeL = Bent(p, FL), wayR = Bent(p, R), wayL = Bent(p, L);
@@ -32,15 +33,15 @@ namespace RavenfieldController
                 float best = float.MaxValue; const int steps = 12;
                 for (int i = 0; i <= steps; i++)
                 {
-                    float gap = Gap(i / (float)steps, s.To, hips, r, arm, p, right, left); if (gap < best - .002f) { best = gap; want = i / (float)steps; }
-                    if (gap > .004f) continue; float a = (i - 1) / (float)steps, b = want = i / (float)steps; for (int k = 0; k < 5 && i > 0; k++) { float m = (a + b) / 2f; if (Gap(m, s.To, hips, r, arm, p, right, left) > .004f) a = m; else want = b = m; } break;
+                    float gap = Gap(stoop * i / steps, s.To, hips, r, arm, p, right, left); if (gap < best - .002f) { best = gap; want = stoop * i / steps; }
+                    if (gap > .004f) continue; float a = stoop * (i - 1) / steps, b = want = stoop * i / steps; for (int k = 0; k < 5 && i > 0; k++) { float m = (a + b) / 2f; if (Gap(m, s.To, hips, r, arm, p, right, left) > .004f) a = m; else want = b = m; } break;
                 }
             }
             s.Lean = s.Began ? s.Lean + Math.Max(-Speed * dt, Math.Min(Speed * dt, want - s.Lean)) : want; s.Began = true;
 
             if (s.Lean > .001f)
             {
-                var side = V3.Cross(up, s.To); hips = hips + s.To * (Ahead * s.Lean) - up * (Sinks * s.Lean);
+                var side = V3.Cross(up, s.To); hips = hips + s.To * (Ahead * s.Lean) - up * (Sinks * s.Lean * s.Lean);
                 SoldierMotion.TurnFrom(1, Q4.Turn(side, Bends * s.Lean), r); SoldierMotion.TurnFrom(SoldierMotion.Neck, Q4.Turn(side, -Level * s.Lean), r); SoldierMotion.Place(hips, r, arm, p);
                 SoldierMotion.Reach(FR - 2, footR, kneeR, r, arm, p); SoldierMotion.Reach(FL - 2, footL, kneeL, r, arm, p); r[FR] = solR; r[FL] = solL;
             }
@@ -52,7 +53,7 @@ namespace RavenfieldController
         // What is missing for the worse of the two hands when he leans so far.
         static float Gap(float lean, V3 to, V3 hips, Q4[] r, V3[] arm, V3[] p, V3 right, V3 left)
         {
-            var turn = Q4.Turn(V3.Cross(up, to), Bends * lean); var back = p[1]; var at = back + to * (Ahead * lean) - up * (Sinks * lean);
+            var turn = Q4.Turn(V3.Cross(up, to), Bends * lean); var back = p[1]; var at = back + to * (Ahead * lean) - up * (Sinks * lean * lean);
             return Math.Max(Short(at + turn * (p[SoldierMotion.HandR - 2] - back), right, arm, SoldierMotion.HandR), Short(at + turn * (p[SoldierMotion.HandL - 2] - back), left, arm, SoldierMotion.HandL));
         }
 
@@ -64,12 +65,12 @@ namespace RavenfieldController
             if (best.Length > .03f)
             {
                 best = best.Unit; float inward = V3.Dot(best, outward); if (inward < .1f) best = best + outward * (.1f - inward);      // not through his chest
-                if (best.Y > .2f) best.Y = .2f;                                                                                       // nor up beside his head
+                if (best.Y > Low) best.Y = Low;                                                                                       // nor up beside his head
                 best = best.Unit; var some = way * (1f - Elbow) + best * Elbow; SoldierMotion.Reach(h - 2, to, some, r, arm, p); float bent = Bend(r, arm, h, held);
                 if (bent > Sharp) SoldierMotion.Reach(h - 2, to, some + (best - some) * Math.Min(1f, (bent - Sharp) / 20f), r, arm, p);
             }
             else SoldierMotion.Reach(h - 2, to, way, r, arm, p);
-            float bend = Bend(r, arm, h, held); r[h] = bend > Easy && free > 0f ? Q4.Turn(V3.Cross(held * fingers, r[h - 1] * arm[h]), (bend - Easy) * Math.Min(1f, free)) * held : held;
+            float bend = Bend(r, arm, h, held); float may = Most + (Easy - Most) * Math.Min(1f, free); r[h] = bend > may ? Q4.Turn(V3.Cross(held * fingers, r[h - 1] * arm[h]), bend - may) * held : held;
         }
         static V3 Off(V3 v, V3 line) { return v - line * V3.Dot(v, line); }
         // Degrees between the forearm and a hand turned like this.
