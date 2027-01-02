@@ -102,6 +102,8 @@ namespace RavenfieldController
             HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Neck, HumanBodyBones.Head, HumanBodyBones.RightShoulder, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
             HumanBodyBones.LeftShoulder, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot
         };
+        // The same bones and lengths for others who pose a soldier (Gunners.cs).
+        internal static bool Skeleton(Actor a, out Transform[] bone, out V3[] arm) { var b = Find(a); bone = b.Bone; arm = b.Arm; return bone != null; }
         static bool told;
         // The skeleton under the animator is the game's own whatever skin he wears. If it ever is not, he keeps the game's movement.
         static Body Find(Actor a)
