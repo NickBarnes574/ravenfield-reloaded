@@ -232,6 +232,7 @@ namespace RavenfieldController
             WeaponPicker.Bind(Config);
             VehicleStore.Bind(Config);   // UX-V01b-1: vehicle favorites / recent
             SandboxPause.Register();     // UX-V01c: SANDBOX > VEHICLE SPAWNER in the pause menu (PauseModel extra section)
+            VehiclePause.Register();     // YOUR VEHICLES in the pause menu (vehicle workbench)
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
             PerfFixes.Bind(Config);

@@ -91,4 +91,20 @@ namespace RavenfieldController
         }
         internal void TourState(string id) { cur = Array.FindIndex(VehicleShelf.All, x => x.Spec.Id == id); dirty = true; seen = null; Names(); Focus(); }      // review pictures (tools/gun_lab)
     }
+
+    // YOUR VEHICLES in the pause menu, after Settings and Objectives: what you choose there counts from the next one that appears.
+    internal static class VehiclePause
+    {
+        const string Key = "Your Vehicles Button", Label = "YOUR VEHICLES"; static GameObject button;
+        public static void Register() { PauseModel.RegisterExtra(new PauseExtra { Key = Key, Group = PauseModel.MainGroup, Order = 4, Icon = IconId.Car }); }
+        public static void Ensure(Transform container, GameObject template)      // every frame while a pause menu exists, as the spawner's
+        {
+            if (container == null) return; if (button == null)
+            {
+                if (template == null) return; button = UnityEngine.Object.Instantiate(template, container); button.name = Key; foreach (var t in button.GetComponentsInChildren<TMPro.TMP_Text>(true)) t.text = Label; foreach (var u in button.GetComponentsInChildren<Text>(true)) u.text = Label;
+                var b = button.GetComponent<Button>(); b.onClick = new Button.ButtonClickedEvent(); b.onClick.AddListener(() => { if (Plugin.Pad != null) Plugin.Pad.Consume(Btn.A); VehicleListScreen.Show(); });      // the press that opened it must not pick a row
+            }
+            bool on = GunKit.On && !CoopBridge.Active; if (button.activeSelf != on) button.SetActive(on);
+        }
+    }
 }

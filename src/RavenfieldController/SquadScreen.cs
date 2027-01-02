@@ -27,7 +27,7 @@ namespace RavenfieldController
         {
             base.Build(); Screens.ReadyTabs(TabRow, true);
             // For the mouse; on the controller they are Y, X and the Menu button.
-            Kit.Button(ActionRow, "SAVED SQUADS", Kit.Style.Secondary, Saved, 220); edit = Kit.Button(ActionRow, "EDIT LOADOUT", Kit.Style.Secondary, Edit, 220).gameObject; Kit.Button(ActionRow, "DEPLOY", Kit.Style.Primary, () => OnPrimary(), 260);
+            Kit.Button(ActionRow, "VEHICLES", Kit.Style.Secondary, Vehicles, 180); Kit.Button(ActionRow, "SAVED SQUADS", Kit.Style.Secondary, Saved, 220); edit = Kit.Button(ActionRow, "EDIT LOADOUT", Kit.Style.Secondary, Edit, 220).gameObject; Kit.Button(ActionRow, "DEPLOY", Kit.Style.Primary, () => OnPrimary(), 260);
             foreach (var b in ActionRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>();
         }
         public override void OnShown() { M.Gather(Now); base.OnShown(); }
@@ -89,6 +89,7 @@ namespace RavenfieldController
 
         void Edit() { var s = At(cur); if (cur == 0) LoadoutScreen.Show(0); else if (s != null) LoadoutScreen.ShowFor(s); }
         protected override void Second(int i) { Edit(); }
+        void Vehicles() { Unpick(); VehicleListScreen.Show(); }
         void Saved() { SavedSquads.Instance.Open(); }
 
         // ---------------------------------------------------------------- input
@@ -97,14 +98,14 @@ namespace RavenfieldController
         protected override bool Leave() { Screens.ReadyPause(); return true; }
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
-            if (pad.Pressed(Btn.X) || !UiInput.Typing && Input.GetKeyDown(KeyCode.X)) { if (!picking) Edit(); } else if (pad.Pressed(Btn.Y)) { Unpick(); Saved(); }
+            if (pad.Pressed(Btn.X) || !UiInput.Typing && Input.GetKeyDown(KeyCode.X)) { if (!picking) Edit(); } else if (pad.Pressed(Btn.Y)) { Unpick(); Saved(); } else if (pad.Pressed(Btn.Back) || !UiInput.Typing && Input.GetKeyDown(KeyCode.V)) Vehicles();
             return false;
         }
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             Action<string, string> add = (k, v) => p.Add(new KeyValuePair<string, string>(k, v)); bool none = cur > 0 && At(cur) == null;
             if (picking) { add("A", none ? "Add this soldier" : "Give this role"); add("Start", "Deploy"); add("B", "Back"); return; }
-            add("A", cur == 0 ? "Change look" : none ? "Add a soldier" : "Change role"); if (!none) add("X|X", "Edit loadout"); add("Y|F", "Saved squads"); add("LB RB", "Squad or map"); add("Start", "Deploy"); add("B", "Menu");
+            add("A", cur == 0 ? "Change look" : none ? "Add a soldier" : "Change role"); if (!none) add("X|X", "Edit loadout"); add("Y|F", "Saved squads"); add("View|V", "Vehicles"); add("LB RB", "Squad or map"); add("Start", "Deploy"); add("B", "Menu");
         }
     }
 }
