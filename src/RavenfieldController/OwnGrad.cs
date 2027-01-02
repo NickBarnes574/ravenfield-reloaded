@@ -59,12 +59,12 @@ namespace RavenfieldController
 
         protected override void Awake()
         {
-            base.Awake(); w = (MountedStabilizedTurret)v.seats[1].weapons[0]; var t = Mounts.Find(w.pitchTransform, "Reloaded rockets"); load = t != null ? t.GetComponent<MeshFilter>() : null; w.onSpawnProjectiles.AddListener(Left_);
+            base.Awake(); w = (MountedStabilizedTurret)v.seats[1].weapons[0]; var t = Mounts.Find(w.pitchTransform, "Reloaded rockets"); load = t != null ? t.GetComponent<MeshFilter>() : null; w.onSpawnProjectiles.AddListener(Left_); ActorManager.instance.OnExplosion.AddListener(Heard);
             turnsMax = w.useMaxTurnSpeed; turnsAt = w.maxTurnSpeed; holdsX = w.stabilizeX; holdsY = w.stabilizeY; clampsX = w.clampX.enabled; notch = w.clampNotch;
         }
         // The game starts a turret in the middle of its way, which would be halfway up. It stands as it drives.
         protected override void Start() { base.Start(); w.bearingTransform.localRotation = w.pitchTransform.localRotation = Quaternion.identity; looks.SetValue(w, w.pitchTransform.rotation); }
-        protected override void OnDestroy() { base.OnDestroy(); if (mine != null) Destroy(mine); }
+        protected override void OnDestroy() { base.OnDestroy(); if (ActorManager.instance != null) ActorManager.instance.OnExplosion.RemoveListener(Heard); if (mine != null) Destroy(mine); }
 
         int Left { get { return Mathf.Max(0, w.ammo); } }
         bool Bots { get { var a = v.seats[1].occupant; return a != null && !a.dead && a.aiControlled; } }
@@ -133,9 +133,21 @@ namespace RavenfieldController
         internal override void Damaged(ref DamageInfo info)
         {
             if (info.sourceActor != null) who = info.sourceActor; if (dead || v.dead) return; base.Damaged(ref info);
-            bool blast = info.type == DamageInfo.DamageSourceType.StickyExplosive || info.type == DamageInfo.DamageSourceType.Explosion && info.healthDamage >= 100f; if (!blast || v.dead || Left == 0) return;
-            var c = w.pitchTransform.InverseTransformPoint(OwnVehicles.LastExplosion); var near = new Vector3(Mathf.Clamp(c.x, -.79f, .79f), Mathf.Clamp(c.y, 0f, .7f), Mathf.Clamp(c.z, -.38f, 2.62f)); if ((near - c).magnitude > GradModel.SetsOff) return;
-            Tell("Rockets set off", info, "Your truck: "); info.healthDamage = Mathf.Max(info.healthDamage, v.health + 1f);      // the game ends it with this same blast
+            if (info.type == DamageInfo.DamageSourceType.StickyExplosive && !v.dead && Near(OwnVehicles.LastExplosion) <= GradModel.SetsOff) { Tell("Rockets set off", info, "Your truck: "); info.healthDamage = Mathf.Max(info.healthDamage, v.health + 1f); }      // the game ends it with this same blast
+        }
+        // How far that place is from the launcher.
+        float Near(Vector3 at) { var c = w.pitchTransform.InverseTransformPoint(at); return (new Vector3(Mathf.Clamp(c.x, -.79f, .79f), Mathf.Clamp(c.y, 0f, .7f), Mathf.Clamp(c.z, -.38f, 2.62f)) - c).magnitude; }
+        // An explosion anywhere. The game weighs one by how far it is from the truck's middle, and the launcher lies three metres behind that: a charge right beside it did next to nothing (0.85.20.613). What counts is what arrives at the launcher.
+        void Heard(ExplosionInfo x)
+        {
+            if (dead || v == null || v.dead || blown || Left == 0 || x.configuration == null) return;
+            try
+            {
+                float away = Near(x.point); var c = x.configuration; if (away > GradModel.SetsOff || away >= c.damageRange || !v.IsDamagedByRating(x.damageRating) || c.damage * c.damageFalloff.Evaluate(away / c.damageRange) < GradModel.Enough) return;
+                if (Physics.Linecast(x.point + Vector3.up * .2f, w.pitchTransform.TransformPoint(new Vector3(0f, .4f, 1f)), Level, QueryTriggerInteraction.Ignore)) return;      // behind a wall or a rock
+                var info = new DamageInfo(DamageInfo.DamageSourceType.Explosion, x.sourceActor, x.sourceWeapon) { point = x.point }; Tell("Rockets set off", info, "Your truck: "); Loads(info);
+            }
+            catch (Exception e) { Off(e); }
         }
         protected override void Wreck()
         {

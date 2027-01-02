@@ -408,7 +408,7 @@ public class GunLab : BaseUnityPlugin
         }
         // A charge at the launcher with what is left in it: that ends it, and the rest bursts in the air above.
         {
-            int left = w.ammo; was = (Vector3)burst.GetValue(null, null); var bursts = new List<string>(); var c = new ExplodingProjectile.ExplosionConfiguration().CreateSharpFalloff(300f, 4f, 300f, 6f, 300f); var at = tip.TransformPoint(new Vector3(-1.6f, .4f, 1f)); ActorManager.Explode(LocalPlayer.actor, null, at, c, Vehicle.ArmorRating.AntiTank, false); float t0 = Time.time; bool shown = false;
+            int left = w.ammo; was = (Vector3)burst.GetValue(null, null); var bursts = new List<string>(); var c = new ExplodingProjectile.ExplosionConfiguration().CreateSharpFalloff(1200f, 6f, 1200f, 8f, 300f); var at = tip.TransformPoint(new Vector3(-1.6f, .4f, 1f)); ActorManager.Explode(LocalPlayer.actor, null, at, c, Vehicle.ArmorRating.AntiTank, false); float t0 = Time.time; bool shown = false;
             while (Time.time - t0 < 7f && truck != null) { var b = (Vector3)burst.GetValue(null, null); if (b != was) { was = b; bursts.Add((Time.time - t0).ToString("0.0") + " s " + (b.y - truck.transform.position.y).ToString("0") + " m up"); } if (!shown && Time.time - t0 > .25f) { shown = true; yield return side(new Vector3(-14f, 6f, 14f), new Vector3(0f, 4f, 0f), "-h-charge"); } yield return null; }
             W("a charge 1.6 m from the launcher, " + left + " rockets in it: dead " + (truck == null || truck.dead) + " (True is right), bursts: " + string.Join(", ", bursts.ToArray())); if (truck != null) yield return side(new Vector3(-6f, 3f, 8f), new Vector3(0f, 1f, -1f), "-h-wreck");
         }

@@ -56,6 +56,7 @@ namespace RavenfieldController
         public const float Load = 900f, LoadRange = 15f, LoadEach = .5f;      // the explosion of the truck's own rockets: damage and reach with all forty in it; with a single one left half of that
         public const float OverCab = 14f;                          // it has to point this far up to fire over the cab, degrees
         public const float SetsOff = 2.5f;                         // an explosion this close to the launcher sets its rockets off, metres
+        public const float Enough = 100f;                          // if this much damage arrives there
         public const float Flies = 45f;                            // how long a rocket stays in the air at most, seconds
         public const float Refill = 90f;                           // how long its crew needs to load all forty again, seconds
         public static readonly float[] Angles = { 50f, 54f, 46f, 42f };      // the first that clears the hills
