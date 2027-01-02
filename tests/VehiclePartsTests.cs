@@ -257,6 +257,14 @@ static class VehiclePartsTests
         {
             var eye = v.Seats[i] + P(0, VehicleSpec.EyeHigh, v.EyeAhead); float glass = v.GlassAhead(eye); check("cars: " + v.Id + ", the eyes of seat " + i + " are behind the windshield and not too close, " + glass.ToString("0.00") + " m", glass > .36f);
         }
+        foreach (var c in VehicleSpec.All) if (DriverView.Has(c))
+        {
+            const float high = 54.5f; float down = DriverView.Down(c, high), edge = down + high / 2f, rim = DriverView.Below(c, c.SteerRim, 0f), wrists = DriverView.Hands(c);      // the game's usual picture, 54.5 degrees high
+            check("cars: the driver of " + c.Id + " sees the upper rim (" + rim.ToString("0") + ") and his wrists (" + wrists.ToString("0") + ") over the picture's edge (" + edge.ToString("0") + " degrees below level) and looks down no more than " + down.ToString("0.0"), rim < edge - 2f && wrists < edge - .5f && down <= DriverView.Most);
+            check("cars: his eyes in " + c.Id + " stay behind the glass and no further back than his seat", c.GlassAhead(DriverView.Eye(c)) > .4f && DriverView.Eye(c).Z > c.Seats[0].Z);
+        }
+        var bare = DriverView.Cuff(P(1.1f, .25f, 0), P(0, 0, 0), P(1, 0, 0)); var sleeve = P(.9f, .2f, 0); var same = DriverView.Cuff(sleeve, P(0, 0, 0), P(1, 0, 0));
+        check("cars: a cuff that stands out past the wrist ends at it, no wider than the sleeve; the sleeve stays", Math.Abs(bare.X - 1f) < .001f && Math.Abs(bare.Y - .2f) < .001f && (same - sleeve).Length < .0001f);
         foreach (var c in VehicleSpec.All) if (c.Car && !c.Sled)
         {
             var weight = c.Weight; var far = c.Spread; float lean = 0f; for (int i = 0; i < c.Axles.Length; i++) lean += (c.Carry != null ? c.Carry[i] : 1f) * (c.Axles[i] - weight.Z);

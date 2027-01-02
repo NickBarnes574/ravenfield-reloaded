@@ -68,14 +68,16 @@ namespace RavenfieldController
             static void Waits(AiActorController __instance, ref bool __result) { if (__result && !Clear(__instance)) __result = false; }
 
             static readonly System.Reflection.FieldInfo root = AccessTools.Field(typeof(FpsActorController), "fpCameraRoot");      // not a FieldRef: mcs never reads through the reference it returns, and the game crashes
+            static readonly System.Reflection.FieldInfo tall = AccessTools.Field(typeof(PlayerFpParent), "verticalFov");
             // The game puts the eyes of whoever sits .85 m over the seat and .2 m ahead of it: in a small car that is at the glass, and what is nearer than .2 m isn't drawn.
             [HarmonyPatch(typeof(FpsActorController), "StartSeated")]
             [HarmonyPostfix]
             static void Eyes(FpsActorController __instance, Seat seat)
             {
-                if (seat == null || seat.vehicle == null || seat.animation != Seat.SitAnimation.Chair) return; var t = OwnVehicles.Of(seat.vehicle); if (t == null || t.State == null || t.State.Spec.EyeAhead == VehicleSpec.EyeUsual) return;
+                if (seat == null || seat.vehicle == null || seat.animation != Seat.SitAnimation.Chair) return; var t = OwnVehicles.Of(seat.vehicle); if (t == null || t.State == null) return; var s = t.State.Spec; bool drives = s.Car && DriverView.Has(s) && seat.vehicle.seats.Count > 0 && seat.vehicle.seats[0] == seat; if (s.EyeAhead == VehicleSpec.EyeUsual && !drives) return;
                 var eyes = root == null ? null : root.GetValue(__instance) as Transform; if (eyes == null) return;
-                eyes.localPosition = new Vector3(0f, VehicleSpec.EyeHigh, t.State.Spec.EyeAhead);
+                eyes.localPosition = new Vector3(0f, VehicleSpec.EyeHigh, s.EyeAhead - (drives ? DriverView.Back : 0f));
+                if (drives) { var high = tall == null || __instance.fpParent == null ? 0f : (float)tall.GetValue(__instance.fpParent); eyes.localRotation = Quaternion.Euler(DriverView.Down(s, high > 1f ? high : 54.5f), 0f, 0f); }      // the game looks on from wherever that points
             }
         }
     }

@@ -36,6 +36,17 @@ namespace RavenfieldController
             arms.sharedMesh = mesh; arms.bones = body.bones; arms.rootBone = body.rootBone; arms.sharedMaterials = body.sharedMaterials; arms.updateWhenOffscreen = true; arms.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;      // his shadow is there already
         }
 
+        // No cuff past the wrist (`DriverView.Cuff`).
+        static void Cuffs(Animator rig, Transform[] bones, Matrix4x4[] rest, BoneWeight[] w, Vector3[] v)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                int e = Array.IndexOf(bones, rig.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm)), h = Array.IndexOf(bones, rig.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand));
+                if (e < 0 || h < 0 || e >= rest.Length || h >= rest.Length) continue; var elbow = rest[e].inverse.MultiplyPoint3x4(Vector3.zero); var wrist = rest[h].inverse.MultiplyPoint3x4(Vector3.zero); P3 a = new P3(elbow.x, elbow.y, elbow.z), b = new P3(wrist.x, wrist.y, wrist.z);
+                for (int i = 0; i < v.Length; i++) { if (w[i].boneIndex0 != e || w[i].weight0 < .9f) continue; var p = DriverView.Cuff(new P3(v[i].x, v[i].y, v[i].z), a, b); v[i] = new Vector3(p.X, p.Y, p.Z); }
+            }
+        }
+
         // What hangs on the bones from the shoulders down.
         static Mesh Arms(SkinnedMeshRenderer body, Animator rig)
         {
@@ -43,7 +54,7 @@ namespace RavenfieldController
             Transform l = rig.isHuman ? rig.GetBoneTransform(HumanBodyBones.LeftUpperArm) : null, r = rig.isHuman ? rig.GetBoneTransform(HumanBodyBones.RightUpperArm) : null;
             if (!from.isReadable || l == null || r == null) { Plugin.Log.LogInfo("[Vehicles] no arms on the wheel for '" + from.name + "': " + (from.isReadable ? "no arm bones" : "its model can't be read")); return null; }
             var bones = body.bones; var arm = new bool[bones.Length]; for (int i = 0; i < arm.Length; i++) arm[i] = bones[i] != null && (bones[i].IsChildOf(l) || bones[i].IsChildOf(r));
-            var w = from.boneWeights; var keep = new int[w.Length]; var v = from.vertices; var n = from.normals; var uv = from.uv; if (w.Length != v.Length) return null;
+            var w = from.boneWeights; var keep = new int[w.Length]; var v = from.vertices; if (w.Length != v.Length) return null; Cuffs(rig, bones, from.bindposes, w, v); var n = from.normals; var uv = from.uv;
             for (int i = 0; i < keep.Length; i++) { var q = w[i]; float on = (arm[q.boneIndex0] ? q.weight0 : 0f) + (arm[q.boneIndex1] ? q.weight1 : 0f) + (arm[q.boneIndex2] ? q.weight2 : 0f) + (arm[q.boneIndex3] ? q.weight3 : 0f); keep[i] = on > .5f ? 0 : -1; }
             var vs = new List<Vector3>(); var ns = new List<Vector3>(); var us = new List<Vector2>(); var ws = new List<BoneWeight>(); var parts = new List<int[]>(); int total = 0;
             for (int i = 0; i < keep.Length; i++) if (keep[i] == 0) { keep[i] = vs.Count; vs.Add(v[i]); if (n.Length == v.Length) ns.Add(n[i]); if (uv.Length == v.Length) us.Add(uv[i]); ws.Add(w[i]); }
