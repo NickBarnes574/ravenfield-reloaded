@@ -20,7 +20,7 @@ mkdir -p "$OUT"
 REFS=""
 for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
          UnityEngine.InputLegacyModule UnityEngine.TextRenderingModule UnityEngine.UI UnityEngine.UIModule \
-         Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule \
+         Unity.TextMeshPro Assembly-CSharp AstarPathfindingProject UnityEngine.PhysicsModule UnityEngine.AudioModule \
          UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule UnityEngine.JSONSerializeModule UnityEngine.AnimationModule UnityEngine.AssetBundleModule UnityEngine.VideoModule UnityEngine.ParticleSystemModule; do
     REFS="$REFS -r:$M/$d.dll"
 done

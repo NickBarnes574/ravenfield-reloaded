@@ -20,6 +20,7 @@ public class GunLab : BaseUnityPlugin
         dir = Path.GetDirectoryName(Info.Location); DontDestroyOnLoad(gameObject); Application.runInBackground = true; Application.logMessageReceived += OnLog; W("== start " + DateTime.Now);
         var h = new Harmony("nick.gunlab"); var t = typeof(FpsActorController);
         foreach (var n in new[] { "Aiming", "WantsToFire", "Prone", "IsSprinting" }) h.Patch(AccessTools.Method(t, n), postfix: new HarmonyMethod(typeof(GunLab), n + "Is"));
+        h.Patch(AccessTools.Method(t, "LadderInput"), prefix: new HarmonyMethod(typeof(GunLab), "Stick"));
         h.Patch(AccessTools.Method(typeof(AiActorController), "WantsToFire"), postfix: new HarmonyMethod(typeof(GunLab), "TheyFire"));
     }
     // While our own vehicles are tried out the enemy holds fire, and nothing but the lab's own shots reaches the vehicle or you.
@@ -29,7 +30,7 @@ public class GunLab : BaseUnityPlugin
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
-    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Planes]") || t.Contains("[Gadgets]") || t.Contains("[Kit]") || t.Contains("[Flash]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Planes]") || t.Contains("[Gadgets]") || t.Contains("[Kit]") || t.Contains("[Flash]") || t.Contains("[Rope]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
     void Update()
     {
         if (started || Time.frameCount % 30 != 0) return;
@@ -625,6 +626,69 @@ public class GunLab : BaseUnityPlugin
         Destroy(eye.gameObject);
     }
 
+    // The grappling hook's rope (GUNLAB=rope): hangs one from the best edge near the start, you climb it, then three of your soldiers follow you up and down again, and an enemy at its foot has to stay below.
+    static float climbs; static bool climbing;
+    static bool Stick(ref float __result) { if (!climbing) return true; __result = climbs; return false; }
+    static object Of(object o, string n) { return AccessTools.Field(o.GetType(), n).GetValue(o); }
+    string Men(Actor[] men, float foot) { return string.Join(", ", men.Select(a => a.dead ? "dead" : (a.Position().y - foot).ToString("0.0") + (a.IsOnLadder() ? " ROPE " + a.ladderHeight.ToString("0.0") : "")).ToArray()); }
+    IEnumerator Rope(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- rope"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Rope"); var find = AccessTools.Method(type, "Find"); var hang = AccessTools.Method(type, "Hang");
+        // Looks around from many places on the ground, up at 10 to 60 degrees; takes the one nearest to 8 m high that the squad can reach too.
+        object best = null; float score = 1e9f; int seen = 0, good = 0; var why = new Dictionary<string, int>(); var clock = System.Diagnostics.Stopwatch.StartNew(); RaycastHit h;
+        for (int i = 0; i < 900; i++)
+        {
+            float r = 8f + 190f * Mathf.Sqrt(i / 900f), a = i * 137.5f; var p = from + Quaternion.Euler(0f, a, 0f) * Vector3.forward * r; if (!Physics.Raycast(p + Vector3.up * 80f, Vector3.down, out h, 200f, 2232321) || h.normal.y < .8f || WaterLevel.IsInWater(h.point)) continue;
+            for (int b = 0; b < 8; b++) for (int u = 10; u <= 50; u += 20)
+            {
+                var hold = find.Invoke(null, new object[] { h.point + Vector3.up * 1.6f, Quaternion.Euler(-u, b * 45f, 0f) * Vector3.forward }); seen++; var not = (string)Of(hold, "Not"); int c; why.TryGetValue(not ?? "holds", out c); why[not ?? "holds"] = c + 1; if (not != null) continue; good++;
+                float s = Mathf.Abs((float)Of(hold, "High") - 8f) + ((bool)Of(hold, "Squad") ? 0f : 100f); if (s < score) { score = s; best = hold; }
+            }
+            if (i % 30 == 0) yield return null;
+        }
+        W("looked " + seen + " times, " + good + " hold, " + (clock.Elapsed.TotalMilliseconds / Mathf.Max(1, seen)).ToString("0.000") + " ms each: " + string.Join(", ", why.Select(x => x.Key + " " + x.Value).ToArray())); if (best == null) { W("NO EDGE"); yield break; }
+        var edge = (Vector3)Of(best, "Edge"); var below = (Vector3)Of(best, "Below"); var top = (Vector3)Of(best, "Top"); var into = (Vector3)Of(best, "Into"); float high = (float)Of(best, "High"); bool squad = (bool)Of(best, "Squad"); W("edge " + edge + ", " + high.ToString("0.0") + " m high, squad " + squad); var side = Vector3.Cross(Vector3.up, into);
+
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } me.SpawnAt(below + Vector3.up * .3f - into, Quaternion.LookRotation(into), new WeaponManager.LoadoutSet { primary = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } Face(ctrl, Quaternion.LookRotation(into));
+        bool safe = me.isInvulnerable; me.isInvulnerable = true; foreach (var a in ActorManager.instance.actors.ToArray()) if (a != me && a.team != me.team && !a.dead) a.KillSilently(); yield return new WaitForSeconds(1.5f);
+        var line = hang.Invoke(null, new[] { best }); if (line == null) { W("NOT HUNG"); yield break; } yield return new WaitForSeconds(1.5f); W("in the soldiers' paths: " + Of(line, "Linked")); var rope = (Ladder)Of(line, "L");
+        var eye = new GameObject("lab eye").AddComponent<Camera>(); eye.enabled = false; eye.fieldOfView = 50f; eye.nearClipPlane = .05f; eye.depth = 50f; var middle = below + Vector3.up * high * .5f; var far = middle - into * (high * .9f + 3f) + side * (high * .5f + 2f);
+        yield return Shot("rope-a-you-see-it"); yield return Side(eye, far, middle, "rope-b-hangs"); yield return Side(eye, edge + into * 1.8f + side * 1.1f + Vector3.up * 1.3f, edge, "rope-c-hook");
+
+        // You, up. The stick is pushed by the lab; getting on is the game's own way, as with Use.
+        climbing = true; climbs = 0f; bool got = (bool)AccessTools.Method(typeof(FpsActorController), "TryGetOnLadder").Invoke(ctrl, null); W("you get on: " + got + ", eye " + ctrl.fpCamera.transform.position); if (!got) me.GetOnLadder(rope); yield return new WaitForSeconds(.5f);
+        climbs = 1f; float t = 0f; int k = 0; while (me.IsOnLadder() && t < 30f) { yield return null; t += Time.deltaTime; if (t > k * 1.2f + .6f && k < 4) { k++; yield return Shot("rope-d-up-" + k); yield return Side(eye, far, me.CenterPosition(), "rope-e-up-side-" + k); W("  " + t.ToString("0.0") + " s, " + me.ladderHeight.ToString("0.0") + " m"); } }
+        climbs = 0f; W("you up: " + (me.IsOnLadder() ? "STILL ON IT" : "off after " + t.ToString("0.0") + " s") + ", at " + me.Position() + ", " + Vector3.Distance(me.Position(), top).ToString("0.0") + " m from the place on top"); yield return new WaitForSeconds(1f); W("  a second later " + me.Position() + ", " + (me.Position().y - below.y).ToString("0.0") + " m up, gun out " + (me.activeWeapon != null && !me.activeWeapon.isHidden)); yield return Shot("rope-f-on-top");
+
+        // Three soldiers of yours at the foot. Nobody tells them anything: they follow you as always. An enemy stands there too.
+        var men = ActorManager.instance.actors.Where(a => a != me && a.aiControlled && a.team == me.team).Take(3).ToArray(); var foe = ActorManager.instance.actors.FirstOrDefault(a => a.aiControlled && a.team >= 0 && a.team != me.team);
+        for (int i = 0; i < men.Length; i++) { var a = men[i]; if (!a.dead) a.KillSilently(); a.SpawnAt(below - into * (2f + i) + side * (i - 1) * 1.2f + Vector3.up * .2f, Quaternion.LookRotation(into)); ((AiActorController)a.controller).ChangeToSquad(LocalPlayer.squad); } yield return new WaitForSeconds(.5f); W("your squad: " + LocalPlayer.squad.members.Count + ", soldiers " + men.Length);
+        foreach (bool up in new[] { true, false })
+        {
+            if (!up)
+            {
+                climbs = 0f; me.GetOnLadderAtHeight(rope, rope.height); yield return new WaitForSeconds(.5f); climbs = -1f; t = 0f; while (me.IsOnLadder() && t < 30f) { yield return null; t += Time.deltaTime; } climbs = 0f; W("you down: " + (me.IsOnLadder() ? "STILL ON IT" : "off after " + t.ToString("0.0") + " s") + ", " + Vector3.Distance(me.Position(), below).ToString("0.0") + " m from the foot");
+                ctrl.SetPositionAndRotation(below - into * 8f + Vector3.up * .5f, Quaternion.LookRotation(into)); Face(ctrl, Quaternion.LookRotation(into));
+            }
+            int done = 0; float since = Time.time; for (int s = 0; s < 45 && done < men.Length; s++)
+            {
+                yield return new WaitForSeconds(1f); W("  " + (Time.time - since).ToString("00") + " s: " + Men(men, below.y)); if (s % 4 == 2 && s < 30) { yield return Side(eye, far, middle, "rope-" + (up ? "g-squad-up-" : "h-squad-down-") + s.ToString("00")); if (up) yield return null; }
+                done = men.Count(a => !a.dead && !a.IsOnLadder() && (up ? a.Position().y - below.y > high * .6f : a.Position().y - below.y < high * .3f));
+            }
+            W((up ? "squad up: " : "squad down: ") + done + " of " + men.Length + " after " + (Time.time - since).ToString("0") + " s"); foreach (var a in men) { var ai = (AiActorController)a.controller; W("    " + a.name + " " + a.Position() + ", has a way " + ai.HasPath() + ", " + Vector3.Distance(a.Position(), me.Position()).ToString("0.0") + " m from you"); }
+        }
+
+        // The enemy at the foot is sent to the top: his way may not use the rope.
+        if (foe != null)
+        {
+            foe.SpawnAt(below - into * 2f + Vector3.up * .2f, Quaternion.LookRotation(into)); foe.isInvulnerable = true; var ai = (AiActorController)foe.controller; yield return new WaitForSeconds(.5f); ai.OverrideDefaultMovement(); ai.Goto(top, true); bool on = false; for (float s = 0f; s < 12f; s += Time.deltaTime) { on |= foe.IsOnLadder(); yield return null; }
+            W("the enemy " + (on ? "CLIMBED THE ROPE" : "kept off the rope") + ", now " + foe.Position()); foe.isInvulnerable = false; ai.ReleaseDefaultMovementOverride(); foe.KillSilently();
+        }
+
+        // Taken down with somebody on it.
+        me.GetOnLadderAtHeight(rope, 2f); yield return new WaitForSeconds(.3f); AccessTools.Method(type, "Clear").Invoke(null, null); yield return new WaitForSeconds(1f); W("rope gone " + (rope == null) + ", you off it " + !me.IsOnLadder() + ", ladders left " + ActorManager.instance.ladders.Count(x => x == null) + " empty"); yield return new WaitForSeconds(4f);
+        climbing = false; me.isInvulnerable = safe; Destroy(eye.gameObject);
+    }
     IEnumerator Until(GameObject o, float since) { while (o != null) yield return null; W("the first M84's body went by itself " + (Time.time - since).ToString("0.0") + " s after it was thrown"); }
 
     // Our M84 (GUNLAB=flash): in the hand and thrown; then one among four soldiers (facing it, turned away, behind a wall, one of yours); then one in your own face.
@@ -992,6 +1056,7 @@ public class GunLab : BaseUnityPlugin
         if (only != null && only.Split(',').Contains("shmel-house")) { guns.Value = true; yield return ShmelHouse(from); }
         if (only != null && only.Split(',').Contains("knife")) { guns.Value = true; yield return Knife(from); }
         if (only != null && only.Split(',').Contains("kit")) { guns.Value = true; yield return SquadKit(from); }
+        if (only != null && only.Split(',').Contains("rope")) { guns.Value = true; yield return Rope(from); }
         if (only != null && only.Split(',').Contains("flash")) { guns.Value = true; yield return Flash(from); }
         if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
