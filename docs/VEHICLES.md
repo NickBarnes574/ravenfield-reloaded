@@ -2,7 +2,7 @@
 
 Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front, wheels that come off, the driver shot through his port, the gunner taken out with a sabot round. First the M1 Abrams (look and damage plan approved by Nick, 2 Jan 2027), then the T-72 for the enemy, then the first cars: the Humvee for your side and the UAZ for the enemy's (looks approved the same day), then the Willys jeep for yours, then the trucks: the LMTV for your side and the Ural-4320 for the enemy's, then the first troop carriers on tracks, the M2 Bradley and the BMP-2, and the two light ones, the M113 for your side and the MT-LB for the enemy's. This page is also the recipe for the next ones.
 
-**Status: Implemented, Built, Automated-test verified (rules, model file). UNTESTED IN GAME.**
+**Status: Implemented, Built, Automated-test verified (rules, model files). The Abrams and the T-72 RAN in 0.85.20.530: driving, hits on every part, the broken track and its repair work (docs/vehicles/tests in the project files). The roof gun's view and everything after that run: untested in game.
 
 | File | What |
 | --- | --- |
