@@ -2,6 +2,7 @@
 // page's Quick Play row. Screens feed real game facts in; tests/StageDTests.cs pins the wording and the edge cases.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RavenfieldController
 {
@@ -54,53 +55,20 @@ namespace RavenfieldController
         }
     }
 
-    // ---------- mutator manager (visual 08, spec 6) ----------
-    public enum MutEmpty { None, Missing, NoneEnabled, AllEnabled, NoMatch }
-
+    // ---------- mutators on one screen (menu rebuild step 5) ----------
     public static class MutatorView
     {
-        public static readonly string[] Pills = { "All", "Enabled", "Disabled" };
+        public const int SearchFrom = 8;      // more mutators than fit on the screen: a search field
 
-        // The pills own MutFilter.State ("" / "on" / "off"); the stored filter key is unchanged.
-        public static int PillOf(string state) => state == "on" ? 1 : state == "off" ? 2 : 0;
-        public static string StateOf(int pill) => pill == 1 ? "on" : pill == 2 ? "off" : "";
-
-        public static string Subtitle(int enabled) => "Configure gameplay modifications · " + (enabled == 0 ? "none enabled" : enabled + " enabled");
-
-        // "12 of 37 shown" when a search, pill or filter hides some; else "37 mutators".
-        public static string CountLine(int shown, int total) => shown == total ? total + (total == 1 ? " mutator" : " mutators") : shown + " of " + total + " shown";
-
-        // Spec 6: a toggle in a filtered view can hide the focused row; focus the nearest remaining one (-1 = none).
-        public static int NextFocus(int oldIndex, int newCount)
-        {
-            if (newCount <= 0) return -1;
-            if (oldIndex < 0) return 0;
-            return Math.Min(oldIndex, newCount - 1);
-        }
-
-        public static MutEmpty Empty(int total, int shown, int pill, bool searching, int otherFilters)
-        {
-            if (total <= 0) return MutEmpty.Missing;
-            if (shown > 0) return MutEmpty.None;
-            if (!searching && otherFilters == 0 && pill == 1) return MutEmpty.NoneEnabled;
-            if (!searching && otherFilters == 0 && pill == 2) return MutEmpty.AllEnabled;
-            return MutEmpty.NoMatch;
-        }
-
-        public static string EmptyTitle(MutEmpty e) => e == MutEmpty.Missing ? "No mutators installed" : e == MutEmpty.NoneEnabled ? "No mutators enabled"
-            : e == MutEmpty.AllEnabled ? "Every mutator is enabled" : e == MutEmpty.NoMatch ? "Nothing matches" : "";
-        public static string EmptyBody(MutEmpty e) => e == MutEmpty.Missing ? "Mutators come with the game and with Workshop mods."
-            : e == MutEmpty.NoneEnabled ? "Turn one on from All." : e == MutEmpty.AllEnabled ? "Nothing is disabled right now."
-            : e == MutEmpty.NoMatch ? "Clear the search or the filters to see more." : "";
-
-        public static string Source(bool official, string mod) => official ? "Official" : string.IsNullOrEmpty(mod) ? "From a mod" : "From " + mod;
-        public static string StatusText(bool on) => on ? "Enabled" : "Disabled";
-        public static string Description(string d) => string.IsNullOrEmpty(d) || d.Trim().Length == 0 ? "No description." : d.Trim();
-        public static string SettingsNote(bool has, bool on)
-        {
-            if (!has) return "This mutator has no settings.";
-            return on ? "Settings are saved with game configuration presets." : "Configure turns it on first.";
-        }
+        public static string Subtitle(int on) { return on == 0 ? "None on" : on + " on, for every mission until you turn " + (on == 1 ? "it" : "them") + " off"; }
+        // Those that were on when the screen opened come first, then the game's order.
+        public static List<MutRow> List(IEnumerable<MutRow> rows, string search) { return rows.Where(r => FindText.Hit(search, r.Name, r.Desc, r.Mod)).OrderBy(r => r.First ? 0 : 1).ThenBy(r => r.Order).ToList(); }
+        public static string EmptyTitle(int total) { return total == 0 ? "No mutators installed" : "Nothing matches"; }
+        public static string EmptyBody(int total) { return total == 0 ? "Mutators come with the game and with Workshop mods." : "Clear the search to see them all."; }
+        public static string Source(bool official, string mod) { return official ? "The game" : string.IsNullOrEmpty(mod) ? "Workshop" : "Workshop  ·  " + mod; }
+        public static string Meta(bool official, string mod, int settings) { return Source(official, mod) + (settings == 0 ? "" : "  ·  " + settings + (settings == 1 ? " setting" : " settings")); }
+        public static string Description(string d) { return string.IsNullOrEmpty(d) || d.Trim().Length == 0 ? "No description." : d.Trim(); }
+        public static string SettingsCaption(bool on) { return on ? "ITS SETTINGS" : "ITS SETTINGS, USED ONCE IT IS ON"; }
     }
 
     // ---------- co-op lobby (visuals 11 / 12, spec 7) ----------

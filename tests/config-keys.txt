@@ -148,7 +148,6 @@ Game.LastMapList
 Game.LastPlaylist
 Game.MapFilters
 Game.ModFilters
-Game.MutatorFilters
 Game.RecentMaps
 Game.RecentVehicles
 Game.RecentWeapons

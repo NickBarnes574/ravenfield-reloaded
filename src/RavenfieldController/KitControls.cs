@@ -202,10 +202,10 @@ namespace RavenfieldController
                 if (item.Icon != null) left = Tokens.Space.L + Tokens.Metrics.IconSize * 0.75f + Tokens.Space.M;
             }
             bool two = !string.IsNullOrEmpty(meta);
-            item.Title = Kit.Label(go.transform, title, TS.Body, FontStyle.Normal, Theme.TextPrimary, two ? TextAnchor.LowerLeft : TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(left, two ? 38 : 0), new Vector2(-170, two ? -6 : 0));
+            item.Title = Kit.Label(go.transform, title, TS.Body, FontStyle.Normal, Theme.TextPrimary, two ? TextAnchor.LowerLeft : TextAnchor.MiddleLeft, new Vector2(0, two ? 0.5f : 0f), Vector2.one, new Vector2(left, 0), new Vector2(-170, two ? -6 : 0));     // two lines meet in the middle at any height
             item.Title.horizontalOverflow = HorizontalWrapMode.Wrap; item.Title.verticalOverflow = VerticalWrapMode.Truncate;
             item.Title.name = "Title";
-            item.Meta = Kit.Label(go.transform, meta ?? "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(left, 6), new Vector2(-170, -44));
+            item.Meta = Kit.Label(go.transform, meta ?? "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(left, 6), new Vector2(-170, -4));
             item.Meta.name = "Meta"; item.Meta.horizontalOverflow = HorizontalWrapMode.Wrap; item.Meta.verticalOverflow = VerticalWrapMode.Truncate;
             item.Meta.gameObject.SetActive(two);
             item.Status = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(left, 0), new Vector2(-Tokens.Space.XL, 0));

@@ -37,32 +37,11 @@ static class StageDTests
         Eq("Vanilla", ArmyCard.PresetName("DEFAULT"), "default preset");
         Eq("Modern Warfare", ArmyCard.PresetName("Modern Warfare"), "named preset");
 
-        // ---------- mutator manager ----------
-        for (int p = 0; p < 3; p++) Eq(p, MutatorView.PillOf(MutatorView.StateOf(p)), "pill round trip " + p);
-        Eq("", MutatorView.StateOf(0), "All = no state filter");
-        Eq(1, MutatorView.PillOf("on"), "stored on -> Enabled pill");
-        Eq("37 mutators", MutatorView.CountLine(37, 37), "count all");
-        Eq("1 mutator", MutatorView.CountLine(1, 1), "count one");
-        Eq("4 of 37 shown", MutatorView.CountLine(4, 37), "count filtered");
-        Eq("Configure gameplay modifications · 3 enabled", MutatorView.Subtitle(3), "subtitle");
-        Eq("Configure gameplay modifications · none enabled", MutatorView.Subtitle(0), "subtitle none");
-        Eq(2, MutatorView.NextFocus(2, 5), "focus stays");
-        Eq(3, MutatorView.NextFocus(4, 4), "last row hidden -> new last");
-        Eq(-1, MutatorView.NextFocus(0, 0), "empty -> recovery");
-        Eq(0, MutatorView.NextFocus(-1, 3), "no focus -> first");
-        Eq(MutEmpty.Missing, MutatorView.Empty(0, 0, 0, false, 0), "missing content");
-        Eq(MutEmpty.None, MutatorView.Empty(10, 3, 1, false, 0), "rows shown");
-        Eq(MutEmpty.NoneEnabled, MutatorView.Empty(10, 0, 1, false, 0), "enabled pill empty");
-        Eq(MutEmpty.AllEnabled, MutatorView.Empty(10, 0, 2, false, 0), "disabled pill empty");
-        Eq(MutEmpty.NoMatch, MutatorView.Empty(10, 0, 1, true, 0), "search empty");
-        Eq(MutEmpty.NoMatch, MutatorView.Empty(10, 0, 0, false, 1), "filter empty");
-        Eq("Nothing matches", MutatorView.EmptyTitle(MutEmpty.NoMatch), "no match title");
-        Eq("Official", MutatorView.Source(true, "x"), "official source");
-        Eq("From Zombies", MutatorView.Source(false, "Zombies"), "mod source");
-        Eq("From a mod", MutatorView.Source(false, ""), "unknown mod");
-        Eq("No description.", MutatorView.Description("  "), "blank description");
-        Eq("This mutator has no settings.", MutatorView.SettingsNote(false, true), "no settings");
-        Eq("Configure turns it on first.", MutatorView.SettingsNote(true, false), "configure enables");
+        // ---------- mutators ----------
+        Eq("None on", MutatorView.Subtitle(0), "none on"); Eq("1 on, for every mission until you turn it off", MutatorView.Subtitle(1), "one on"); Eq("3 on, for every mission until you turn them off", MutatorView.Subtitle(3), "three on");
+        Eq("The game", MutatorView.Source(true, "x"), "the game's"); Eq("Workshop  ·  Zombies", MutatorView.Source(false, "Zombies"), "a mod's"); Eq("Workshop", MutatorView.Source(false, ""), "unknown mod");
+        Eq("The game", MutatorView.Meta(true, "", 0), "no settings"); Eq("The game  ·  1 setting", MutatorView.Meta(true, "", 1), "one setting"); Eq("Workshop  ·  A  ·  3 settings", MutatorView.Meta(false, "A", 3), "three settings");
+        Eq("No mutators installed", MutatorView.EmptyTitle(0), "none installed"); Eq("Nothing matches", MutatorView.EmptyTitle(4), "nothing found"); Eq("No description.", MutatorView.Description("  "), "blank description");
 
         // ---------- lobby ----------
         var h = new LobbyFacts { Host = true, Peers = 0, Me = "Nick", Lan = "192.168.86.20", Port = 7777, Block = "Waiting for a guest to join. Close the session to play solo." };

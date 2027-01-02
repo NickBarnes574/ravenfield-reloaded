@@ -43,26 +43,11 @@ static class FindTests
 
         var m = new[]
         {
-            new MutRow { Name = "Zombie Mode", Desc = "Infected squads", Mod = "Zomb Pack", On = true, HasSettings = true, Order = 2 },
-            new MutRow { Name = "Ammo Boxes", Desc = "More ammo", Official = true, Order = 0 },
-            new MutRow { Name = "Zombie Waves", Desc = "Endless waves", Mod = "Zomb Pack", Order = 3 },
-            new MutRow { Name = "Bullet Time", Desc = "Slow motion", Official = true, HasSettings = true, Order = 1 },
+            new MutRow { Name = "Zombie Mode", Desc = "Infected squads", Mod = "Zomb Pack", First = true, Order = 2 }, new MutRow { Name = "Ammo Boxes", Desc = "More ammo", Order = 0 },
+            new MutRow { Name = "Zombie Waves", Desc = "Endless waves", Mod = "Zomb Pack", Order = 3 }, new MutRow { Name = "Bullet Time", Desc = "Slow motion", Order = 1 },
         };
-        var f = new MutFilter();
-        Eq("Ammo Boxes,Bullet Time,Zombie Mode,Zombie Waves", Names(MutFind.Apply(m, "", f)), "default order");
-        Eq("Zombie Mode,Zombie Waves", Names(MutFind.Apply(m, "zomb", f)), "search");
-        Eq("Zombie Waves", Names(MutFind.Apply(m, "endless", f)), "search description");
-        f.Source = "official"; Eq("Ammo Boxes,Bullet Time", Names(MutFind.Apply(m, "", f)), "official");
-        f = new MutFilter { State = "on" }; Eq("Zombie Mode", Names(MutFind.Apply(m, "", f)), "on");
-        f = new MutFilter { State = "off", Settings = "yes" }; Eq("Bullet Time", Names(MutFind.Apply(m, "", f)), "off + settings");
-        f = new MutFilter { Sort = MutSort.OnFirst }; Eq("Zombie Mode,Ammo Boxes,Bullet Time,Zombie Waves", Names(MutFind.Apply(m, "", f)), "on first");
-        f = new MutFilter { Sort = MutSort.Name, Source = "Zomb Pack", State = "off", Settings = "yes" };
-        var r2 = MutFilter.Read(f.Write());
-        Eq(f.Write(), r2.Write(), "round trip"); Eq(3, r2.Count, "count");
-        Eq("", MutFilter.Read("state=maybe;settings=no;sort=X").Write(), "junk ignored");
-        Eq("MUTATORS  ·  2 of 4  ·  Search: zomb  ·  1 on", MutFind.CountLine(2, 4, 1, MutFind.ActiveLine("zomb", new MutFilter())), "count line");
-        Eq("MUTATORS  ·  4  ·  none on", MutFind.CountLine(4, 4, 0, ""), "count line plain");
-        Eq("Source: Any mod  ·  State: Off  ·  Has settings", MutFind.ActiveLine("", new MutFilter { Source = "mods", State = "off", Settings = "yes" }), "active line");
+        Eq("Zombie Mode,Ammo Boxes,Bullet Time,Zombie Waves", Names(MutatorView.List(m, "")), "the ones that are on first");
+        Eq("Zombie Mode,Zombie Waves", Names(MutatorView.List(m, "zomb")), "search"); Eq("Zombie Waves", Names(MutatorView.List(m, "endless")), "search description"); Eq("", Names(MutatorView.List(m, "zzqx")), "nothing found");
 
         var s = new[]
         {

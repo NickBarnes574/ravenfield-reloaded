@@ -333,6 +333,7 @@ Drawings: project files `docs/ux/menus-2027/`.
 - Mods, Workshop and the map editor are opened from Settings > Support (`ModsTab`), not during a match.
 - No original game screens for resolution, window mode, key bindings and saving: they are Settings pages and our own dialogs.
 - Different from the drawings for now: no ARMORY line until it can open outside a mission; squad rules are one row in Settings > Gameplay that opens their list. Kept on purpose: "Support details" below Support says what the choice brings and opens the single rules; an own mix reads Custom.
+- Mutators (`MutatorsScreen`): switches on the left, the highlighted one's text and settings on the right, all changed at once. Right goes to the settings, B comes back. The ones that are on stand first when the screen opens and nothing moves while you switch. A search field only with more than eight of them. Replaces the pills, filters and settings page of the UX-03d manager.
 - Difficulty and Support (`MissionSetup`, `MissionRules`): only for our own missions, Standard unless chosen. Relaxed, Standard, Brutal set `OwnMaps.Level`, which the map's plugin reads (guards, reinforcements, countdown, cameras), and the enemy's skill. None, Standard, Full write the fire support, drone and vehicle drop rules.
 
 ## 9. Interaction and motion

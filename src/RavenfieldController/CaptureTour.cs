@@ -120,9 +120,7 @@ namespace RavenfieldController
                 Step(p, "browser-add-maps-2-marked", () => { Hub(RotationScreen.Instance); MapBrowser.ShowFor(BrowserCaller.Batch, -1, l => { }); MapBrowser.Instance.MarkForReview(2); });
                 Step(p, "saved-lists", () => { Hub(RotationScreen.Instance); SavedListsScreen.Show(); });
                 Step(p, "armies-mutators", () => Hub(ArmiesScreen.Instance));
-                Step(p, "mutators-all", () => { Hub(ArmiesScreen.Instance); MutatorsScreen.Show(null); MutatorsScreen.Instance.ReviewView(0, ""); });
-                Step(p, "mutators-enabled", () => { Hub(ArmiesScreen.Instance); MutatorsScreen.Show(null); MutatorsScreen.Instance.ReviewView(1, ""); });
-                Step(p, "mutators-filtered-empty", () => { Hub(ArmiesScreen.Instance); MutatorsScreen.Show(null); MutatorsScreen.Instance.ReviewView(0, "zzqx"); });
+                Step(p, "mutators-all", () => { Hub(ArmiesScreen.Instance); MutatorsScreen.Show(null); });
                 foreach (var lp in LobbyPreviews())
                 {
                     var kv = lp;
