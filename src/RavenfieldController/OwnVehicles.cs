@@ -167,7 +167,7 @@ namespace RavenfieldController
         static void RoofGun(VehicleSpec s, Vehicle v, MountedStabilizedTurret w, Transform root, Func<P3, Vector3> at, Transform gunBox, P3 axis)
         {
             var m = MountSpec.All.First(x => x.Id == s.RoofGunMount); var seat = v.seats[1]; var turn = w.bearingTransform; var tip = w.pitchTransform; var pivot = new P3(axis.X, s.RoofGun.Y - m.Bore, axis.Z); bool inside = w.transform.IsChildOf(tip) && w.transform != tip; var above = inside && seat.thirdPersonCamera != null ? seat.thirdPersonCamera.transform : null; var aboveAt = above != null ? above.position - tip.position : Vector3.zero; var aboveTurn = above != null ? above.rotation : Quaternion.identity;      // the carrier's weapon hangs on what it tips, the others' carry it
-            if (turn != w.transform && turn.IsChildOf(w.transform)) { w.transform.rotation = Quaternion.identity; w.transform.position = at(pivot); } turn.position = at(pivot); turn.rotation = Quaternion.identity; w.transform.rotation = Quaternion.identity; w.transform.position = turn.position; for (var t = tip; t != null && t != w.transform && t != turn; t = t.parent) { t.rotation = Quaternion.identity; }
+            if (turn != w.transform && turn.IsChildOf(w.transform)) { w.transform.rotation = Quaternion.identity; w.transform.position = at(pivot); } turn.position = at(pivot); turn.rotation = Quaternion.identity; w.transform.rotation = Quaternion.identity; w.transform.position = turn.position; var chain = new List<Transform>(); for (var t = tip; t != null && t != w.transform && t != turn; t = t.parent) chain.Insert(0, t); foreach (var t in chain) t.rotation = Quaternion.identity;      // from the top down: a parent turned afterwards would take the gun along, and his eye and hands, placed by it below, would be a quarter turn off once the game has straightened it (he saw only the roof, 0.85.20.530)
             tip.position = at(new P3(s.RoofGun.X, s.RoofGun.Y - m.Bore, s.RoofGun.Z)); if (inside) { w.transform.rotation = Quaternion.identity; w.transform.position = tip.position; w.configuration.muzzles[0].rotation = Quaternion.identity; } if (above != null) { above.position = tip.position + aboveAt; above.rotation = aboveTurn; } if (gunBox != null) { gunBox.localPosition = new Vector3(0f, m.Bore, 0f); var b = gunBox.GetComponent<BoxCollider>(); if (b != null) { b.center = Vector3.zero; b.size = new Vector3(.2f, .2f, .2f); } }
 
             // His place turns with the gun. The box you look at to get in stays over the whole turret.
@@ -177,7 +177,10 @@ namespace RavenfieldController
 
             w.displayName = m.Name; Mounts.Dress(m, w, seat, false); w.clampX.enabled = false; w.clampY.min = -38f; w.clampY.max = 12f; Mounts.Numbers(m, w);
             var yoke = turn.Find("Reloaded head"); if (yoke != null) yoke.position = at(s.RoofGun);      // it stands in front of him, not where he turns
-            if (seat.camera != null) { var c = seat.camera.transform; c.SetParent(tip, false); c.position = Mounts.Find(tip, Mounts.Hold).TransformPoint(new Vector3(0f, m.SightY, m.EyeZ)); c.rotation = Quaternion.identity; }
+            if (seat.camera != null) { var c = seat.camera.transform; c.SetParent(tip, false); c.position = Mounts.Find(tip, Mounts.Hold).TransformPoint(new Vector3(0f, m.SightY, m.EyeZ)); c.rotation = Quaternion.identity;
+                // As the game has it at its open guns: it may come close to the gun, zooms when he aims, and the picture doesn't slip away from the sights with every round.
+                seat.camera.nearClipPlane = .1f; w.aimCamera = seat.camera; foreach (var x in seat.camera.GetComponents<PlayerRecoilCamera>()) UnityEngine.Object.DestroyImmediate(x);
+            }
         }
 
         // ---------- shots ----------
@@ -304,7 +307,7 @@ namespace RavenfieldController
     {
         MountedStabilizedTurret main, missile;
         Transform top, hatch, head, barrel; MeshFilter[] tracks; Transform[][] wheels; GameObject[] glass, skirts; Mesh[] links; Transform launcher; float raised; ParticleSystem ammoFire; readonly GameObject[] lying = new GameObject[2]; readonly float[] run = new float[2]; readonly int[] shown = { 0, 0 };
-        float open, alertAt = -100f, recoil, ammoOut; int had; Actor roofMan; AiActorController ai;
+        Renderer[] roofGun = new Renderer[0]; bool roofHidden; float open, alertAt = -100f, recoil, ammoOut; int had; Actor roofMan; AiActorController ai;
 
         void Awake()
         {
@@ -312,7 +315,9 @@ namespace RavenfieldController
             hatch = body.Find("Reloaded hatch"); head = body.Find("Reloaded head"); barrel = main != null ? Mounts.Find(main.pitchTransform, "Reloaded barrel") : null; tracks = new[] { body.Find("Reloaded trackL").GetComponent<MeshFilter>(), body.Find("Reloaded trackR").GetComponent<MeshFilter>() };
             links = Enumerable.Range(0, s.Phases).Select(i => OwnVehicles.Piece(s, "track" + i)).ToArray(); wheels = new[] { "L", "R" }.Select(x => Enumerable.Range(0, s.Wheels.Length).Select(i => body.Find("Reloaded wheel" + x + i)).Concat(new[] { body.Find("Reloaded idler" + x), body.Find("Reloaded sprocket" + x) }).ToArray()).ToArray();
             glass = Enumerable.Range(0, s.Windows.Length).Select(i => body.Find("Reloaded glass" + i).gameObject).ToArray(); skirts = new[] { "L0", "L1", "R0", "R1" }.Select(x => body.Find("Reloaded skirt" + x)).Select(x => x != null ? x.gameObject : null).ToArray();
-            var f = Mounts.Find(transform, "Reloaded ammunition fire"); ammoFire = f != null ? f.GetComponent<ParticleSystem>() : null; had = main != null ? main.configuration.ammo : 0;
+            var f = Mounts.Find(transform, "Reloaded ammunition fire"); ammoFire = f != null ? f.GetComponent<ParticleSystem>() : null;
+            if (main != null && s.RoofGunMount != null && v.seats[1].weapons.Length > 0) { var w = v.seats[1].weapons[0] as MountedStabilizedTurret; if (w != null) roofGun = w.bearingTransform.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("Reloaded") && (r.transform.IsChildOf(w.pitchTransform) || r.name == "Reloaded head")).ToArray(); }
+            had = main != null ? main.configuration.ammo : 0;
         }
         void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); foreach (var g in lying) if (g != null) Destroy(g, 20f); }
 
@@ -421,11 +426,14 @@ namespace RavenfieldController
 
         protected override void Mended(VehiclePart p) { if (p != VehiclePart.TrackL && p != VehiclePart.TrackR) return; int i = p == VehiclePart.TrackL ? 0 : 1; tracks[i].gameObject.SetActive(true); if (lying[i] != null) Destroy(lying[i]); }
 
-        void FixedUpdate() { if (!dead && v != null && !v.dead && v.rigidbody != null && !State.Drives(Time.time)) { var w = v.rigidbody.velocity; w.y = 0f; v.rigidbody.AddForce(-w * 2.5f, ForceMode.Acceleration); } }      // nothing turns any more: it comes to a stop
+        void FixedUpdate() { if (!dead && v != null && !v.dead && v.rigidbody != null && !State.Drives(Time.time)) { var w = v.rigidbody.velocity; w.y = 0f; v.rigidbody.AddForce(-w * (w.sqrMagnitude > 4f ? 2.5f : 8f), ForceMode.Acceleration); } }      // nothing turns any more: it comes to a stop, and stays there though the driver keeps trying (that lets go of the brakes, and a creeping tank is never repaired)
 
         void Look()
         {
             float now = Time.time, dt = Time.deltaTime;
+            // Its barrel hung into the gunner's picture from above: the sight sits right under it. Only its shadow stays while you look through there.
+            bool sight = roofGun.Length > 0 && Mine && main.aimCamera != null && LocalPlayer.controller != null && LocalPlayer.controller.GetActiveCamera() == main.aimCamera;
+            if (sight != roofHidden) { roofHidden = sight; foreach (var r in roofGun) if (r != null) r.shadowCastingMode = sight ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On; }
             // Wheels and links run with the ground under each side.
             for (int i = 0; i < 2; i++)
             {
