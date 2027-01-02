@@ -36,6 +36,9 @@ namespace RavenfieldController
             var from = GameApc(); var theirs = from.GetComponent<Vehicle>().seats[0]; var go = UnityEngine.Object.Instantiate(from.transform.Find(CannonTurret).gameObject, v.transform); go.name = CannonTurret;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) if (r is MeshRenderer) { var f = r.GetComponent<MeshFilter>(); if (f != null) f.sharedMesh = null; r.enabled = false; }
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(c);
+            // Only the turret is copied, so what on it points at the rest of the carrier still points at the game's own. Its camera waits for somebody in that driver's seat before it works out its picture, and drew with an empty one:
+            // a yellow haze, hundreds of "view frustum" lines, and the game crashed after a few seconds (BTR-80, 0.85.20.546). It listens to our seat now. The range finder wrote into the carrier's display.
+            foreach (var x in go.GetComponentsInChildren<PlayerRecoilCamera>(true)) { x.activePlayerSeat = seat; x.cameraHud = null; } foreach (var x in go.GetComponentsInChildren<Rangefinder>(true)) UnityEngine.Object.DestroyImmediate(x);
             var thrown = go.transform.Find(Thrown); if (thrown != null) { if (v.activateOnDeath != null) v.activateOnDeath = v.activateOnDeath.Concat(new[] { thrown.gameObject }).ToArray(); }
             var w = go.GetComponentsInChildren<MountedStabilizedTurret>(true).First(); seat.weapons = new MountedWeapon[] { w }; seat.type = theirs.type; seat.camera = w.aimCamera; var above = Mounts.Find(go.transform, "TP Camera"); seat.thirdPersonCamera = above != null ? above.GetComponent<Camera>() : null;
             v.disableOnDeath = (v.disableOnDeath ?? new GameObject[0]).Concat(new[] { go }).ToArray(); return w;

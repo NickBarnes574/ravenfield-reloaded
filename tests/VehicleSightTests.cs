@@ -26,6 +26,9 @@ static class VehicleSightTests
             True(File.Exists(Path.Combine(src, "..", "..", "assets", "art", "sight-" + s.Id + ".png")), s.Id + " has a picture"); True(s.Names.Length == s.Choices + 1 && s.Names[0] == "1X" && s.Names.Length <= 5, s.Id + " names"); for (int i = 1; i < s.Steps.Length; i++) True(s.Steps[i] > s.Steps[i - 1], s.Id + " steps rise");
             True(!s.Heat || s.IsHeat(s.Choices - 1) && s.Zoom(s.Choices - 1) == s.Steps[s.Steps.Length - 1] && !s.IsHeat(0), s.Id + " heat is the last step");
         }
+        // A camera that can't draw is found before it crashes the game: the BTR-80's had an empty picture.
+        Func<float, float, float, float, float, string> cam = (size, angle, near, far, m) => M.Unusable(100f, 5f, -900f, 0f, -0.1f, 0.99f, 1f, size, 1f, angle, near, far, m, m * 1.78f, m == 0f ? 0f : -1f, m == 0f ? 0f : -0.5f, m == 0f ? 0f : -1f);
+        True(cam(1f, 60f, 0.25f, 4000f, 0.97f) == null && cam(1f, 6f, 0.1f, 4000f, 10.7f) == null, "a good camera, zoomed in too"); True(cam(1f, 60f, 0.25f, 4000f, 0f) == "an empty picture" && cam(0f, 60f, 0.25f, 4000f, 0.97f) == "no size" && cam(1f, 0f, 0.25f, 4000f, 0.97f) == "a wrong angle" && cam(1f, 60f, 5f, 4f, 0.97f) == "wrong planes" && cam(1f, float.NaN, 0.25f, 4000f, 0.97f) == "not a number", "bad cameras");
         True(string.Join(" ", SightStyle.Of("abrams").Names) == "1X 3X 10X HEAT" && string.Join(" ", SightStyle.Of("t72").Names) == "1X 8X", "words");
 
         // The glass: nearly the whole height; the window nearly the whole width, on every screen.
