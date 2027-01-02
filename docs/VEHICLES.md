@@ -60,7 +60,7 @@ All numbers are our choices and meant to be tuned.
 - **Crew:** four men. A dead driver or gunner is replaced after 10 s as long as there are men. With one man left nobody fires. With none everybody in it dies and it stands empty until somebody gets in.
 - **The driver's windows:** a rifle bullet breaks one, the next one through it hits him. A .50 goes through at once. While nothing is going on an AI driver looks out of his hatch, and one shot is enough.
 - **Commander:** whoever stands at the gun on the roof. He can be shot there.
-- **Repairs:** 20 s a part, standing still, 5 s after the last hit. A mechanic outside halves it, and your squad's mechanic goes to a tank with broken parts though its health is full. Holding the stick doesn't stop a repair: a tank that can't drive stays where it is.
+- **Repairs:** 20 s a part, standing still, 5 s after the last hit, by anybody who sits in it (not only the driver). A mechanic outside halves it, and your squad's mechanic goes to a tank with broken parts though its health is full. Holding the stick doesn't stop a repair: a tank that can't drive stays where it is.
 
 ## The T-72
 

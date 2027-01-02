@@ -94,7 +94,8 @@ namespace RavenfieldController
         // A driver without a gun: the game's riders see the carrier from behind, with a camera that turns with the player. He gets one of those as his outside view, and one at his own place, looking around in the same way.
         static void Eyes(Seat x, Camera riders, Transform root, Vector3 eye)
         {
-            x.camera = null; x.thirdPersonCamera = null; if (riders == null) return; var place = Empty("driver's eye", root, Vector3.zero); place.position = eye; place.rotation = root.rotation;
+            x.type = Seat.Type.FreelookUnarmed; x.camera = null; x.thirdPersonCamera = null; if (riders == null) return;      // both hands on the sticks
+            var place = Empty("driver's eye", root, Vector3.zero); place.position = eye; place.rotation = root.rotation;
             var inside = UnityEngine.Object.Instantiate(riders.gameObject, place); inside.name = "Reloaded driver camera"; inside.transform.localPosition = Vector3.zero; inside.transform.localRotation = Quaternion.identity; x.camera = inside.GetComponent<Camera>(); if (inside.GetComponent<ThirdPersonCameraLook>() == null) inside.AddComponent<ThirdPersonCameraLook>();
             var shows = inside.GetComponent<CameraOverrideRenderOptions>(); if (shows != null) UnityEngine.Object.DestroyImmediate(shows);      // what a view from outside draws, such as himself
             x.camera.nearClipPlane = .1f; x.camera.enabled = false;

@@ -411,7 +411,7 @@ namespace RavenfieldController
             // Whoever stands at the gun on the roof is the commander.
             var man = s.RoofGunMount != null ? v.seats[1].occupant : null; if (roofMan != null && man == null && roofMan.dead) { string say = State.Break(VehiclePart.Commander, now); if (say != null) Plugin.Log.LogInfo("[Vehicles] " + v.name + ": " + say + " at the gun on the roof"); } roofMan = man;
 
-            Tend(d != null, mechanic, stands, now);
+            bool someone = d != null; for (int i = 1; i < v.seats.Count && !someone; i++) someone = v.seats[i].IsOccupied(); Tend(someone, mechanic, stands, now);      // anybody in it mends it, also with the driver's place empty: otherwise whoever is alone at the roof gun reads "repair 20 s" for ever
             bool go = State.Drives(now); Drive(go ? 1f : 0f, go ? 1f : 0f); if (main != null) main.maxTurnSpeed = State.Aims(now) ? s.TurnSpeed : 0f; if (missile != null) Missiles(d); if (rear.Length > 0) Doors(now);
             Smoke();
             if (ammoOut > 0f && now > ammoOut) { ammoOut = 0f; ammoFire.Stop(); }
