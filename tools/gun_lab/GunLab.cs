@@ -29,7 +29,7 @@ public class GunLab : BaseUnityPlugin
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
-    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Gadgets]") || t.Contains("[Kit]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Vehicles]") || t.Contains("[Planes]") || t.Contains("[Gadgets]") || t.Contains("[Kit]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
     void Update()
     {
         if (started || Time.frameCount % 30 != 0) return;
@@ -600,6 +600,25 @@ public class GunLab : BaseUnityPlugin
         var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(LocalPlayer.controller.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f;
         foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f), new Vector3(-1.6f, .7f, -2.2f) }) { var at0 = him.CenterPosition(); var turn = Quaternion.Euler(0f, him.controller.FacingDirection() == Vector3.zero ? 40f : Quaternion.LookRotation(him.controller.FacingDirection()).eulerAngles.y, 0f); o.transform.position = at0 + turn * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot("igla-" + (side.z < 0f ? "behind" : side.x < 0f ? "left" : "right")); } Destroy(o.gameObject); if (!him.dead) him.KillSilently();
     }
+    // One of our planes flying past (GUNLAB=plane-an26, plane-a10): four pictures from the ground where a soldier stands, zoomed in on it, and three from right beside it.
+    IEnumerator Fly(string id, Vector3 from)
+    {
+        W("--- plane " + id); Park(from); var types = AccessTools.TypeByName("RavenfieldController.PlaneSpec"); var spec = AccessTools.Field(types, id == "a10" ? "A10" : "An26").GetValue(null);
+        var prefab = (GameObject)AccessTools.Method(AccessTools.TypeByName("RavenfieldController.So06Support"), "Plane").Invoke(null, null); if (prefab == null) { W("NO PLANE"); yield break; }
+        try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+        var main = GameManager.GetMainCamera(); var cam = new GameObject("plane lab").AddComponent<Camera>(); if (main != null) cam.CopyFrom(main); cam.depth = 90f; cam.nearClipPlane = .3f; cam.farClipPlane = 3000f;
+        var plane = Instantiate(prefab, stand, facing); AccessTools.Method(AccessTools.TypeByName("RavenfieldController.OwnPlanes"), "Dress").Invoke(null, new[] { plane, spec }); float s = 0f; var show = plane.GetComponent<AirdropAnimation>();
+        foreach (var r in plane.GetComponentsInChildren<MeshRenderer>()) W("  " + (r.enabled ? "seen" : "hidden") + ": " + r.name + ", " + r.bounds.size.ToString("0.0") + " m, " + r.sharedMaterial.name);
+        W(plane.GetComponentsInChildren<MeshRenderer>().Any(r => r.name.StartsWith("Reloaded")) ? "ok, ours" : "FAILED, the game's plane");
+        var at = stand + facing * Vector3.right * 40f + Vector3.up * 1.7f; var views = new[] { new { T = 7f, P = at, Near = false }, new { T = 9f, P = at, Near = false }, new { T = 10f, P = at, Near = false }, new { T = 11.5f, P = at, Near = false }, new { T = 12.5f, P = new Vector3(18f, -9f, 24f), Near = true }, new { T = 13.5f, P = new Vector3(-26f, 7f, 4f), Near = true }, new { T = 14.5f, P = new Vector3(8f, -14f, -26f), Near = true } }; int n = 0;
+        foreach (var v in views)
+        {
+            while (s < v.T && plane != null) { yield return null; s += Time.deltaTime; } if (plane == null) { W("FAILED, gone after " + s + " s"); break; }
+            var on = show.flightParent; cam.transform.position = v.Near ? on.TransformPoint(v.P) : v.P; cam.transform.LookAt(on.position); cam.fieldOfView = v.Near ? 55f : Mathf.Clamp(2f * Mathf.Rad2Deg * Mathf.Atan(20f / Vector3.Distance(v.P, on.position)), 4f, 50f);
+            W("  " + s.ToString("0.0") + " s: " + (on.position - stand).ToString("0") + " from where it drops"); yield return Shot("plane-" + id + "-" + ++n); s += Time.deltaTime;
+        }
+        Destroy(cam.gameObject); while (plane != null && s < 32f) { yield return null; s += Time.deltaTime; } W(plane == null ? "ok, gone after " + s.ToString("0") + " s" : "FAILED, still there");
+    }
     // An enemy with a rifle and an Igla, and your helicopter with you in it, hanging in the air (GUNLAB=igla-heli): at 144 m, at 450 m, at 560 m (he must not fire), and one that is there before he notices anybody.
     // You stay alive and the helicopter whole; what counts is when he takes the launcher up, when he fires, and the pause until the next shot.
     IEnumerator IglaHeli(Vector3 from)
@@ -704,6 +723,7 @@ public class GunLab : BaseUnityPlugin
         on = true;
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("vehicle-")) { guns.Value = true; if (x == "vehicle-humvee" || x == "vehicle-uaz" || x == "vehicle-jeep" || x == "vehicle-jeepgun" || x == "vehicle-lmtv" || x == "vehicle-ural" || x == "vehicle-stryker" || x == "vehicle-btr80" || x == "vehicle-titan" || x == "vehicle-a1" || x == "vehicle-bl680") yield return Car(x.Substring(8), from); else if (IsHeli(x.Substring(8))) yield return Heli(x.Substring(8), from); else yield return Tank(x.Substring(8), from); }
+        if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("plane-")) { guns.Value = true; yield return Fly(x.Substring(6), from); }
         if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("igla")) { guns.Value = true; yield return Igla(from); }
