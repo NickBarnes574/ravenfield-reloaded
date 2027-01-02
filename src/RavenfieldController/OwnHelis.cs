@@ -40,6 +40,8 @@ namespace RavenfieldController
             var body = Empty("body", root, new Vector3(0f, -s.Under, 0f)); var near = new List<Renderer> { Hang(s, "hull", body, Vector3.zero) }; var far = new List<Renderer> { Hang(s, "far_hull", body, Vector3.zero) };
             for (int i = 0; i < s.Panes; i++) { var g = Hang(s, "glass" + i, body, Vector3.zero, "pane" + i); if (g != null && clear != null) g.sharedMaterial = clear; near.Add(g); }
 
+            for (int i = 0; i < h.Fans.Length; i++) { var place = Empty("fan place" + i, body, V(h.Fans[i].At)); place.localRotation = Quaternion.Euler(h.Fans[i].Pitch, h.Fans[i].Yaw, 0f); near.Add(Hang(s, "fan", place, Vector3.zero)); }
+
             // Both rotors turn with the game's engine, and become a blur as its own do.
             Spins(s, turns, at(h.Hub), Quaternion.identity, new Vector3(0f, 1000f, 0f), "rotorhead", "blades", Quaternion.identity, 2.06f * h.RotorR, new Vector3(0f, .05f, 0f), Quaternion.Euler(-90f, 0f, 0f));
             Spins(s, tail, at(h.TailHub), Quaternion.LookRotation(V(h.TailAxis)), new Vector3(0f, 0f, -1000f), "tailhead", "tailblades", Quaternion.FromToRotation(Vector3.right, Vector3.forward), 2.13f * h.TailR, Vector3.zero, Quaternion.Euler(0f, h.TailHub.X * h.TailAxis.X > 0f ? 180f : 0f, 0f));      // its blur looks outward
@@ -157,12 +159,12 @@ namespace RavenfieldController
     internal class OwnHelicopter : OwnParts
     {
         static readonly FieldInfo driverInput = AccessTools.Field(typeof(Vehicle), "driverInput");
-        Helicopter heli; HeliSpec h; Rotor main, tail; GameObject[] mainParts, tailParts; float force, agile, ground, lift, spare, pilotless; bool lit, seen, air; Actor pilot; DamageInfo who;
+        Helicopter heli; HeliSpec h; Rotor main, tail; GameObject[] mainParts, tailParts; Transform[] fans; float force, agile, ground, lift, spare, pilotless, fan; bool lit, seen, air; Actor pilot; DamageInfo who;
 
         void Awake()
         {
             Start_(); heli = (Helicopter)v; h = s.Heli; force = heli.rotorForce; agile = heli.manouverability; ground = heli.groundEffectAcceleration; lift = heli.aerodynamicLift; main = transform.Find("Rotor").GetComponent<Rotor>(); tail = transform.Find("Tail Rotor Parent").GetComponent<Rotor>();
-            mainParts = Turning(main); tailParts = Turning(tail); var b = GetComponent<Rigidbody>(); if (b != null) b.centerOfMass = new Vector3(0f, HeliSpec.MiddleY - s.Under, HeliSpec.MiddleZ); spare = HeliSpec.FlareSeconds;      // its boxes weigh as much in the tail as in the cabin: it would hang on its rotor tail down
+            fans = Enumerable.Range(0, h.Fans.Length).Select(i => body.Find("Reloaded fan place" + i + "/Reloaded fan")).Where(t => t != null).ToArray(); mainParts = Turning(main); tailParts = Turning(tail); var b = GetComponent<Rigidbody>(); if (b != null) b.centerOfMass = new Vector3(0f, HeliSpec.MiddleY - s.Under, HeliSpec.MiddleZ); spare = HeliSpec.FlareSeconds;      // its boxes weigh as much in the tail as in the cabin: it would hang on its rotor tail down
         }
         // In the cockpit of one of ours that still flies or stands: a shut seat. Shot_: whom we are taking out of it right now (he leaves the seat before he dies).
         internal static Actor Shot_; internal static bool Inside(Seat x) { return x != null && x.enclosed && x.vehicle != null && !x.vehicle.dead && OwnVehicles.Of(x.vehicle) is OwnHelicopter; }
@@ -238,7 +240,7 @@ namespace RavenfieldController
             if (dead || Time.deltaTime <= 0f) return;
             try
             {
-                if (v.dead) { if (!wreck) { Sooty(); Flies(0f, 0f); } return; } float now = Time.time; bool stands = Stands, mechanic = now - MechanicAt < 3f; Crew(now);
+                if (v.dead) { if (!wreck) { Sooty(); Flies(0f, 0f); } return; } if (fans.Length > 0) { fan = HeliSpec.FanTurns(fan, v.engine.power, Time.deltaTime); foreach (var t in fans) t.Rotate(0f, 0f, HeliSpec.FanSpeed * fan * Time.deltaTime, Space.Self); } float now = Time.time; bool stands = Stands, mechanic = now - MechanicAt < 3f; Crew(now);
                 if (v.HasDriver() || mechanic) { var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done); if (done == VehiclePart.MainRotor) Lose(main, mainParts, false, Vector3.zero); if (done == VehiclePart.TailRotor) Lose(tail, tailParts, false, Vector3.zero); if (ready != null) Say(ready); }
                 Burns(); if (v.smokeParticles != null && State.EnginesLost > 0 && !v.smokeParticles.isPlaying) v.smokeParticles.Play(); else if (v.smokeParticles != null && State.EnginesLost == 0 && v.smokeParticles.isPlaying && v.health >= v.maxHealth * .5f) v.smokeParticles.Stop();
             }
