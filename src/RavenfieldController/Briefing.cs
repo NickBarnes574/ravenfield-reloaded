@@ -192,7 +192,7 @@ namespace RavenfieldController
                 SetText(mapCap, spec ? "AREA OF OPERATIONS" : "BATTLEFIELD");
                 SetText(spawnCap, spec ? "MISSION OBJECTIVES" : "SPAWN POINTS");
                 if (spawnCount != null) spawnCount.gameObject.SetActive(!spec);
-                var legend = mapPanel != null ? mapPanel.transform.Find("Legend") : null;
+                var legend = mapOverlay != null ? mapOverlay.transform.Find("RF Map Legend") : null;
                 if (legend != null) legend.gameObject.SetActive(!spec);
                 if (pillLeft != null) pillLeft.gameObject.SetActive(!spec);
                 if (pillRight != null) pillRight.gameObject.SetActive(!spec);

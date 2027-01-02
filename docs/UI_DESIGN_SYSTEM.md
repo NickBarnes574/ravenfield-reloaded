@@ -328,6 +328,7 @@ Drawings: project files `docs/ux/menus-2027/`.
 
 - Home (`HomeScreen`): a list, no tabs. START MISSION (the last mission with its choices, else the first), MISSIONS, CO-OP (only with the co-op mod), SERVICE RECORD, SETTINGS, QUIT. The squad stands in the middle, the next mission on the right.
 - Missions (`MissionsScreen`): our missions as picture cards, the drawn map, goals and choices, START MISSION. The game's and Workshop maps are behind the one line "Other maps", which opens the Match screen of 8.6.
+- Get Ready (`GetReady.cs`): SQUAD and MAP tabs with one header and the accent DEPLOY at the same place. The deploy screen has the header strip of every other page now (all modes); the time and progress block waits until the mission runs.
 - Picture cards in a list switch `KitDepth.Row` off, so an unselected card keeps its fill.
 - Mods, Workshop and the map editor are opened from Settings > Support (`ModsTab`), not during a match.
 - No original game screens for resolution, window mode, key bindings and saving: they are Settings pages and our own dialogs.

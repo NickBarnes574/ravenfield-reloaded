@@ -56,7 +56,7 @@ namespace RavenfieldController
             {
                 if (Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
                 if (Input.GetKey(KeyCode.F)) pad.Inject(Btn.Y);
-                if (Input.GetKey(KeyCode.Tab)) pad.Inject(Btn.X);   // 0.82.5: cycle spawn
+                if (Input.GetKey(KeyCode.Tab)) pad.Inject(Screens.Ready ? Btn.RB : Btn.X);   // squad and map tabs before a mission; else 0.82.5: cycle spawn
                 if (Input.GetKey(KeyCode.Z)) pad.Inject(Btn.LB);    // previous preset
                 if (Input.GetKey(KeyCode.C)) pad.Inject(Btn.RB);    // next preset
             }

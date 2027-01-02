@@ -174,6 +174,8 @@ namespace RavenfieldController
             bool deployHere = Screens.DeployActive && InputScope.DeployOwnsInput && !Kit.AnyOpen && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             // 0.82.5: on deploy LB/RB switch loadout presets (Battle Plan is gone; the generic tab finder picked the
             // spawn rows in 0.82.2).
+            // Before a mission: SQUAD and MAP are two tabs (GetReady.cs).
+            if (deployHere && (pad.Pressed(Btn.LB) || pad.Pressed(Btn.RB)) && Screens.ReadySquad()) { UiSounds.Play(UiSound.Page); return; }
             if (pad.Pressed(Btn.LB) && !(deployHere && Screens.PresetStep(-1))) SwitchTab(-1);
             if (pad.Pressed(Btn.RB) && !(deployHere && Screens.PresetStep(1))) SwitchTab(1);
             if (pad.Pressed(Btn.LB) || pad.Pressed(Btn.RB)) UiSounds.Play(UiSound.Page);
@@ -1020,7 +1022,8 @@ namespace RavenfieldController
                         // A deploys from the list (the deploy button shows it); only the briefing rows keep an A prompt.
                         if (!Screens.BriefRowFocused && !Screens.CallsignFocused && !Screens.InfilFocused) items.RemoveAt(0);
                         if (!Screens.SpecOpsDeploy) { items.Insert(0, new KeyValuePair<string, string>("DAll|", "Select spawn")); items.Add(new KeyValuePair<string, string>("X|Tab", "Cycle spawn")); }
-                        items.Add(new KeyValuePair<string, string>("Y|F", Screens.LoadoutStrip ? "Edit loadout" : "Change loadout"));
+                        if (Screens.Ready) { items.Add(new KeyValuePair<string, string>("LB RB", "Squad or map")); items[items.FindIndex(x => x.Key == "B")] = new KeyValuePair<string, string>("B", "Menu"); }
+                        else items.Add(new KeyValuePair<string, string>("Y|F", Screens.LoadoutStrip ? "Edit loadout" : "Change loadout"));
                     }
                     items.Add(new KeyValuePair<string, string>("RS", "Zoom map"));
                     // 0.82.19: on the preset card A already says Manage presets; no second prompt for it.
