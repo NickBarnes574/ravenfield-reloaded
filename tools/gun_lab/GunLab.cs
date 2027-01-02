@@ -89,6 +89,17 @@ public class GunLab : BaseUnityPlugin
         return Free(s, -ahead, 21f, .2f) && Free(s, ahead, 31f, .2f) && Free(s, ahead, 50f, 1.4f);
     }
     bool parked; Vector3 parkAt; Quaternion parkLook;
+    // Open water for a boat: at least 2 m deep for 25 m around and 80 m ahead, the nearest such place.
+    bool Afloat(Vector3 from)
+    {
+        float top = WaterLevel.GetHeight(); for (float r = 0f; r <= 1600f; r += 25f) for (int a = 0; a < 360; a += r < 200f ? 30 : 10)
+        {
+            var s = from + Quaternion.Euler(0f, a, 0f) * Vector3.forward * r; s.y = top; if (!Deep(s)) continue;
+            for (int b = 0; b < 360; b += 30) { var way = Quaternion.Euler(0f, b, 0f); bool free = true; for (float d = 10f; d <= 80f && free; d += 10f) free = Deep(s + way * Vector3.forward * d); for (int c = 0; c < 360 && free; c += 45) free = Deep(s + Quaternion.Euler(0f, c, 0f) * Vector3.forward * 20f); if (!free) continue; stand = s; facing = way; picked = false; W("the boat floats " + r.ToString("0") + " m from the start at " + s); return true; }
+        }
+        return false;
+    }
+    static bool Deep(Vector3 s) { float depth; RaycastHit h; return WaterLevel.IsInWater(s - Vector3.up * 2f, out depth) && !Physics.Raycast(s + Vector3.up * 60f, Vector3.down, out h, 62f, 1); }
     void Park(Vector3 from)
     {
         picked = false; if (parked) { stand = parkAt; facing = parkLook; return; } parked = true; RaycastHit h; for (float r = 0f; r <= 200f; r += 8f) for (int a = 0; a < 360; a += r < 60f ? 30 : 15)
@@ -232,10 +243,10 @@ public class GunLab : BaseUnityPlugin
     // One of our own cars (GUNLAB=vehicle-humvee): every place in it, a drive, then a fresh one for every part with soldiers in it.
     IEnumerator Car(string id, Vector3 from)
     {
-        bool sled = id == "titan" || id == "a1"; float under = sled ? .85f : .734f;
+        bool sled = id == "titan" || id == "a1", boat = id == "bl680"; float under = boat ? .41f : sled ? .85f : .734f;
         quiet = true; aim = fire = prone = false; W("--- car " + id); new Harmony("nick.gunlab.car").Patch(AccessTools.Method(typeof(FpsActorController), "CarInput"), postfix: new HarmonyMethod(typeof(GunLab), "CarInputIs")); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; bool lmtv = id == "lmtv", ural = id == "ural", truck = lmtv || ural; bool eight = id == "stryker" || id == "btr80"; float big = truck || eight ? 1.55f : 1f;
         var kinds = AccessTools.TypeByName("RavenfieldController.OwnVehicles"); var parts = AccessTools.TypeByName("RavenfieldController.OwnCar"); var line = AccessTools.Property(AccessTools.TypeByName("RavenfieldController.OwnParts"), "Line"); var prefab = (GameObject)AccessTools.Method(kinds, "Prefab").Invoke(null, new[] { AccessTools.Method(AccessTools.TypeByName("RavenfieldController.VehicleSpec"), "Of").Invoke(null, new object[] { id }) }); if (prefab == null) { W("NO PREFAB"); yield break; }
-        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } Park(from); var look = facing; var at = stand;
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); } if (!boat) Park(from); else if (!Afloat(from)) { W("no water here to put a boat on: run it on a map with a lake"); yield break; } var look = facing; var at = stand;
         var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 45f; o.depth = 50f; o.nearClipPlane = .05f; o.enabled = false;
         Func<Vehicle> fresh = () => { var x = Instantiate(prefab, at + Vector3.up * 1f, look).GetComponent<Vehicle>(); x.gameObject.SetActive(true); return x; }; var car = fresh(); bool armed = car.seats.Count > 1 && car.seats[1].weapons.Length > 0; Vehicle lender = null;
         me.SpawnAt(at + look * new Vector3(-6f, .3f, -7f), look, new WeaponManager.LoadoutSet { primary = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AK") }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } yield return new WaitForSeconds(2.5f); var rifle = me.activeWeapon;
@@ -255,6 +266,8 @@ public class GunLab : BaseUnityPlugin
         if (id == "btr80") tests = new[] { Try("wheel", -9f, .6f, 2.2f, -1.2f, .5f, 2.2f, 16, true), Try("wheel-50", -9f, .6f, -2.2f, -1.2f, .5f, -2.2f, 4, false), Try("windshield", -.47f, 1.8f, 14f, -.47f, 1.68f, 2.13f, 2, true), Try("front-50", 0f, 1.35f, 15f, 0f, 1.35f, 0f, 6, false), Try("side", -9f, 1.45f, -.22f, 0f, 1.45f, -.22f, 4, true), Try("side-50", -9f, 1.45f, -.22f, 0f, 1.45f, -.22f, 2, false), Try("engine", -9f, 1.2f, -2.45f, 0f, 1.2f, -2.45f, 4, false), Try("fuel", -9f, 1.6f, -3.1f, 0f, 1.6f, -3.1f, 3, false), Try("turret-50", 8f, 2.1f, .9f, 0f, 1.95f, .9f, 2, false) };
         // The snowmobiles: a ski, the track, the engine and the fuel tank from the left, the glass and the two on it.
         if (sled) { float seat = id == "a1" ? -.235f : -.03f, rear = id == "a1" ? -.66f : -.37f, low = id == "a1" ? .15f : .2f, tankZ = id == "a1" ? .2f : .4f, tankY = id == "a1" ? .6f : .75f, engineZ = id == "a1" ? .8f : .88f; tests = new[] { Try("wheel", -9f, .6f, 1f, -.48f, low, 1f, 6, true), Try("track", -9f, .6f, -.8f, 0f, low, -.8f, 16, true), Try("engine", -9f, .8f, engineZ, 0f, .55f, engineZ, 20, true), Try("fuel", -9f, .9f, tankZ, 0f, tankY, tankZ, 8, true), Try("windshield", 0f, 1.5f, 14f, 0f, 1.1f, .7f, 2, true), Try("driver", -9f, 1.3f, seat, 0f, 1.15f, seat, 2, true), Try("passenger", -9f, 1.3f, rear, 0f, 1.2f, rear, 2, true) }; }
+        // The boat: two chambers of its collar, its glass, driver, squad, engine and tank from the left, the gunner, and the end of it. Heights from the keel; the water stands .36 m up.
+        if (boat) tests = new[] { Try("wheel", -9f, 1.4f, 1f, -1f, .8f, 1f, 8, true), Try("collar-rear", -9f, 1.4f, -1.5f, -1f, .8f, -1.5f, 8, true), Try("bow", 0f, 1.6f, 15f, 0f, 1f, 3.1f, 8, true), Try("windshield", -.29f, 1.9f, 14f, -.29f, 1.85f, .75f, 2, true), Try("door", -9f, 1.6f, -.47f, -.29f, 1.45f, -.47f, 2, true), Try("squad", -9f, 1.6f, -1.39f, 0f, 1.4f, -1.39f, 2, true), Try("engine", -9f, 1.3f, -2.3f, 0f, .7f, -2.3f, 18, true), Try("fuel", -9f, 1.5f, -.5f, 0f, .36f, -.5f, 12, true), Try("gunner", 8f, 1.9f, 1.31f, 0f, 1.6f, 1.31f, 2, true), Try("wreck", 0f, 1.5f, -14f, 0f, .7f, -2.5f, 24, false) };
         if (!armed) { var other = Ask(kinds, "jeepgun"); if (other == null) W("no .50 to shoot with"); else { lender = Instantiate(other, at + look * new Vector3(25f, 1f, 0f), look).GetComponent<Vehicle>(); lender.gameObject.SetActive(true); yield return null; } }
         if (!armed) tests = tests.Where(t => t.Name != "gunner" && (t.Rifle || lender != null)).ToArray();
         foreach (var t in tests)
@@ -633,7 +646,7 @@ public class GunLab : BaseUnityPlugin
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
         if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
-        if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("vehicle-")) { guns.Value = true; if (x == "vehicle-humvee" || x == "vehicle-uaz" || x == "vehicle-jeep" || x == "vehicle-jeepgun" || x == "vehicle-lmtv" || x == "vehicle-ural" || x == "vehicle-stryker" || x == "vehicle-btr80" || x == "vehicle-titan" || x == "vehicle-a1") yield return Car(x.Substring(8), from); else if (IsHeli(x.Substring(8))) yield return Heli(x.Substring(8), from); else yield return Tank(x.Substring(8), from); }
+        if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("vehicle-")) { guns.Value = true; if (x == "vehicle-humvee" || x == "vehicle-uaz" || x == "vehicle-jeep" || x == "vehicle-jeepgun" || x == "vehicle-lmtv" || x == "vehicle-ural" || x == "vehicle-stryker" || x == "vehicle-btr80" || x == "vehicle-titan" || x == "vehicle-a1" || x == "vehicle-bl680") yield return Car(x.Substring(8), from); else if (IsHeli(x.Substring(8))) yield return Heli(x.Substring(8), from); else yield return Tank(x.Substring(8), from); }
         if (only != null && only.Split(',').Contains("gadgets")) { guns.Value = true; yield return Gadgets(from); }
         if (only != null && only.Split(',').Contains("stinger")) { guns.Value = true; yield return Stinger(from); }
         if (only != null && only.Split(',').Contains("igla")) { guns.Value = true; yield return Igla(from); }

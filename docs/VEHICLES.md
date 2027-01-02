@@ -23,6 +23,9 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/lmtv.bin`, `ural.bin` | `exptruck.py lmtv` or `ural` on `truck.py` and `car.py`, same folder, then `fixcar.py` |
 | `VehicleApcs.cs` | pure: what the eight-wheelers add to cars (doors, seats behind armor, a gunner under his gun), and the numbers of the Stryker and the BTR-80 |
 | `assets/weapons/stryker.bin`, `btr80.bin` | `expapc.py stryker` or `btr80` from `stryker.py`, `btr80.py` on `apc.py`, same folder, then `fixcar.py`, and for the Stryker `dropunder.py`. `binlookapc.py <id> <out.png> q box` draws the boxes over it |
+| `VehicleBoats.cs` | pure: what boats have and nothing else does (chambers, how deep it sits), and the numbers of the BL-680 |
+| `OwnBoats.cs` | `MakeBoat`: our look, seats and gun on the game's small boat (MARLIN). `OwnBoat`, on each of them: floating, flat chambers, speed, sinking |
+| `assets/weapons/bl680.bin` | `expbl680.py <file>` from `bl680.py`, same folder, then `fixcar.py`, `gunarm.py <file> 1428 250` and `insideout.py`. `binlookbl.py` shows the file. Its gun is the PKB (`pkb.bin`, docs/MOUNTED_GUNS.md) |
 | `VehicleHelis.cs` | pure: what helicopters have and nothing else does (`HeliSpec`: two engines, rotors, a copilot, door guns, how it flies when broken), and the numbers of the Black Hawk and the Huey |
 | `OwnHelis.cs` | `MakeHeli`: our look, seats and guns on the game's transport helicopter (the Huey's rockets from its attack helicopter). `OwnHelicopter`, on each of them: hits, glass, fire, gliding, spinning, lost rotors, the copilot taking over |
 | `assets/weapons/blackhawk.bin`, `huey.bin` | `exphel.py blackhawk` or `huey` on `heli.py`, same folder, then `fixcar.py`. `binlookhel.py` shows the file |
@@ -36,7 +39,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/apache.bin`, `cobra.bin` | `expatk.py apache` or `supercobra`, folder `apache-supercobra` in the same place, then `fixcar.py`. `binlookatk.py` shows the file, `boxes.py` the boxes over it |
 | `assets/weapons/apache_in.bin`, `cobra_in.bin` | `inside.py apache` or `supercobra`, same folder (no `fixcar.py`): the detailed cockpits (`rich.py`: lettering, dials, screens; `more.py`: what each one has of its own) |
 | `assets/weapons/mi24_in.bin` | `inside.py hind_in` in source/mi24-ah6 (no `fixcar.py`): the Mi-24's detailed cockpits for pilot and gunner (`hind_in.py`), after stills of the Mi-24P in Digital Combat Simulator. `binseat.py` shows what a seat sees from both files. The plain cockpit others see is the piece `cabin` in `mi24.bin` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird` (`vehicle-<Id>` for the next ones) |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird`, `-bl680` (on a map with a lake) (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
@@ -181,6 +184,17 @@ AH-64D and AH-1W, shapes and all four cockpits approved by Nick from pictures, 2
 
 The drawing stands beside the vehicle panel, front up, with the turret as it is turned. Yellow is broken and can be mended or a new man on his way, red is lost. It follows the vehicle panel's settings (shown, size). The places of crew, engine and ammunition come from the zones. A car shows its wheels, its fuel and a dot for every seat, dark when somebody sits there. Breaking something, or having it broken, also gives a short message.
 
+## Patrol boat: BL-680
+
+The Russian BL-680 (the enemy, 6.8 m, dark gray collar) with a PKB on a post in the bow. Numbers and rules in `VehicleBoats.cs`, the vehicle in `OwnBoats.cs`. Shape measured from photos; all numbers of damage are our choices. Never run in the game yet.
+
+- **Where:** in place of the game's small boat (MARLIN, slot `Rhib`) on the enemy's side, so at Mountain Base's lake dock, where the two boats are one of your ways out. No map change is needed. Your own side keeps the game's boat. `OwnVehicles.Named("bl680")` gives one anywhere on our maps.
+- **Built on the game's boat:** its floating, driving and engine sound. The gun's seat is a copy from the game's jeep.
+- **Eight people:** the driver behind the windshield, one beside him, five along the two sides of the engine cover, looking out, who use their own guns, and the gunner in the bow. All in the open: the collar stops no rifle.
+- **Collar:** five chambers, 8 rifle bullets each. A flat one costs 14 % of the speed and 10 % of the steering, and that corner sits lower. With all five flat it still crawls on, because the hull floats by itself. Uneven ones pull to their side.
+- **Engine, under the cover at the back:** hit from behind or through the collar. **Tank, low in the middle.** Fire, repairs and messages as on the cars ("Collar flat").
+- Health 900. About 46 km/h, the real one's 25 knots. At full speed the bow comes up about 2 degrees (worked out in `floatsim.py`, not measured in the game).
+
 ## Pictures, icons and names in lists
 - `assets/art/vehicles/<id>.png`, 768 x 512 on nothing, all from the same side and in the same light: `tools/pictures/make.sh <id>` renders it from the model, with every part where the game puts it. The test run fails for a vehicle without one.
 - `VehicleLooks.cs`: which of ours a side gets for one of the game's kinds, its icon (Bradley and BMP-2 as infantry fighting vehicles, LMTV and Ural as trucks) and its shape on the map. The vehicle decides, not the spawner it came from.
@@ -216,6 +230,13 @@ The drawing stands beside the vehicle panel, front up, with the turret as it is 
 More for a car behind armor (all in `VehicleApcs.cs`): `Doors` (which seats each serves, the box to point at, where they get out), `Below` (the gunner sits in the hull under a roof gun and looks through `Sight`, which moves with the gun and lies beside its muzzle so that the barrel stays out of the picture), `Plates` (stopped rounds do nothing, nobody inside shoots out), `StopsHeavy` (a .50 stops at the first thing it meets), `Tires` (rifle bullets a wheel takes), `Mass` and `Steady` (against tipping over), `Rear` and `RearOpens` with the piece `rear0` for a ramp. The driver looks out through the front, which isn't drawn from behind: his eye is .85 m over and .2 m before his seat, and the undersides of hatches and louvres there have to come off the model. What hangs over him goes into the piece `periscopes` (in `Extras`), which is hidden in his own view. The roof over a seat must be a thin box, not the top of a solid block, or `SeatRoom` makes him small. A new `Seats` line needs a door for everyone, and the tests check it.
 
 A car without a gun is used by the Willys. More than two axles (Ural), more seats than the jeep's four and turned seats (both trucks) have never run in the game.
+
+## A new boat
+
+1. Model: y = 0 is the keel, z = 0 the middle. Pieces: `hull`, `grilles`, `grilles_burnt`, `glass0` and broken `glass0x`, `steer` (zero in the hub), one `tube0`... and flat `tube0x`... for each chamber (left front to rear, right front to rear, bow), `far_hull`, and `turret` under a gun.
+2. A `VehicleSpec` with `Car = true` and `Chambers` in `VehicleBoats.cs`, and into `All`. No `Axles`. `ChamberAt`, `ChamberSize`, `Waterline` (water over the keel at rest), `FloatX` and `FloatZ` (where the four floats are). The chambers are `Wheel0`... in the rules; their boxes are `wheel box0`....
+3. Its side and kind in `OwnVehicles.For`; the game's other boat (slot `AttackBoat`) has never been tried.
+4. `./tests/run.sh`, then `GUNLAB=vehicle-<Id>` on a map with a lake.
 
 ## A new helicopter
 
@@ -254,6 +275,7 @@ With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunn
 - The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.
 - The eight-wheelers: level on eight wheels and not tipping over in turns (they weigh more than the jeep they are made from); the second axle steers; every seat from the ground, the taken ones behind a shared door too; getting out behind the ramp and beside the doors, not in the air; the ramp opens and closes, and a round goes in while it is down; the Stryker's gunner turns only the gun, his view through its sight; the BTR-80's gunner turns with the turret and gets out beside it wherever it points; the driver sees out through the windshield; the gun's rate and sound; nobody sticks through roof or walls.
 - The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size.
+- The patrol boat: it floats level with the floor dry, and sits right at the dock; the bow lifts at speed without hopping; spray and wake in the right places; every seat from the dock and from the water, and getting out into the water; the gunner's hands, his view over the bow and his feet while the gun turns; the squad's knees and guns at the sides; a flat chamber lowers its corner; how the burning one sinks; the sound of the PKB keeps its pace; driving off over the lake with the squad ends the mission.
 - The snowmobiles: they stand level (the lab says 0.85 m), skis on the snow and not in it; they steer without tipping over; the track's links run the right way and the track lies well behind when torn off; both hands on the handlebar while it turns; the passenger's feet and hands, his view past the driver, shooting ahead and to the sides; boarding each place from the side; a lost ski pulls to its side without spinning it; soldiers drive them and shoot from the back; speed on snow and over bumps; the wreck.
 - The detailed cockpits of the Apache and the SuperCobra: there from the first moment in each seat, also after changing seats and after aiming; gone in third person, from a drone and in a wreck; the lettering is readable and doesn't shimmer; no holes when looking all around; the head-up glass is clear.
 - The attack helicopters: the gunner's view out of the cockpit turns with the gun and doesn't shake; aiming shows the nose sight and letting go the cockpit again, and neither happens in third person; nothing of the helicopter in the sight's picture at either end of its turn; the gun's sound keeps its pace; rounds land on the crosshair; missiles leave the racks cleanly, hit what is in the sight and disappear from the rack one by one; changing to them and back with the controller; clear glass from inside (the SuperCobra's sight glass in front of the pilot too); soldiers use gun, missiles and rockets and get out on their side; the gunner takes over when the pilot is hit.

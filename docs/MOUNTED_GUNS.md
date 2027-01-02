@@ -6,7 +6,7 @@ Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc."
 | --- | --- |
 | `MountModel.cs` | which gun stands where, its numbers and measures, the reload as a timeline, when a guard goes to it (pure, `tests/MountTests.cs`) |
 | `Mounts.cs` | `Mounts`: copies the game's emplacement once and hangs our model and numbers on it. `MountedGun`: barrel, belt, reload and hands. `MountCrews`: sends guards to the guns |
-| `assets/weapons/m2.bin`, `dshk.bin`, `mk19.bin`, `ags17.bin` | the models, each with its own list of colors. Written by `expm2.py` from `m2.py` and `expdshk.py` from `dshk.py`, `expmk19.py` from `mk19.py`, `expags17.py` from `ags17.py` (project files, docs/weapons/source), then `fixfaces.py` |
+| `assets/weapons/m2.bin`, `dshk.bin`, `mk19.bin`, `ags17.bin`, `pkb.bin` | the models, each with its own list of colors. Written by `expm2.py` from `m2.py` and `expdshk.py` from `dshk.py`, `expmk19.py` from `mk19.py`, `expags17.py` from `ags17.py`, `exppkb.py` from `pkb.py` (project files, docs/weapons/source), then `fixfaces.py` |
 | `MountTubes.cs`, `MountFlak.cs` | the missile launchers and the anti-air guns, which the game builds differently |
 | `assets/weapons/zu23.bin`, `m167.bin` | the anti-air guns, written by `expzu23.py` and `expm167.py` from `zu23.py`, `m167.py` and `aakit.py`, then `fixfaces.py` |
 | `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk`, `GUNLAB=mount-tow`, `GUNLAB=mount-kornet`, `GUNLAB=mount-mk19`, `GUNLAB=mount-ags17`, `GUNLAB=mount-zu23`, `GUNLAB=mount-m167` (`mount-<Id>` for the next ones) |
@@ -84,6 +84,19 @@ So the enemy fires for about 5 s and then loads for 7 s: that is the moment to m
 - **Fed from the right** (`Mirror`): the drum goes off that way, and the hands change their work: the right one opens the cover and takes the drum, the left one draws the T-handle at the back.
 - **Grips that lie sideways** (`Flat`): the hands are turned a quarter round, thumbs at the trigger.
 - **A thin pale line** behind each grenade, also those of the Mk 19, so that you see where they come from (`GunFxModel.LineLife`, from 150 m/s on; before, from 300).
+
+## The PKB on the patrol boat
+
+The gun in the bow of the BL-680 (docs/VEHICLES.md): a PKB with spade grips on its cradle, the can hanging under it. It never stands on the ground: `Carried` in its `MountSpec` says so, and its file has no stand.
+
+| | |
+| --- | --- |
+| Damage | 52, an ordinary rifle round: harms only thin vehicles |
+| Rate | 650 a minute |
+| Ammunition | 200 in the can, 6 s reload |
+| Turning | on the boat 110 degrees to each side, 45 up, 15 down |
+
+These are our choices. Implemented, built, model file and numbers automated-test verified, **untested in the game**.
 
 ## The TOW and the Kornet
 
