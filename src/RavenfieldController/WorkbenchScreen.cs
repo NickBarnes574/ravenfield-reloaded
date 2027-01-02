@@ -112,7 +112,7 @@ namespace RavenfieldController
         }
 
         // The colors of a paint, at the right of its row, left of the check.
-        static void Swatch(Transform row, Color[] c)
+        internal static void Swatch(Transform row, Color[] c)
         {
             const float W = 28f, H = 28f;
             for (int i = 0; i < c.Length; i++) { var s = Kit.Child("Color", row); Kit.Fill(s, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-52f - W * (c.Length - i), -H / 2), new Vector2(-52f - W * (c.Length - i - 1), H / 2)); Kit.Img(s, c[i], false).raycastTarget = false; }
