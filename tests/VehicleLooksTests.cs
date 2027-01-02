@@ -28,7 +28,7 @@ static class VehicleLooksTests
             check(s.Id + " counts as what it stands in for", VehicleLooks.Kind(s) == k);
         check("no side gets the other's", !kinds.SelectMany(k => VehicleLooks.For(k, true, true)).Intersect(kinds.SelectMany(k => VehicleLooks.For(k, false, true))).Any());
         check("snowmobiles only in the snow", VehicleLooks.For("Quad", true, false).Length == 0 && VehicleLooks.For("Quad", true, true)[0] == VehicleSpec.Titan && VehicleLooks.For("Quad", false, true)[0] == VehicleSpec.A1);
-        check("no transport helicopter of the enemy's yet, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Length == 0 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
+        check("the enemy's transport helicopter is the Mi-17, and no planes", VehicleLooks.For("TransportHelicopter", false, true).Single() == VehicleSpec.Mi17 && VehicleLooks.For("AttackPlane", true, true).Length == 0);
         check("the enemy's small boat is the BL-680, yours stays the game's", VehicleLooks.For("Rhib", false, false)[0] == VehicleSpec.Bl680 && VehicleLooks.For("Rhib", true, false).Length == 0 && VehicleLooks.Icon(VehicleSpec.Bl680) == "vehicle-patrol-boat");
         check("finer icons", VehicleLooks.Icon(VehicleSpec.Bradley) == "vehicle-ifv" && VehicleLooks.Icon(VehicleSpec.M113) == "vehicle-apc" && VehicleLooks.Icon(VehicleSpec.Ural) == "vehicle-transport-truck" && VehicleLooks.Icon(VehicleSpec.Jeep) == "vehicle-jeep" && VehicleLooks.Icon(VehicleSpec.JeepGun) == "vehicle-armed-jeep");
         Console.WriteLine("vehicle looks: " + (n - failed) + "/" + n); return failed;

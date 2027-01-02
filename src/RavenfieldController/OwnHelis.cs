@@ -117,7 +117,7 @@ namespace RavenfieldController
             var idle = Mounts.Find(mount, "Camera Idle"); var aim = Mounts.Find(mount, "Camera Aim"); var rig = idle != null ? idle.parent : null; if (rig != null && rig != mount) foreach (var m in rig.GetComponents<MonoBehaviour>()) UnityEngine.Object.DestroyImmediate(m);
             var eye = flat * Quaternion.identity; foreach (var t in new[] { idle, aim }) if (t != null) { foreach (var m in t.GetComponents<MonoBehaviour>()) UnityEngine.Object.DestroyImmediate(m); t.SetParent(tip, false); t.rotation = eye; } if (idle != null) idle.position = at(g.Eye); if (aim != null) aim.localPosition = new Vector3(0f, g.SightY, g.SightZ);
             if (seat.camera != null) { var c = seat.camera.transform; c.position = at(g.Eye); c.rotation = eye; seat.camera.nearClipPlane = .1f; }
-            foreach (var hand in new[] { seat.handTargetL, seat.handTargetR }) if (hand != null) hand.position = tip.TransformPoint(new Vector3((hand == seat.handTargetL ? -1f : 1f) * .065f, -.01f, -.43f));      // on its grips
+            foreach (var hand in new[] { seat.handTargetL, seat.handTargetR }) if (hand != null) hand.position = tip.TransformPoint(g.Hands != null ? OwnVehicles.V(g.Hands[hand == seat.handTargetL ? 0 : 1]) : new Vector3((hand == seat.handTargetL ? -1f : 1f) * .065f, -.01f, -.43f));      // on its grips
             return Hang(s, g.Piece, tip, Vector3.zero);
         }
 

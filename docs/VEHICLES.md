@@ -33,13 +33,15 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | (part of the two before) | `hueypit.py`: the Huey's panel, console and overhead after stills of Digital Combat Simulator, plain in `cabin`, with all its writing in `huey_in.bin` |
 | `assets/weapons/huey_sight.bin` | `sight.py <file>`, same folder (no `fixcar.py`): the Huey pilot's reflex sight (XM60, as in Digital Combat Simulator). Pieces `bracket`, `sight`, `sightglass`, zero on the hinge, as it hangs in front of his eye. `HeliSpec.Sight`, `SightHinge`, `SightGlass`, `SightR`, `SightFold`, `SightTwist` put it in the cockpit; `VehicleSights.PilotAim` brings it down, `OwnVehicles.HangSight` turns it. Glass at 1 degree below level, as the guns point; a changed eye place (`EYE` in `huey.py` and `sight.py`, `EYES` in `insides.py`, `PilotEye`) needs all three files again. |
 | `VehicleHelisHind.cs` | The Mi-24 and the Little Bird: numbers only |
+| `VehicleHelisHip.cs` | The Mi-17: numbers only |
 | `assets/weapons/mi24.bin`, `littlebird.bin` | `expmi.py hind` or `bird` in source/mi24-ah6, then `fixcar.py`. `binlookmi.py` shows the file, also from the seats |
 | `VehicleHelisAttack.cs` | pure: `HeliNose` (a gun under the nose) and `HeliMissiles`, and the numbers of the Apache and the SuperCobra |
 | `OwnHelisNose.cs` | the gunner of an attack helicopter: the gun from the game's attack helicopter, the guided missiles, cockpit and sight (`OwnNose`) |
 | `assets/weapons/apache.bin`, `cobra.bin` | `expatk.py apache` or `supercobra`, folder `apache-supercobra` in the same place, then `fixcar.py`. `binlookatk.py` shows the file, `boxes.py` the boxes over it |
 | `assets/weapons/apache_in.bin`, `cobra_in.bin` | `inside.py apache` or `supercobra`, same folder (no `fixcar.py`): the detailed cockpits (`rich.py`: lettering, dials, screens; `more.py`: what each one has of its own) |
 | `assets/weapons/mi24_in.bin` | `inside.py hind_in` in source/mi24-ah6 (no `fixcar.py`): the Mi-24's detailed cockpits for pilot and gunner (`hind_in.py`), after stills of the Mi-24P in Digital Combat Simulator. `binseat.py` shows what a seat sees from both files. The plain cockpit others see is the piece `cabin` in `mi24.bin` |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird`, `-bl680` (on a map with a lake) (`vehicle-<Id>` for the next ones) |
+| `assets/weapons/mi17.bin`, `mi17_in.bin` | source/mi17: `expmi17.py` then `fixcar.py`; `inside.py mi17_in` (no `fixcar.py`). `out17.py` and `binseat17.py` show the files from outside and from each seat. The cockpit follows stills of the Mi-8MTV2 in Digital Combat Simulator |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird`, `-mi17`, `-bl680` (on a map with a lake) (`vehicle-<Id>` for the next ones) |
 
 ## Where it appears
 
