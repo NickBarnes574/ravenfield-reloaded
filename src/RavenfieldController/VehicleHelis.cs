@@ -41,7 +41,9 @@ namespace RavenfieldController
         public HeliSpec Heli;
         public static bool IsHeliMan(VehiclePart p) { return p == VehiclePart.Driver || p == VehiclePart.Gunner || p >= VehiclePart.Passenger1 && p <= VehiclePart.GunnerR; }
 
-        // What a round meets. glass: it came in through a window, and then a bullet counts for a pilot behind it at once; whoever sits in the open is hit by the game itself.
+        public static bool IsOpen(string box) { return box.StartsWith("open"); }      // a doorway without a door: its pilots are hit through it as through a window
+
+        // What a round meets. glass: it came in through a window (or an open doorway), and then a bullet counts for a pilot behind it at once; whoever sits in the open is hit by the game itself.
         public VehicleHit HeliMeet(P3 p, P3 d, VehicleShot k, bool glass)
         {
             d = d.Unit; bool small = k <= VehicleShot.Heavy; float reach = small ? 4f : Depth(k); var h = new VehicleHit { Side = SideOf(d), Window = -1 }; var met = new List<KeyValuePair<float, VehiclePart>>();
