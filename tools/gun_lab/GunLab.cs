@@ -643,7 +643,7 @@ public class GunLab : BaseUnityPlugin
             Func<GrenadeProjectile> flying = () => FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(x => x.name.Contains("(Reloaded M84)") && x.enabled && x.gameObject != first);
             GrenadeProjectile p = null; fire = true; yield return new WaitForSeconds(.1f); fire = false; for (int q = 1; q < 20 && p == null; q++) { yield return new WaitForSeconds(.08f); if (k == 0) yield return Shot("fl-b-throw-" + q.ToString("00")); p = flying(); }
             if (p == null) { W("NOTHING THROWN: " + Ready(me, w)); continue; } float left = (float)AccessTools.Field(typeof(GrenadeProjectile), "detonationTime").GetValue(p) - p.configuration.lifetime; W("throw " + k + ", found " + (Time.time - left).ToString("0.00") + " s after it left the hand, levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name == "Reloaded m84_lever")); if (k == 0) { first = p.gameObject; firstAt = left; StartCoroutine(Until(first, left)); }
-            while (p != null && Time.time < left + 1.3f) yield return null; if (p == null) { W("GONE before its time"); continue; } var at = p.transform.position; var who = new List<Actor>(); GameObject wall = null; string[] names = { "facing it", "turned away", "behind a wall", "yours" };
+            while (p != null && Time.time < left + 1.3f) yield return null; if (p == null) { W("GONE before its time"); continue; } var at = p.transform.position; RaycastHit under; if (Physics.Raycast(at, Vector3.down, out under, 60f, 1)) at = under.point + Vector3.up * .1f; var who = new List<Actor>(); GameObject wall = null; string[] names = { "facing it", "turned away", "behind a wall", "yours" };
             if (k == 1)
             {
                 var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(3).ToList(); foes.AddRange(ActorManager.instance.actors.Where(x => x != null && x != me && x.team == me.team).Take(1)); var spots = new[] { new Vector3(0f, 0f, 5f), new Vector3(3.5f, 0f, 3.5f), new Vector3(-5f, 0f, 0f), new Vector3(4f, 0f, -3f) };
@@ -651,7 +651,15 @@ public class GunLab : BaseUnityPlugin
                 for (int q = 0; q < foes.Count; q++) { if (!foes[q].dead) foes[q].KillSilently(); var g = at + look * spots[q]; RaycastHit h; if (Physics.Raycast(g + Vector3.up * 4f, Vector3.down, out h, 30f, 1)) g = h.point; var d = look * spots[q]; foes[q].SpawnAt(g + Vector3.up * .1f, Quaternion.LookRotation(q == 1 ? d : -d)); who.Add(foes[q]); }
             }
             if (k == 2) { ctrl.SetPositionAndRotation(at - look * Vector3.forward * 3f + Vector3.up * .5f, look); Face(ctrl, look); }
-            while (p != null && Time.time < left + 1.97f) yield return null; var spot = p != null ? p.transform.position : at;
+            // Held where everybody was put down, or it rolls on for 9 m until it goes off; and they look where the case says.
+            while (p != null && Time.time < left + 1.97f)
+            {
+                p.transform.position = at; p.velocity = Vector3.zero;
+                for (int i = 0; i < who.Count; i++) if (!who[i].dead) who[i].controller.LookAt(i == 1 ? who[i].Position() * 2f - at : at);
+                yield return null;
+            }
+            for (int i = 0; i < who.Count; i++) { var head = who[i].CenterPosition() + Vector3.up * .5f; RaycastHit b; W("  " + names[i] + ": " + Vector3.Distance(head, at).ToString("0.0") + " m, looks " + Vector3.Angle(who[i].controller.FacingDirection(), at - head).ToString("0") + " degrees off it, between: " + (Physics.Linecast(at + Vector3.up * .1f, head, out b, 8388609) ? b.collider.name : "nothing")); }
+            var spot = p != null ? p.transform.position : at;
             for (int q = 0; q < 16; q++)
             {
                 if (q < 3 || q % 3 == 0) yield return Shot("fl-" + "cde"[k] + "-" + q.ToString("00"));
