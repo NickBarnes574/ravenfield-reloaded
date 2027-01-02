@@ -1,7 +1,7 @@
 // HOME (menu rebuild step 2, Nick 2 Jan 2027, picture docs/ux/menus-2027/1-home.jpg): the main menu. A list on the left, the
 // squad in the middle, what START MISSION starts on the right. START MISSION is selected and repeats the last mission, so
 // playing it again is two presses: here and DEPLOY. Replaces the PLAY / MODS / SETTINGS tabs and the single player question.
-// ARMORY joins the list when it works outside a match (step 6).
+// ARMORY (Armory.cs): your weapons and squad without a mission.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,7 +22,7 @@ namespace RavenfieldController
 
         sealed class Line { public GameObject Go; public Button B; public Text Title, Sub; public Image Icon; }
         readonly List<Line> lines = new List<Line>();
-        Line start, coop;
+        Line start, coop, armory;
         GameObject sdlBar, nextPanel;
         static bool sdlDismissed;    // v0.66.0 (board Safe 5): hidden for this session
         Image nextPic, squad;
@@ -50,6 +50,7 @@ namespace RavenfieldController
             start = Add(list.transform, "START MISSION", "x", IconId.Play, Frontend.QuickPlay, ref y);
             Add(list.transform, "MISSIONS", "Choose where you go", IconId.Map, () => Frontend.OpenHub(null), ref y);
             coop = Add(list.transform, "CO-OP", "Host or join a friend", IconId.Users, CoopEntry.Open, ref y);
+            armory = Add(list.transform, "ARMORY", "Weapons and squad", "tactical.role-assault", Armory.Show, ref y);
             Add(list.transform, "SERVICE RECORD", null, IconId.ListOrdered, ServiceScreen.Instance.Open, ref y);
             Add(list.transform, "SETTINGS", null, IconId.Settings, () => SettingsTab.OpenStandalone(), ref y);
             Add(list.transform, "QUIT", null, IconId.X, Frontend.Quit, ref y);
@@ -128,7 +129,7 @@ namespace RavenfieldController
             lastLine = f != null && lines.Any(l => l.Go == f) ? f.name : null;
         }
 
-        void Refresh()
+        internal void Refresh()
         {
             string map = null, name = null, time = null, mode = null; Sprite art = null; MapEntryData md = null; MatchSettings last = null;
             string own = MissionsScreen.Scenes().FirstOrDefault();
@@ -147,7 +148,9 @@ namespace RavenfieldController
             start.Title.color = canStart ? Theme.TextPrimary : Theme.TextDisabled;
             if (start.Icon != null) start.Icon.color = start.Title.color;
             bool showCoop = CoopEntry.Offered;
-            if (coop.Go.activeSelf != showCoop) { coop.Go.SetActive(showCoop); Arrange(); }
+            bool showArmory = Armory.Can;
+            if (coop.Go.activeSelf != showCoop || armory.Go.activeSelf != showArmory) { coop.Go.SetActive(showCoop); armory.Go.SetActive(showArmory); Arrange(); }
+            KitFitLabel.SetText(armory.Sub, Armory.About);
             if (coop.Sub != null) KitFitLabel.SetText(coop.Sub, CoopBridge.Active ? "Back to your session" : "Host or join a friend");
 
             if (md == null && own != null) { md = Lookup.Map(own); own1 = true; }
@@ -163,6 +166,7 @@ namespace RavenfieldController
                 KitBackdrop.Show(art);
                 var f = new List<KeyValuePair<string, string>> { Fact("Time of day", own1 || time == null ? "Day" : time) };
                 if (OwnMaps.Is(md)) f.Add(Fact("Difficulty", MissionSetup.Levels[MissionRules.LevelOf(own1 ? null : last, md)]));
+                if (OwnMaps.Is(md) && Armory.Can) f.Add(Fact("Your squad", SquadPlanModel.Line(SquadStore.Now)));
                 int mut = MissionsScreen.Mutators();
                 if (mut > 0) f.Add(Fact("Mutators", mut + " on"));
                 AarOutcome r;

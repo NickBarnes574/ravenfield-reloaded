@@ -52,6 +52,7 @@ static class SquadPlanTests
         check(M.Kinds.Select(M.Icon).Distinct().Count() == M.Kinds.Length, "nobody shares an icon");
         check(M.Name(SquadKind.Marksman) == "Marksman + drone" && M.Size(0) == "Only you" && M.Size(1) == "You and 1 soldier" && M.Size(7) == "You and 7 soldiers", "words");
         check(M.LeftBehind(SquadJob.Radio) == "No radio operator in your squad", "wheel line");
+        var some = M.Starters()[0]; check(M.Line(some) == (some.Count == 0 ? "Only you" : some.Name + ", " + (some.Count + 1) + " soldiers") && M.Line(new SquadSetup { Name = "x" }) == "Only you", "the main menu says who comes along");
         Console.WriteLine("SquadPlanTests: " + run + " checks, " + failed + " failed");
         return failed;
     }

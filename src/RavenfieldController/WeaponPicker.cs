@@ -88,6 +88,7 @@ namespace RavenfieldController
         internal static List<EquipItem> Items(int slot, out List<string> tagOrder)
         {
             var lo = LoadoutUi.instance; var kind = KindOf(slot);
+            if (lo == null) return BuildItems(slot == LoadoutRules.Primary || slot == LoadoutModel.Back ? WeaponManager.WeaponSlot.Primary : slot == LoadoutRules.Secondary ? WeaponManager.WeaponSlot.Secondary : WeaponManager.WeaponSlot.Gear, Armory.Groups, e => !ExtraSlots.CanUse(e), e => ExtraSlots.Accepts(kind, e), InSlot(slot), true, out tagOrder);      // the armory
             var w = slot == LoadoutRules.Primary || slot == LoadoutModel.Back ? lo.primaryWeaponSelection : slot == LoadoutRules.Secondary ? lo.secondaryWeaponSelection : lo.gearWeaponSelection;
             return BuildItems(w, e => ExtraSlots.Accepts(kind, e), InSlot(slot), true, out tagOrder);
         }
@@ -105,7 +106,7 @@ namespace RavenfieldController
         // Puts a weapon (null = nothing) in a slot: the only path that changes the loadout. Returns the slot it ended up in, -1 = refused.
         internal static int Equip(int slot, Entry entry)
         {
-            var lo = LoadoutUi.instance; if (DeployTour.Refuse("equip") || lo == null) return -1;
+            var lo = LoadoutUi.instance; if (DeployTour.Refuse("equip") || lo == null && !Armory.Open) return -1;
             UxJourney.Note("EQUIP", entry != null ? entry.name : "nothing");   // UX-04 journey counts
             var kind = KindOf(slot); int landed = slot;
             if (kind != ExtraSlots.Kind.None) ExtraSlots.Set(kind, entry);
@@ -120,8 +121,8 @@ namespace RavenfieldController
                 var predicted = LoadoutDiag.Current();
                 if (predicted != null) LoadoutRules.Apply(predicted, slot, entry, LoadoutDiag.KindOf);
                 LoadoutDiag.Log("select " + LoadoutDiag.Name(entry) + " for " + LoadoutRules.SlotLabel(slot) + "; before " + LoadoutDiag.Describe(LoadoutDiag.Current()));
-                targetSlotField.SetValue(lo, slot);
-                try { lo.WeaponSelected(entry); } finally { targetSlotField.SetValue(lo, -1); }
+                if (lo == null) Armory.Carry(predicted);
+                else { targetSlotField.SetValue(lo, slot); try { lo.WeaponSelected(entry); } finally { targetSlotField.SetValue(lo, -1); } }
                 var after = LoadoutDiag.Current();
                 LoadoutDiag.Log("after  " + LoadoutDiag.Describe(after));
                 if (predicted != null && !predicted.SameAs(after)) LoadoutDiag.Mismatch("expected " + LoadoutDiag.Describe(predicted));
@@ -134,9 +135,10 @@ namespace RavenfieldController
         // Every weapon the game's picker w would list (its slot type and tags), as browser items, NOTHING first.
         // Hidden and tale weapons stay out. Weapons the team's rules remove are Restricted when markRestricted,
         // else they get a Note (preset editing: a preset may hold weapons another army can use).
-        internal static List<EquipItem> BuildItems(WeaponSelectionUi w, Func<Entry, bool> accept, Entry equipped, bool markRestricted, out List<string> tagOrder)
+        internal static List<EquipItem> BuildItems(WeaponSelectionUi w, Func<Entry, bool> accept, Entry equipped, bool markRestricted, out List<string> tagOrder) { return BuildItems(w.slot, w.defaultTags, e => Removed(w, e), accept, equipped, markRestricted, out tagOrder); }
+        static List<EquipItem> BuildItems(WeaponManager.WeaponSlot slot, List<string> order, Func<Entry, bool> removed, Func<Entry, bool> accept, Entry equipped, bool markRestricted, out List<string> tagOrder)
         {
-            var tagged = WeaponManager.GetWeaponTagDictionary(w.slot, w.defaultTags, out var tags, false, GameManager.AllowTaleContent());
+            var tagged = WeaponManager.GetWeaponTagDictionary(slot, order, out var tags, false, !Armory.Open && GameManager.AllowTaleContent());
             var items = new List<EquipItem>();
             var byEntry = new Dictionary<Entry, EquipItem>();
             var favSet = Favs;
@@ -150,7 +152,7 @@ namespace RavenfieldController
                     if (e == null || e.hidden || e.isTaleWeapon || !accept(e)) continue;
                     if (!byEntry.TryGetValue(e, out var it))
                     {
-                        it = Item(e, items.Count, team, w);
+                        it = Item(e, items.Count, team, removed);
                         if (!markRestricted && it.Restricted) { it.Restricted = false; it.Note = it.RestrictReason; it.RestrictReason = ""; }
                         it.Favorite = favSet.Contains(e.name);
                         it.RecentRank = rec.IndexOf(e.name);
@@ -171,10 +173,10 @@ namespace RavenfieldController
             return "";
         }
 
-        static EquipItem Item(Entry e, int order, string team, WeaponSelectionUi w)
+        static EquipItem Item(Entry e, int order, string team, Func<Entry, bool> removed)
         {
             var it = new EquipItem { Name = e.name, Shown = GunKit.Called(e.name), Pack = SourceName(e), Order = order, Ref = e }; if (it.Pack == "Vanilla" && it.Shown != it.Name) it.Pack = "Reloaded";      // one of ours in its place
-            if (Removed(w, e)) { it.Restricted = true; it.RestrictReason = team.Length > 0 ? "Not allowed for " + team : "Not allowed for this team"; }
+            if (removed != null && removed(e)) { it.Restricted = true; it.RestrictReason = team.Length > 0 ? "Not allowed for " + team : "Not allowed for this team"; }
             try
             {
                 var wp = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;

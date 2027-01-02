@@ -34,7 +34,7 @@ namespace RavenfieldController
             return new Loadout<Entry> { Primary = s.primary, Secondary = s.secondary, Gear1 = s.gear1, Gear2 = s.gear2, Gear3 = s.gear3 };
         }
 
-        public static Loadout<Entry> Current() => LoadoutUi.instance != null ? Snapshot(LoadoutUi.instance.loadout) : null;
+        public static Loadout<Entry> Current() => LoadoutUi.instance != null ? Snapshot(LoadoutUi.instance.loadout) : Armory.Carried;
 
         public static string Describe(Loadout<Entry> l) => l == null ? "(no loadout)" : l.Describe(Name);
 

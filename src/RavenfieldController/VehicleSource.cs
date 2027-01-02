@@ -561,7 +561,7 @@ namespace RavenfieldController
             get
             {
                 bool noGameplay;
-                return GameManager.instance != null && GameManager.IsIngame(out noGameplay);
+                return Armory.Open || GameManager.instance != null && GameManager.IsIngame(out noGameplay);
             }
         }
 

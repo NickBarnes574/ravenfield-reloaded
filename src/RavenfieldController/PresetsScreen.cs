@@ -206,16 +206,20 @@ namespace RavenfieldController
             UxJourney.Note("PRESET", "apply " + p.Name);   // UX-04 journey counts
             var lo = LoadoutUi.instance;
             var cur = LoadoutDiag.Current();
-            if (lo == null || cur == null) return kept;
+            if (lo == null && !Armory.Open || cur == null) return kept;
             var c = Check(p);
             var plan = Presets.Plan(cur, c, w => (Entry)w.Ref, LoadoutDiag.KindOf, kept);
             LoadoutDiag.Log("preset " + p.Name + ": " + LoadoutDiag.Describe(cur) + " -> " + LoadoutDiag.Describe(plan));
             // The plan already follows the game's large gear rule (LoadoutRules), so the slots are set
             // together and saved the way the game saves its own picks.
-            lo.loadout.primary = plan.Primary; lo.loadout.secondary = plan.Secondary;
-            lo.loadout.gear1 = plan.Gear1; lo.loadout.gear2 = plan.Gear2; lo.loadout.gear3 = plan.Gear3;
-            lo.SaveCurrentLoadout();
-            try { updateLoadout?.Invoke(lo, null); } catch (Exception e) { Plugin.Log.LogWarning("[Presets] UpdateLoadout: " + e.Message); }
+            if (lo == null) Armory.Carry(plan);
+            else
+            {
+                lo.loadout.primary = plan.Primary; lo.loadout.secondary = plan.Secondary;
+                lo.loadout.gear1 = plan.Gear1; lo.loadout.gear2 = plan.Gear2; lo.loadout.gear3 = plan.Gear3;
+                lo.SaveCurrentLoadout();
+                try { updateLoadout?.Invoke(lo, null); } catch (Exception e) { Plugin.Log.LogWarning("[Presets] UpdateLoadout: " + e.Message); }
+            }
             foreach (var slot in new[] { Presets.Grenade, Presets.Binoculars, Presets.Back })
             {
                 var s = c.Slots[slot];

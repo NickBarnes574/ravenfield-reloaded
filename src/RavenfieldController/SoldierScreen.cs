@@ -149,7 +149,7 @@ namespace RavenfieldController
         public override void Tick()
         {
             if (!IsOpen) return;
-            if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { Close(); return; }
+            if (!Armory.Host) { Close(); return; }
             SoldierStage.Tick(view);
             if (Kit.Top == this && !UiInput.Typing)
             {

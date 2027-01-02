@@ -398,6 +398,7 @@ namespace RavenfieldController
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
                 if (!Startup.BlocksInput && !Blackout.BlocksInput && !IntroVideo.BlocksInput) { Kit.Tick(); KitMotion.Tick(); ModsView.TickGlobal(); }
                 else Kit.TickCovered();   // a Mods-page content reload covers the screen (v0.62.2)
+                Armory.Tick();
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); HudMotion.Update(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
                 try { HqRadio.Tick(); } catch (Exception e) { if (!hqErr) { hqErr = true; Logger.LogWarning("HQ radio: " + e); } }

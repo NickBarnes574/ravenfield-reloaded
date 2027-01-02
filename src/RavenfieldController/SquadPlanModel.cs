@@ -186,6 +186,8 @@ namespace RavenfieldController
         static IEnumerable<SquadKind> Who(SquadSetup s) { return s.Mates.Where(m => m != null).Select(m => m.Kind); }
 
         // "4 of 8", you included.
+        // The main menu: what comes along on the next mission.
+        public static string Line(SquadSetup s) { return s.Count == 0 ? "Only you" : s.Name + ", " + (s.Count + 1) + " soldiers"; }
         public static string Places(int mates) { return mates + 1 + " of " + (SquadSetup.Places + 1); }
 
         // ---------- the file ----------

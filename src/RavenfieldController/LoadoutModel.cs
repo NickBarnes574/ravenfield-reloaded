@@ -39,6 +39,13 @@ namespace RavenfieldController
             return l;
         }
 
+        // ARMORY's second line on the main menu, from its tabs: "Weapons, squad and vehicles".
+        public static string ArmoryLine(IEnumerable<string> tabs)
+        {
+            var l = tabs.Select(t => t.ToLowerInvariant()).ToList(); if (l.Count == 0) return "";
+            string s = l.Count == 1 ? l[0] : string.Join(", ", l.Take(l.Count - 1).ToArray()) + " and " + l[l.Count - 1]; return char.ToUpperInvariant(s[0]) + s.Substring(1);
+        }
+
         public static string SlotName(int slot, bool large)
         {
             if (slot == Grenade) return "GRENADE"; if (slot == Binoculars) return "BINOCULARS";

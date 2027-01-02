@@ -269,14 +269,14 @@ namespace RavenfieldController
 
         // Replace one screen with another (hub tabs): no focus restore in between, and Back from the new
         // screen returns where the old one would have.
-        public static void Swap(KitScreen from, KitScreen to)
+        public static void Swap(KitScreen from, KitScreen to, System.Action show = null)      // show: how it opens, when it needs more than Open
         {
             var back = from.returnFocus;
             from.returnFocus = null;
             int was = TabIndex(from);
             swapping = true;
             try { Pop(from); } finally { swapping = false; }
-            Push(to);
+            if (show != null) show(); else Push(to);
             int side = MotionModel.Side(was, TabIndex(to));
             if (side != 0) StartIntro(to, side);
             to.returnFocus = back;

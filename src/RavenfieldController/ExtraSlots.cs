@@ -27,7 +27,7 @@ namespace RavenfieldController
         static ConfigEntry<string> WeaponOf(Kind k) { return k == Kind.Grenade ? grenadeWeapon : k == Kind.Back ? backWeapon : binocWeapon; }
         // Spec Ops with specialists: a primary, a second weapon on your back (the game's third slot) and a handgun.
         public const int BackSlot = 2;
-        public static bool Three { get { return SquadPlan.For(GameModeBase.activeGameMode); } }
+        public static bool Three { get { return Armory.Open || SquadPlan.For(GameModeBase.activeGameMode); } }
         static ConfigEntry<KeyCode> grenadeKey, binocKey;
         public static bool GrenadeOn => grenadeOn != null && grenadeOn.Value;
         public static bool BinocularsOn => binocOn != null && binocOn.Value;
@@ -98,7 +98,7 @@ namespace RavenfieldController
 
         // The game's own rule for what the player may carry (team weapon list, "player has all weapons").
         static readonly MethodInfo canUse = AccessTools.Method(typeof(LoadoutUi), "CanUseWeaponEntry");
-        static bool CanUse(Entry e)
+        internal static bool CanUse(Entry e)
         {
             if (canUse == null || GameManager.instance == null) return true;
             try { return (bool)canUse.Invoke(null, new object[] { e }); } catch { return true; }

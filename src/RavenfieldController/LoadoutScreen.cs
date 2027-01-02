@@ -35,7 +35,7 @@ namespace RavenfieldController
         LoadoutFilter filter; string search = "";
 
         RectTransform strip, listPanel, rowsBox, viewBox; Text next, caption, count, empty, stageNote, detailName, detailText, detailNote; KitFacts facts; Button find, edit; Image cue, flat; RawImage view;
-        readonly List<Card> cards = new List<Card>(); readonly List<RowView> rows = new List<RowView>(); readonly Dictionary<GameObject, int> at = new Dictionary<GameObject, int>();
+        readonly RectTransform[] sides = new RectTransform[2]; readonly List<Card> cards = new List<Card>(); readonly List<RowView> rows = new List<RowView>(); readonly Dictionary<GameObject, int> at = new Dictionary<GameObject, int>();
 
         bool mouseDrives, dragging, wasTop, dirty; Vector3 lastMouse; GameObject asked, seen; float askedUntil, previewAt, lastMove; int streak;
         string previewKey = "", stageKey = "", wantedKey = ""; bool gunUp, standUp;
@@ -44,15 +44,15 @@ namespace RavenfieldController
 
         public static void Show(int slot)
         {
-            if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) return;
+            if (!Armory.Host) return;
             var s = Instance; if (s.IsOpen) { s.GoSlot(slot); return; }
-            s.who = null; s.forSquad = SquadScreen.Instance.IsOpen; s.Start(slot);
+            s.who = null; s.forSquad = SquadScreen.Instance.IsOpen; s.tab = Armory.Open && !s.forSquad; s.Start(slot);
         }
 
         // One of your soldiers (SquadScreen): his main weapon, a secondary on his back and a handgun, from the same list.
-        internal static void ShowFor(SquadSoldier soldier) { var s = Instance; if (s.IsOpen) s.Close(); s.who = soldier; s.forSquad = true; s.Start(0); }
+        internal static void ShowFor(SquadSoldier soldier) { var s = Instance; if (s.IsOpen) s.Close(); s.who = soldier; s.forSquad = true; s.tab = false; s.Start(0); }
 
-        SquadSoldier who; bool forSquad;                                         // null = you; opened from the squad screen, and back to it
+        SquadSoldier who; bool forSquad, tab;                                         // null = you; opened from the squad screen, and back to it; the WEAPONS tab of the armory (Armory.cs)
         void Start(int slot)
         {
             var s = this;
@@ -81,13 +81,11 @@ namespace RavenfieldController
         protected override void Build()
         {
             float gap = Tokens.Metrics.ColumnGap, m = Tokens.Space.M, top = -(StripH + Tokens.Space.L);
-            Steps(TabRow, 0);
-
             strip = (RectTransform)Kit.Place(Kit.Child("RF Slots", Body), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -StripH), new Vector2(ListW, 0)).transform;
             var h = strip.gameObject.AddComponent<HorizontalLayoutGroup>(); h.spacing = Tokens.Space.XS; h.childAlignment = TextAnchor.MiddleCenter; h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = false; h.childForceExpandHeight = true;
-            SideGlyph("LB");
+            sides[0] = Side();
             for (int i = 0; i < 7; i++) { int n = i; cards.Add(SlotCard(() => { var l = SlotList(); if (n < l.Count) GoSlot(l[n]); })); }
-            SideGlyph("RB");
+            sides[1] = Side();
 
             var left = Kit.Place(Kit.Child("RF Loadout List", Body), Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(ListW, top)); KitHousing.Round(left); listPanel = (RectTransform)left.transform;
             caption = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), Vector2.one, new Vector2(Tokens.Space.L, -Cap), new Vector2(-240, 0)); KitFitLabel.Attach(caption);
@@ -112,14 +110,15 @@ namespace RavenfieldController
             // For the mouse; on the controller they are Y, X, B and the Menu button.
             edit = Kit.Button(ActionRow, "EDIT PARTS", Kit.Style.Secondary, Edit, 210); find = Kit.Button(ActionRow, "FIND", Kit.Style.Secondary, Find, 130);      // edit first: it comes and goes without moving the others
             next = Kit.Button(ActionRow, "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 300).GetComponentInChildren<Text>();
-            foreach (var b in ActionRow.GetComponentsInChildren<Button>().Concat(TabRow.GetComponentsInChildren<Button>())) b.gameObject.AddComponent<NoNavStop>();      // the highlight stays in the list, also when it is empty
+            foreach (var b in ActionRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>();      // the highlight stays in the list, also when it is empty
         }
 
-        void SideGlyph(string key)
+        // The buttons beside the categories: LB and RB, or LT and RT where those change the armory's tab.
+        RectTransform Side()
         {
-            var b = Kit.Child("RF " + key, strip); var le = b.AddComponent<LayoutElement>(); le.preferredWidth = le.minWidth = GlyphW;
+            var b = Kit.Child("RF Side", strip); var le = b.AddComponent<LayoutElement>(); le.preferredWidth = le.minWidth = GlyphW;
             var h = b.AddComponent<HorizontalLayoutGroup>(); h.childAlignment = TextAnchor.MiddleCenter; h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = false;
-            Kit.Glyph((RectTransform)b.transform, key);
+            return (RectTransform)b.transform;
         }
 
         // A category: the picture of what you carry there.
@@ -169,7 +168,9 @@ namespace RavenfieldController
         public override void OnShown()
         {
             mouseDrives = !UiInput.UsingPad; lastMouse = Input.mousePosition; wasTop = true; stageKey = wantedKey = previewKey = ""; seen = null; dragging = false; view.enabled = false; flat.enabled = false;
-            TabRow.gameObject.SetActive(!forSquad); KitFitLabel.SetText(next, forSquad ? "DONE" : SoldierScreen.Can ? "NEXT: SOLDIER" : "NEXT: DEPLOY");
+            TabRow.gameObject.SetActive(!forSquad); if (tab) Armory.Row(TabRow); else { Kit.Clear(TabRow); Steps(TabRow, 0); foreach (var b in TabRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>(); }
+            for (int i = 0; i < sides.Length; i++) { Kit.Clear(sides[i]); Kit.Glyph(sides[i], (i == 0 ? "L" : "R") + (tab ? "T" : "B")); }
+            KitFitLabel.SetText(next, forSquad || tab ? "DONE" : SoldierScreen.Can ? "NEXT: SOLDIER" : "NEXT: DEPLOY");
             Canvas.ForceUpdateCanvases(); Strip(); Fill(true);
         }
 
@@ -193,6 +194,7 @@ namespace RavenfieldController
                 bool here = l[i] == slot; var s = Picture(who != null && l[i] == SquadSoldier.Main ? SquadPlan.Main(who) : InSlot(l[i]));
                 c.Art.sprite = s; c.Art.enabled = s != null; c.Art.color = Theme.White(here ? 1f : 0.55f); c.Empty.text = who != null ? "Standard" : "Empty"; c.Empty.enabled = s == null; c.Bar.enabled = here;      // 0.55: the other categories step back
             }
+            if (tab) { TitleText.text = Armory.Title; SubText.text = Armory.Line; return; }
             TitleText.text = who == null ? "LOADOUT" : SquadPlanModel.Name(who.Kind).ToUpperInvariant(); SubText.text = who == null ? "Choose what you carry" : "Choose what this soldier carries";
         }
 
@@ -324,8 +326,8 @@ namespace RavenfieldController
 
         void Jump(int dir) { mouseDrives = false; int to = LoadoutModel.JumpGroup(lines.Count, i => lines[i].Heading, cur, dir); if (to == cur) return; cur = to; Rows(cur); Ask(); }
 
-        public override bool OnTab(int dir) { GoSlot(LoadoutModel.Step(SlotList(), slot, dir)); return true; }
-        public override bool OnPrimary() { bool on = !forSquad && SoldierScreen.Can; Close(); if (on) SoldierScreen.Show(); return true; }
+        public override bool OnTab(int dir) { if (tab) return Armory.Turn(dir); GoSlot(LoadoutModel.Step(SlotList(), slot, dir)); return true; }
+        public override bool OnPrimary() { bool on = !forSquad && !tab && SoldierScreen.Can; Close(); if (on) SoldierScreen.Show(); return true; }
 
         void Turn(float x, float y) { if (gunUp) GunStage.Turn(x, y); else if (standUp) LoadoutStand.Turn(x, y); }
         void Zoom(float d) { if (gunUp) GunStage.Zoom(d); else if (standUp) LoadoutStand.Zoom(d); }
@@ -333,18 +335,18 @@ namespace RavenfieldController
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
             var s = pad.RightStick; if (s.sqrMagnitude > 0.01f) Turn(-s.x * 160f * Time.unscaledDeltaTime, -s.y * 110f * Time.unscaledDeltaTime);
-            int r = UiInput.RegionStep(pad); if (r != 0) { Jump(r); return pad.LTPressed || pad.RTPressed; }
+            int r = UiInput.RegionStep(pad); if (r != 0) { if (tab) GoSlot(LoadoutModel.Step(SlotList(), slot, r)); else Jump(r); return pad.LTPressed || pad.RTPressed; }
             if (pad.Pressed(Btn.X) || !UiInput.Typing && Input.GetKeyDown(KeyCode.X)) Edit();
             else if (pad.Pressed(Btn.Y)) Find();
             else if (pad.Pressed(Btn.RStick)) Favorite();
-            else if (pad.Pressed(Btn.Back) && who == null) PresetsScreen.Show();
+            else if (pad.Pressed(Btn.Back) && who == null && !Armory.Open) PresetsScreen.Show();
             return false;
         }
 
         public override void Tick()
         {
             if (!IsOpen) return;
-            if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { if (WorkbenchScreen.Instance.IsOpen) WorkbenchScreen.Instance.Close(); Close(); return; }
+            if (!Armory.Host) { if (WorkbenchScreen.Instance.IsOpen) WorkbenchScreen.Instance.Close(); Close(); return; }
             if (WorkbenchScreen.Instance.IsOpen) { wasTop = false; return; }      // it has the stage
             bool top = Kit.Top == this;
             if (top && !wasTop) { if (!SlotList().Contains(slot)) slot = 0; Strip(); Fill(false); }      // a preset may have changed everything
@@ -369,8 +371,9 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             var i = Here; Action<string, string> add = (k, v) => p.Add(new KeyValuePair<string, string>(k, v));
-            if (i != null && !i.Equipped) add("A", "Select"); if (WeaponPicker.CanCustomize(i)) add("X|X", "Edit parts");
-            add("LT RT|Q E", "Type"); add("Y|F", "Find"); if (who == null) add("View", "Presets"); add("Start", forSquad ? "Done" : SoldierScreen.Can ? "Soldier" : "Deploy menu"); add("B", "Back");
+            if (i != null && !i.Equipped) add("A", tab ? "Carry this" : "Select"); if (WeaponPicker.CanCustomize(i)) add("X|X", "Edit parts");
+            add("LT RT|Q E", tab ? "Category" : "Type"); add("Y|F", "Find"); if (tab) { add("LB RB", "Armory"); add("B", "Back"); return; }
+            if (who == null && !Armory.Open) add("View", "Presets"); add("Start", forSquad ? "Done" : SoldierScreen.Can ? "Soldier" : "Deploy menu"); add("B", "Back");
         }
 
         // ---------------------------------------------------------------- what you see and read

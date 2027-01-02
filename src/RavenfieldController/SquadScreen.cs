@@ -2,7 +2,7 @@
 // with you, and then if you want to edit their loadouts you can"), as a column since 0.85.20.350 ("just a vertical bar on the left where
 // you can select one and assign it role from an available list"). First step before the deploy menu on a mission. The column always has
 // eight places, so it shows the size of the squad by itself. A = role, X = what he carries, Y = the saved squads (SavedSquads.cs), LB/RB =
-// the map, Menu = deploy (one page with it since 2 Jan 2027: GetReady.cs). Nothing has to be touched: it opens as you left it. Layout: SquadColumns.cs. Rules: SquadPlanModel.cs. The mission: SquadPlan.cs.
+// the map, Menu = deploy (one page with it since 2 Jan 2027: GetReady.cs; a tab of the armory on the main menu: Armory.cs). Nothing has to be touched: it opens as you left it. Layout: SquadColumns.cs. Rules: SquadPlanModel.cs. The mission: SquadPlan.cs.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,8 +15,8 @@ namespace RavenfieldController
 {
     internal class SquadScreen : SquadColumns
     {
-        public static readonly SquadScreen Instance = new SquadScreen(); GameObject edit;
-        public static void Show() { if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) return; if (!Instance.IsOpen) { Instance.cur = 0; Instance.Open(); } }
+        public static readonly SquadScreen Instance = new SquadScreen(); GameObject edit; Text deploy;
+        public static void Show() { if (!Armory.Host) return; if (!Instance.IsOpen) { Instance.cur = 0; Instance.Open(); } }
 
         static SquadSetup Now { get { return SquadStore.Now; } }
         static SquadSoldier At(int i) { return i > 0 ? Now.Mates[i - 1] : null; }
@@ -25,21 +25,25 @@ namespace RavenfieldController
 
         protected override void Build()
         {
-            base.Build(); Screens.ReadyTabs(TabRow, true);
+            base.Build();
             // For the mouse; on the controller they are Y, X and the Menu button.
-            Kit.Button(ActionRow, "SAVED SQUADS", Kit.Style.Secondary, Saved, 220); edit = Kit.Button(ActionRow, "EDIT LOADOUT", Kit.Style.Secondary, Edit, 220).gameObject; Kit.Button(ActionRow, "DEPLOY", Kit.Style.Primary, () => OnPrimary(), 260);
+            Kit.Button(ActionRow, "SAVED SQUADS", Kit.Style.Secondary, Saved, 220); edit = Kit.Button(ActionRow, "EDIT LOADOUT", Kit.Style.Secondary, Edit, 220).gameObject; deploy = Kit.Button(ActionRow, "DEPLOY", Kit.Style.Primary, () => OnPrimary(), 260).GetComponentInChildren<Text>();
             foreach (var b in ActionRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>();
         }
-        public override void OnShown() { M.Gather(Now); base.OnShown(); }
+        public override void OnShown()
+        {
+            M.Gather(Now); if (Armory.Open) Armory.Row(TabRow); else { Kit.Clear(TabRow); Screens.ReadyTabs(TabRow, true); }
+            KitFitLabel.SetText(deploy, Armory.Open ? "DONE" : "DEPLOY"); base.OnShown();
+        }
 
         // ---------------------------------------------------------------- the soldiers
         protected override int Lines { get { return rows.Length; } }
-        protected override bool Alive { get { return LoadoutUi.instance != null && LoadoutUi.IsOpen() && SquadPlan.Can; } }
+        protected override bool Alive { get { return Armory.Open || Armory.Host && SquadPlan.Can; } }
         protected override Color Ground(int i) { return i > 0 && At(i) == null ? Theme.Surface : Theme.Interactive; }
 
         protected override void Head()
         {
-            TitleText.text = "GET READY"; SubText.text = Screens.ReadyLine();
+            TitleText.text = Armory.Open ? Armory.Title : "GET READY"; SubText.text = Armory.Open ? Armory.Line : Screens.ReadyLine();
             var b = SquadStore.Base; caption.text = b == null ? "YOUR SQUAD" : b.Name.ToUpperInvariant() + (SquadStore.Changed ? ", CHANGED" : ""); count.text = M.Places(Now.Count);
         }
 
@@ -92,9 +96,9 @@ namespace RavenfieldController
         void Saved() { SavedSquads.Instance.Open(); }
 
         // ---------------------------------------------------------------- input
-        public override bool OnPrimary() { if (!DeployTour.Refuse("deploy")) Screens.ReadyDeploy(); return true; }
-        public override bool OnTab(int dir) { Screens.ReadyMap(); return true; }
-        protected override bool Leave() { Screens.ReadyPause(); return true; }
+        public override bool OnPrimary() { if (Armory.Open) Close(); else if (!DeployTour.Refuse("deploy")) Screens.ReadyDeploy(); return true; }
+        public override bool OnTab(int dir) { if (Armory.Open) return Armory.Turn(dir); Screens.ReadyMap(); return true; }
+        protected override bool Leave() { if (Armory.Open) Close(); else Screens.ReadyPause(); return true; }
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
             if (pad.Pressed(Btn.X) || !UiInput.Typing && Input.GetKeyDown(KeyCode.X)) { if (!picking) Edit(); } else if (pad.Pressed(Btn.Y)) { Unpick(); Saved(); }
@@ -103,8 +107,8 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             Action<string, string> add = (k, v) => p.Add(new KeyValuePair<string, string>(k, v)); bool none = cur > 0 && At(cur) == null;
-            if (picking) { add("A", none ? "Add this soldier" : "Give this role"); add("Start", "Deploy"); add("B", "Back"); return; }
-            add("A", cur == 0 ? "Change look" : none ? "Add a soldier" : "Change role"); if (!none) add("X|X", "Edit loadout"); add("Y|F", "Saved squads"); add("LB RB", "Squad or map"); add("Start", "Deploy"); add("B", "Menu");
+            if (picking) { add("A", none ? "Add this soldier" : "Give this role"); if (!Armory.Open) add("Start", "Deploy"); add("B", "Back"); return; }
+            add("A", cur == 0 ? "Change look" : none ? "Add a soldier" : "Change role"); if (!none) add("X|X", "Edit loadout"); add("Y|F", "Saved squads"); add("LB RB", Armory.Open ? "Armory" : "Squad or map"); if (!Armory.Open) add("Start", "Deploy"); add("B", Armory.Open ? "Back" : "Menu");
         }
     }
 }

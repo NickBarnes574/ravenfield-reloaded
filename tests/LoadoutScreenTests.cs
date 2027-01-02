@@ -15,6 +15,7 @@ static class LoadoutScreenTests
         check(Join(LoadoutModel.Slots(true, false, true)) == "0,1,2,3,6", "large gear takes slot 5, grenade slot off");
         check(Join(LoadoutModel.Three(true, true)) == "0,7,1,5,6" && Join(LoadoutModel.Three(false, false)) == "0,7,1", "Spec Ops: three weapons, then grenade and binoculars");
         check(LoadoutModel.CategoryName(1, false, true) == "Handgun" && LoadoutModel.CategoryName(LoadoutModel.Back, false, true) == "Secondary weapon" && LoadoutModel.CategoryName(1, false) == "Secondary weapon", "their names, and a battle keeps its own");
+        check(LoadoutModel.ArmoryLine(new[] { "WEAPONS", "SQUAD" }) == "Weapons and squad" && LoadoutModel.ArmoryLine(new[] { "WEAPONS", "SQUAD", "VEHICLES" }) == "Weapons, squad and vehicles", "the armory says what is in it");
         var s = LoadoutModel.Slots(true, true, true);
         check(LoadoutModel.Step(s, 3, 1) == 5 && LoadoutModel.Step(s, 0, -1) == 6 && LoadoutModel.Step(s, 6, 1) == 0, "slots go round and skip what isn't there");
         check(LoadoutModel.Step(s, 4, 1) == 0, "a slot that is gone goes to the first");
