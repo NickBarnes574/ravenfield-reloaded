@@ -63,7 +63,7 @@ namespace RavenfieldController
             var lod = go.AddComponent<LODGroup>(); lod.SetLODs(new[] { new LOD(.085f, near.Where(r => r != null).ToArray()), new LOD(.0035f, far.Where(r => r != null).ToArray()) }); lod.localReferencePoint = new Vector3(0f, 0f, -3f); lod.size = s.Long;      // the far one from about 150 m
 
             // ---- what a shot and the world meet
-            foreach (var b in s.Boxes) { var c = Box(b.Name, body, b.X0, b.X1, b.Y0, b.Y1, b.Z0, b.Z1, null, b.Pass); if (b.Tilt != 0f) c.transform.localRotation = Quaternion.Euler(b.Tilt, 0f, 0f); }
+            foreach (var b in s.Met) { var c = Box(b.Name, body, b.X0, b.X1, b.Y0, b.Y1, b.Z0, b.Z1, null, b.Pass); if (b.Tilt != 0f) c.transform.localRotation = Quaternion.Euler(b.Tilt, 0f, 0f); }
             foreach (var p in new[] { v.smokeParticles, v.fireParticles }) if (p != null) p.transform.position = at(s.Smoke);
             v.disableOnDeath = v.disableOnDeath.Where(g => g != null).ToArray(); v.activateOnDeath = v.activateOnDeath.Where(g => g != null).ToArray();
             go.AddComponent<OwnHelicopter>().Id = s.Id;
@@ -139,7 +139,7 @@ namespace RavenfieldController
         }
         static GameObject[] Turning(Rotor r) { return new[] { r.solidRotorRenderer.gameObject, r.blurredRotorRenderer.gameObject }; }
         void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
-        VehicleBox BoxOf(Collider c) { foreach (var b in s.Boxes) if (c.name.Length == b.Name.Length + 9 && c.name.EndsWith(b.Name)) return b; return null; }
+        VehicleBox BoxOf(Collider c) { foreach (var b in s.Met) if (c.name.Length == b.Name.Length + 9 && c.name.EndsWith(b.Name)) return b; return null; }
         protected override bool Stands { get { return base.Stands && !air; } }
 
         // ---------- hits ----------
@@ -147,7 +147,7 @@ namespace RavenfieldController
         internal override bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
             if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
-            bool first = !Again(p), glass = b.Name.StartsWith("glass"), pane = glass || VehicleSpec.IsOpen(b.Name); var info = InfoOf(p, hit, way); if (glass) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane) Count(p, hit, way, kind, info, true); return true; }
+            bool first = !Again(p), glass = b.Name.StartsWith("glass"), pane = glass || VehicleSpec.IsOpen(b.Name); var info = InfoOf(p, hit, way); if (glass) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane || !ended) Count(p, hit, way, kind, info, pane); return true; }
             Count(p, hit, way, kind, info, pane);
             if (v.IsDamagedByRating(p.armorDamage)) { frame = Time.frameCount; v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Projectile, p.killCredit, p.sourceWeapon) { healthDamage = p.Damage() * v.GetDamageMultiplier(p.armorDamage), point = hit.point, direction = way }); }
             return true;
@@ -157,19 +157,20 @@ namespace RavenfieldController
             if (dead || v.dead) return; frame = Time.frameCount; times = 1f; if (kind <= VehicleShot.Heavy && Again(p)) { times = 0f; return; }      // counted where it came in
             var b = BoxOf(hit.collider); bool glass = b != null && b.Name.StartsWith("glass"); var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info, glass || b != null && VehicleSpec.IsOpen(b.Name)); if (glass) Crack(b.Name[5] - '0', hit.collider, info);
         }
-        // again: a bullet that was counted at the skin comes to a window: only the pilots behind it are new.
+        // again: a bullet that was counted at the skin comes to the next box: the pilots behind a window are new, a part only if it has not ended in one or in a man yet.
+        bool ended;
         void Count(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind, DamageInfo info, bool glass)
         {
-            bool again = Again(p); Met(p); var m = s.HeliMeet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), kind, glass); times = m.Times;
+            if (!Again(p)) ended = false; Met(p); var m = s.HeliMeet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), kind, glass); times = m.Times;
             if (kind >= VehicleShot.Heavy) Plugin.Log.LogInfo("[Vehicles] " + v.name + " hit by a " + kind.ToString().ToLowerInvariant() + ", " + hit.collider.name.Replace("Reloaded ", "") + (m.Parts.Count > 0 ? ", " + string.Join(" and ", m.Parts.Select(x => x.ToString()).ToArray()) : ""));
-            foreach (var part in m.Parts) { if (v.dead) return; if (VehicleSpec.IsHeliMan(part)) Man(part, info); else if (!again) Break(part, State.HeliWear(part, kind, Time.time), info); }
+            bool over = ended; foreach (var part in m.Parts) { if (v.dead) return; if (VehicleSpec.IsHeliMan(part)) Man(part, info); else if (!over) Break(part, State.HeliWear(part, kind, Time.time), info); } if (m.Parts.Any(x => !VehicleSpec.IsHeliMan(x))) ended = true;
         }
         internal override void Damaged(ref DamageInfo info) { if (!dead && !v.dead && info.type == DamageInfo.DamageSourceType.Projectile && frame == Time.frameCount) info.healthDamage *= times; }
 
         void Man(VehiclePart part, DamageInfo info)
         {
             int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied()) return; bool player = !v.seats[i].occupant.aiControlled; if (player && v.isInvulnerable) return;
-            Tell(part == VehiclePart.Driver ? "Pilot hit" : part == VehiclePart.Copilot ? "Copilot hit" : part == VehiclePart.Gunner || part == VehiclePart.GunnerR ? "Gunner hit" : "Passenger hit", info, "Your helicopter: "); Kill(v.seats[i], info);
+            Tell(part == VehiclePart.Driver ? "Pilot hit" : part == VehiclePart.Copilot ? "Copilot hit" : part == VehiclePart.Gunner || part == VehiclePart.GunnerR ? "Gunner hit" : "Passenger hit", info, "Your helicopter: "); Kill(v.seats[i], info); ended = true;
         }
         void Crack(int i, Collider pane, DamageInfo info)
         {

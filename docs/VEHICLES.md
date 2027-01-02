@@ -124,7 +124,7 @@ Looks approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. T
 
 Shapes approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. The space's zero is on the ground under the rotor's mast, the game's zero 1.9 m above it.
 
-- **Skin** stops no bullet: it goes on and ends in what is on its way. A bullet hurts the whole helicopter only as the game has it (rifles hardly).
+- **Skin** stops no bullet: it goes on and ends in what is on its way. Every part inside is also a box of its own (`VehicleSpec.Met`), so a bullet through an open door finds the gearbox too. One bullet breaks or kills one thing. A bullet hurts the whole helicopter only as the game has it (rifles hardly).
 - **Pilots** sit behind glass: one rifle bullet through the windshield kills. 0.6 s later the copilot flies on; with nobody left it falls. Door gunners and passengers sit in the open.
 - **Engines:** 16 rifle bullets or 4 of a .50, a rocket at once. The Black Hawk flies on one of two with half the lift. Without any it glides down at about 9 m/s, slower while you pull up (5), and pulling up in the last 14 m softens the landing once. A hit on a dead engine lights it.
 - **Main rotor** (40 points, mast and gearbox): it falls. **Tail rotor** (20, also its shaft in the boom): it spins, less at speed.

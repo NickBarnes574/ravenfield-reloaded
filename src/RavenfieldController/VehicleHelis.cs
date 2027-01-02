@@ -44,6 +44,14 @@ namespace RavenfieldController
     internal sealed partial class VehicleSpec
     {
         public HeliSpec Heli;
+        // What shots meet on a helicopter: its skin, and every part inside that isn't a man as a box of its own. Without those a bullet through an open door, or past the edge of the skin, went through a gearbox and met nothing.
+        VehicleBox[] met; public VehicleBox[] Met
+        {
+            get
+            {
+                if (met != null) return met; var all = new List<VehicleBox>(Boxes); int n = 0; foreach (var z in Zones) if (!IsHeliMan(z.Part)) all.Add(Skin("inside" + n++, z.X0, z.X1, z.Y0, z.Y1, z.Z0, z.Z1, 0f, true)); return met = all.ToArray();
+            }
+        }
         public static bool IsHeliMan(VehiclePart p) { return p == VehiclePart.Driver || p == VehiclePart.Gunner || p >= VehiclePart.Passenger1 && p <= VehiclePart.GunnerR; }
 
         public static bool IsOpen(string box) { return box.StartsWith("open"); }      // a doorway without a door: its pilots are hit through it as through a window

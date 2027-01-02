@@ -7,6 +7,23 @@ using K = RavenfieldController.VehicleShot;
 // Damage by part of our own vehicles: VehicleParts.cs.
 static class VehiclePartsTests
 {
+    // A bullet on its way as the game and OwnHelis take it: each box it comes to, what it breaks there, until something stops it. Names of the boxes, then the parts.
+    static string Shoot(VehicleSpec v, P3 from, P3 to, bool heavy = false)
+    {
+        var d = (to - from).Unit; var boxes = ""; var parts = ""; float gone = -1f; bool ended = false;
+        for (int n = 0; n < 40; n++)
+        {
+            VehicleBox hit = null; float best = 999f; foreach (var b in v.Met)
+            {
+                double a = -b.Tilt * Math.PI / 180.0, c = Math.Cos(a), s = Math.Sin(a); var mid = new P3((b.X0 + b.X1) / 2f, (b.Y0 + b.Y1) / 2f, (b.Z0 + b.Z1) / 2f); Func<P3, P3> into = q => new P3(q.X, (float)(q.Y * c - q.Z * s), (float)(q.Y * s + q.Z * c)); var o = into(from - mid); var e = into(d);
+                float near = -999f, far = 999f; bool miss = false; foreach (var ax in new[] { new[] { o.X, e.X, b.X1 - b.X0 }, new[] { o.Y, e.Y, b.Y1 - b.Y0 }, new[] { o.Z, e.Z, b.Z1 - b.Z0 } }) { float half = ax[2] / 2f; if (Math.Abs(ax[1]) < 1e-6f) { if (Math.Abs(ax[0]) > half) miss = true; continue; } float t = (-half - ax[0]) / ax[1], u = (half - ax[0]) / ax[1]; near = Math.Max(near, Math.Min(t, u)); far = Math.Min(far, Math.Max(t, u)); }
+                if (!miss && near <= far && near > gone && near < best) { best = near; hit = b; }      // one it starts in is not met
+            }
+            if (hit == null) break; gone = best + .01f; boxes += (boxes == "" ? "" : ",") + hit.Name; bool pane = hit.Name.StartsWith("glass") || VehicleSpec.IsOpen(hit.Name);
+            if (pane || !ended) foreach (var p in v.HeliMeet(from + d * best, d, heavy ? K.Heavy : K.Bullet, pane).Parts) { if (!VehicleSpec.IsHeliMan(p) && ended) continue; ended = true; parts += (parts == "" ? "" : ",") + p; } if (hit.Thin < (heavy ? 1 : 2)) break;
+        }
+        return boxes + ": " + parts;
+    }
     // The lab's flight in sums: six seconds up, one of nose down, three more. How far the nose is down in the end, in degrees. Forces as in the game's Helicopter; its gear is two weights fixed under the body. front: kg.
     static float Flown(VehicleSpec v, float front, float push = .4f)
     {
@@ -115,6 +132,16 @@ static class VehiclePartsTests
         {
             var h = v.Heli; var n = h.NoseGun; check("attack helicopters: " + v.Id + "'s nose gun has a gunner, room to turn and shells, and lets itself be aimed while the missiles are chosen", h.Attack && v.SeatOf(V.Gunner) > 0 && h.DoorGuns.All(q => q.Who != V.Gunner) && n.Aside > 0f && n.Up > 0f && n.Down > 0f && n.Speed > 0f && n.Muzzle > 0f && n.Gun.Shells && n.Gun.Shots.Speed >= 300f && n.Gun.Shots.Rounds > 0 && n.Sight.Z + n.Ahead > n.At.Z && SightStyle.Of(v.Id).Id == v.Id);
             if (h.Missiles != null) check("attack helicopters: " + v.Id + "'s missiles hang on both sides and have a name of their own", h.Missiles.At.Length > 0 && Math.Abs(h.Missiles.At.Sum(q => q.X)) < .01f && h.Missiles.Aside <= n.Aside && MountSpec.All.All(m => m.Name != h.Missiles.Name));
+        }
+        foreach (var v in VehicleSpec.All.Where(q => q.Heli != null))
+        {
+            // From all around at 27 places in every part: whatever a bullet comes through, it meets something and breaks a part. Only what lies in front of the one aimed at may take it instead, or a pylon full of rockets.
+            int past = 0; string one = ""; foreach (var z in v.Zones.Where(q => !VehicleSpec.IsHeliMan(q.Part))) foreach (var way in new[] { P(-1, 0, 0), P(1, 0, 0), P(0, 1, 0), P(0, -1, 0), P(0, 0, 1), P(0, 0, -1), P(-.8f, .4f, .2f), P(.8f, .4f, -.3f) }) for (int i = 0; i < 27; i++)
+            {
+                var q = P(z.X0 + (z.X1 - z.X0) * (i % 3 * .45f + .05f), z.Y0 + (z.Y1 - z.Y0) * (i / 3 % 3 * .45f + .05f), z.Z0 + (z.Z1 - z.Z0) * (i / 9 * .45f + .05f)); var told = Shoot(v, q - way * 12f, q); if (!told.EndsWith(": ") || told.Contains("pod") && !told.Contains("inside")) continue; past++; one = z.Part + " " + told;
+            }
+            check("helicopters: " + v.Id + ", no bullet goes through a part without breaking it" + (past > 0 ? ", " + past + " did, one of them: " + one : ""), past == 0);
+            var man = v.Zones.First(q => q.Part == V.Driver); float mx1 = (man.X0 + man.X1) / 2f, my = (man.Y0 + man.Y1) / 2f; var ahead = Shoot(v, P(mx1, my + 1f, 14f), P(mx1, my + .25f, (man.Z0 + man.Z1) / 2f)); check("helicopters: " + v.Id + "'s pilot can be hit from ahead and a little above (" + ahead + ")", ahead.EndsWith(": Driver"));
         }
         foreach (var v in VehicleSpec.All.Where(q => q.Heli != null))
         {
