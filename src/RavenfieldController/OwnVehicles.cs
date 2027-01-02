@@ -26,12 +26,12 @@ namespace RavenfieldController
         static bool Theirs(GameObject prefab) { var v = prefab != null ? prefab.GetComponent<ArcadeCar>() : null; return v != null && v.tankTurning && v.name == "RHINO"; }
 
         // Which of the game's this is, among those we have our own for.
-        static bool KindOf(GameObject prefab, out VehicleSpawner.VehicleSpawnType type) { type = VehicleSpawner.VehicleSpawnType.Tank; if (Theirs(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.Apc; if (TheirApc(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.JeepMachineGun; if (TheirJeep(prefab, true)) return true; type = VehicleSpawner.VehicleSpawnType.TransportHelicopter; if (TheirHeli(prefab, TheirTransport)) return true; type = VehicleSpawner.VehicleSpawnType.AttackHelicopter; if (TheirHeli(prefab, TheirAttack)) return true; type = VehicleSpawner.VehicleSpawnType.Jeep; return TheirJeep(prefab, false); }
+        static bool KindOf(GameObject prefab, out VehicleSpawner.VehicleSpawnType type) { type = VehicleSpawner.VehicleSpawnType.Tank; if (Theirs(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.Apc; if (TheirApc(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.JeepMachineGun; if (TheirJeep(prefab, true)) return true; type = VehicleSpawner.VehicleSpawnType.TransportHelicopter; if (TheirHeli(prefab, TheirTransport)) return true; type = VehicleSpawner.VehicleSpawnType.AttackHelicopter; if (TheirHeli(prefab, TheirAttack)) return true; type = VehicleSpawner.VehicleSpawnType.Quad; if (TheirQuad(prefab)) return true; type = VehicleSpawner.VehicleSpawnType.Jeep; return TheirJeep(prefab, false); }
         // What a side gets for it; null = the game's. Later vehicles: by side and kind here.
         static VehicleSpec For(int team, VehicleSpawner.VehicleSpawnType type)
         {
             bool yours = team == GameManager.PlayerTeam(); if (!Here) return null;
-            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; case VehicleSpawner.VehicleSpawnType.TransportHelicopter: return yours ? VehicleSpec.BlackHawk : null; case VehicleSpawner.VehicleSpawnType.AttackHelicopter: return yours ? OneOf(VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird) : VehicleSpec.Mi24; default: return null; }
+            switch (type) { case VehicleSpawner.VehicleSpawnType.Tank: return yours ? VehicleSpec.Abrams : VehicleSpec.T72; case VehicleSpawner.VehicleSpawnType.Apc: return yours ? OneOf(VehicleSpec.Bradley, VehicleSpec.M113, VehicleSpec.Stryker) : OneOf(VehicleSpec.Bmp2, VehicleSpec.Mtlb, VehicleSpec.Btr80); case VehicleSpawner.VehicleSpawnType.JeepMachineGun: return yours ? VehicleSpec.Humvee : VehicleSpec.Uaz; case VehicleSpawner.VehicleSpawnType.Jeep: return yours ? VehicleSpec.Jeep : VehicleSpec.Ural; case VehicleSpawner.VehicleSpawnType.TransportHelicopter: return yours ? VehicleSpec.BlackHawk : null; case VehicleSpawner.VehicleSpawnType.AttackHelicopter: return yours ? OneOf(VehicleSpec.Huey, VehicleSpec.Apache, VehicleSpec.Cobra, VehicleSpec.LittleBird) : VehicleSpec.Mi24; case VehicleSpawner.VehicleSpawnType.Quad: return !Snow ? null : yours ? VehicleSpec.Titan : VehicleSpec.A1; default: return null; }
         }
         // A side with more than one of a kind gets any of them.
         static VehicleSpec OneOf(params VehicleSpec[] of) { return of[UnityEngine.Random.Range(0, of.Length)]; }
@@ -74,7 +74,7 @@ namespace RavenfieldController
         // ---------- the prefab ----------
         static GameObject Make(VehicleSpec s)
         {
-            if (s.Car) return MakeCar(s); if (s.Heli != null) return MakeHeli(s);
+            if (s.Sled) return MakeSled(s); if (s.Car) return MakeCar(s); if (s.Heli != null) return MakeHeli(s);
             var from = s.Carrier ? GameApc() : ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Tank]; if (!s.Carrier && !Theirs(from)) throw new Exception("another kind of tank: " + (from != null ? from.name : "none"));
             var go = GunKit.CopyRound(from, s.Name); go.name = "Reloaded " + s.Name; go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity;      // kept switched off; at zero, so that places in the world are places on the tank
             try { Dress(s, go); return go; } catch { UnityEngine.Object.DestroyImmediate(go); throw; }
@@ -299,7 +299,7 @@ namespace RavenfieldController
             if (lost && s.Car) { v.Die(lit); return; }
             if ((someone || mechanic) && !lost)
             {
-                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done);
+                var done = State.Mend(Time.deltaTime, now, stands, mechanic); string ready = VehicleState.Ready(done, s.Sled);
                 if (done == VehiclePart.Ammo) { ownFire = false; float h = v.health; for (int i = 0; i < 3 && v.burning; i++) v.Repair(0f); v.health = h; v.burnTime = burn; } else if (done != VehiclePart.None) Mended(done);
                 if (ready != null) Say(ready);
             }

@@ -123,6 +123,19 @@ Looks approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. T
 - **A shared door:** pointing at a door whose seat is taken gets you the next free one behind it. Also for the tracked carriers.
 - Nobody inside can shoot out. The BTR-80 cannot swim here.
 
+## Snowmobiles: TITAN and A-1
+
+The Polaris Military 850 TITAN 155 (your side, white) and the Russian A-1 (the enemy, gray camouflage on the hood), for the Arctic radar map. Numbers and rules in `VehicleSleds.cs`, the vehicles in `OwnSleds.cs`. Shapes measured from photos; all numbers of damage and speed are our choices. Never run in the game yet.
+
+- **Where:** only on a snow map. The map's plugin calls `OwnVehicles.SetSnowmobiles(sceneName, true)` once (public static, by reflection); then the game's quad (PROWLER, slot `Quad`) becomes the TITAN on your side and the A-1 on the enemy's, and the vehicle spawner lists the TITAN. On any of our maps `OwnVehicles.Named("titan")` or `("a1")` gives one.
+- **Built on the quad:** its four springs, engine sound, driving and both seats. The front springs stand under the bolts of the skis, which steer; the rear two under the track. They count as a car with one axle: the skis are its two wheels, `TrackL` is the one track.
+- **Two seats:** the driver at the handlebar, the passenger looks ahead and uses his own gun. While you ride behind, your seat moves a little to the right so that the driver's helmet isn't all you see. Both sit in the open: the bodies stop no rifle.
+- **Skis:** 6 rifle bullets each. One off: it turns half as well, pulls to that side and loses 15 % of its power. Both off: it hardly turns.
+- **Track:** 12 rifle bullets on the TITAN, 14 on the A-1. It comes off, lies in the snow behind, and the snowmobile stops until it is repaired.
+- **Engine, under the hood:** 10 bullets stop it, 10 more light it. **Fuel, in front of the driver:** 8 bullets light it. Windshield: breaks, stops nothing.
+- A blast close by takes a ski or the track, whichever is nearer. Repairs 20 s a part, as on the cars.
+- Health 600 and 700; they pull at 90 and 65 % of the quad (the quad's limit would be about 144 km/h on flat ground, worked out from its drag, not measured).
+
 ## Helicopters: Black Hawk and Huey
 
 Shapes approved by Nick from pictures, 2 Jan 2027. The numbers are our choices. The space's zero is on the ground under the rotor's mast, the game's zero 1.9 m above it.
@@ -215,6 +228,7 @@ With a gun under the nose: `NoseGun` (and `Missiles`), `Attack = true`, its gunn
 - The trucks: twelve seats (the lab enters each), the benches facing inward with feet on the floor, getting out beside the truck and not in the air, every seat reachable from the ground; the Ural level on six wheels; canvas on some and gone on others, also from far away; speed and turning circle on the roads; how the enemy's drivers cope with something 7.4 m long; the camera from outside.
 - The eight-wheelers: level on eight wheels and not tipping over in turns (they weigh more than the jeep they are made from); the second axle steers; every seat from the ground, the taken ones behind a shared door too; getting out behind the ramp and beside the doors, not in the air; the ramp opens and closes, and a round goes in while it is down; the Stryker's gunner turns only the gun, his view through its sight; the BTR-80's gunner turns with the turret and gets out beside it wherever it points; the driver sees out through the windshield; the gun's rate and sound; nobody sticks through roof or walls.
 - The helicopters: they stand level (the lab says 1.90 m); both rotors turn about their own hub and blur at speed; what the pilot and the door gunners see; hands on the grips; the camera at the door gun while it turns; rockets leave the pods and both fixed miniguns fire; soldiers fly them, use the Huey for attacks and get out beside it; the squad's flight in with a Black Hawk; gliding can be landed; the spin can be survived at speed; the copilot takes over in time; the small drawing is readable at half size.
+- The snowmobiles: they stand level (the lab says 0.85 m), skis on the snow and not in it; they steer without tipping over; the track's links run the right way and the track lies well behind when torn off; both hands on the handlebar while it turns; the passenger's feet and hands, his view past the driver, shooting ahead and to the sides; boarding each place from the side; a lost ski pulls to its side without spinning it; soldiers drive them and shoot from the back; speed on snow and over bumps; the wreck.
 - The attack helicopters: the gunner's view out of the cockpit turns with the gun and doesn't shake; aiming shows the nose sight and letting go the cockpit again, and neither happens in third person; nothing of the helicopter in the sight's picture at either end of its turn; the gun's sound keeps its pace; rounds land on the crosshair; missiles leave the racks cleanly, hit what is in the sight and disappear from the rack one by one; changing to them and back with the controller; clear glass from inside (the SuperCobra's sight glass in front of the pilot too); soldiers use gun, missiles and rockets and get out on their side; the gunner takes over when the pilot is hit.
 - The Mi-24 and the Little Bird: boarding each seat from both sides; the Mi-24's rotor clears the ground crew and its tail the ground when it lands nose up; the Little Bird turns quickly but not wildly (`Agile` 5.5); its pilot is hit through the open door.
 

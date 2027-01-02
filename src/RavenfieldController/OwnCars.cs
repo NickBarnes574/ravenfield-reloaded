@@ -90,12 +90,17 @@ namespace RavenfieldController
             foreach (var b in s.Boxes) { var on = b.On == VehicleOn.Hull ? body : b.On == VehicleOn.Gun ? tip : top; if (on == null) continue; var c = Box(b.Name, on, b.X0, b.X1, b.Y0, b.Y1, b.Z0, b.Z1, slip, b.Pass); if (b.Tilt != 0f) c.transform.localRotation = Quaternion.Euler(b.Tilt, 0f, 0f); }
 
             // Smoke over the engine; the jeep never burns, so the fire is the tank's.
+            Burns(s, v, root, at);
+            go.AddComponent<OwnCar>().Id = s.Id;
+            Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
+        }
+        // Smoke and fire where its engine is.
+        static void Burns(VehicleSpec s, Vehicle v, Transform root, Func<P3, Vector3> at)
+        {
             if (v.smokeParticles != null) v.smokeParticles.transform.position = at(s.Smoke); var tank = all_(VehicleSpawner.VehicleSpawnType.Tank); if (v.fireParticles == null && tank != null && tank.fireParticles != null)
             {
                 var f = UnityEngine.Object.Instantiate(tank.fireParticles.gameObject, root); f.name = "Reloaded fire"; f.transform.position = at(s.Smoke); f.transform.localScale = tank.fireParticles.transform.localScale * .6f; v.fireParticles = f.GetComponent<ParticleSystem>();
             }
-            go.AddComponent<OwnCar>().Id = s.Id;
-            Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null && r.gameObject.activeSelf).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
         }
         // Into and out of something with walls: whoever gets in looks at its door, whoever gets out stands outside it (the game goes level from the seat to there, then down to the ground).
         static void Through(VehicleDoor d, int place, Seat x, Func<P3, Vector3> at)
@@ -125,20 +130,20 @@ namespace RavenfieldController
     // Lives on each car: its wheels, glass, fuel and fire.
     internal class OwnCar : OwnParts
     {
-        CarWheel[] springs; GameObject[] wheels; GameObject spare; Transform turn; GameObject shatter;
+        protected CarWheel[] springs; protected GameObject[] wheels; GameObject spare; Transform turn; GameObject shatter;
 
-        void Awake()
+        protected virtual void Awake()
         {
             Start_(); int n = State.Wheel.Length; var over = body.Find("Reloaded " + VehicleSpec.Periscopes); scopes = over != null ? over.GetComponent<Renderer>() : null; springs = new CarWheel[n]; wheels = new GameObject[n]; foreach (var w in GetComponentsInChildren<CarWheel>(true)) for (int i = 0; i < n; i++) { var t = Mounts.Find(w.transform, "Reloaded wheel" + i); if (t != null) { springs[i] = w; wheels[i] = t.gameObject; } }
             var x = body.Find("Reloaded spare"); spare = x != null ? x.gameObject : null; x = transform.Find("Windshield Shatter Effect"); shatter = x != null ? x.gameObject : null; FindRear(); if (s.Manned) turn = ((MountedStabilizedTurret)v.seats[1].weapons[0]).bearingTransform; if (turn != null) gunOut = v.seats[1].exitOffset;
         }
         Vector3 gunOut; Renderer scopes;
         // Every second truck drives without its canvas.
-        void Start()
+        protected virtual void Start()
         {
             if (!s.Cover || UnityEngine.Random.value < .5f) return; foreach (Transform t in body) if (t.name.StartsWith("Reloaded cover") || t.name == "Reloaded far_cover") t.gameObject.SetActive(false);
         }
-        void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
+        protected virtual void OnDestroy() { if (!ReferenceEquals(v, null)) OwnVehicles.Live.Remove(v); }
 
         internal override float TurretYaw { get { return turn != null ? Mathf.DeltaAngle(0f, turn.localEulerAngles.y) : 0f; } }
         VehicleBox BoxOf(Collider c) { foreach (var b in s.Boxes) if (c.name.Length == b.Name.Length + 9 && c.name.EndsWith(b.Name)) return b; return null; }
@@ -174,7 +179,7 @@ namespace RavenfieldController
             if (dead || v.dead) return; bool now = frame == Time.frameCount;
             if (info.type == DamageInfo.DamageSourceType.Projectile) { if (now) info.healthDamage *= times; return; }
             bool mine = info.type == DamageInfo.DamageSourceType.StickyExplosive; if (!mine && (info.type != DamageInfo.DamageSourceType.Explosion || now || info.healthDamage < 100f)) return;
-            var wheel = s.WheelNear(P(body.InverseTransformPoint(OwnVehicles.LastExplosion)), mine ? 3f : .6f); if (wheel != VehiclePart.None) Break(wheel, State.Wear(wheel, VehicleShot.Shell, Time.time), info);
+            var wheel = s.BlastTakes(P(body.InverseTransformPoint(OwnVehicles.LastExplosion)), mine ? 3f : .6f); if (wheel != VehiclePart.None) Break(wheel, State.Wear(wheel, VehicleShot.Shell, Time.time), info);
         }
 
         // A shell went through where somebody sits.
@@ -188,11 +193,12 @@ namespace RavenfieldController
 
         void Break(VehiclePart part, string say, DamageInfo info)
         {
-            if (say == null) return; Tell(say, info, "Your car: "); if (VehicleSpec.IsWheel(part)) { Off_(part - VehiclePart.Wheel0); return; }
+            if (say == null) return; Tell(say, info, "Your car: "); if (VehicleSpec.IsWheel(part)) { Off_(part - VehiclePart.Wheel0); return; } if (part == VehiclePart.TrackL) { Torn(); return; }
             if (part == VehiclePart.Engine) { body.Find("Reloaded grilles").gameObject.SetActive(false); body.Find("Reloaded grilles_burnt").gameObject.SetActive(true); }
             if (State.Fire && v.fireParticles != null) { var p = part == VehiclePart.Engine ? s.Smoke : s.AmmoFire; v.fireParticles.transform.position = body.TransformPoint(OwnVehicles.V(p)); } Light(info);
         }
 
+        protected virtual void Torn() { }
         // The wheel flies off and the car stands on what is left: the game's spring reaches down only as far as that.
         void Off_(int i)
         {
@@ -206,27 +212,27 @@ namespace RavenfieldController
         }
 
         // ---------- each frame ----------
-        void Update()
+        protected virtual void Update()
         {
             if (dead || Time.deltaTime <= 0f) return;
             try
             {
                 if (scopes != null) { var me = LocalPlayer.actor; bool inside = !v.dead && me != null && !me.dead && me.seat == v.seats[0] && LocalPlayer.controller != null && !LocalPlayer.controller.UseThirdPersonVehicleCamera(); if (scopes.enabled == inside) scopes.enabled = !inside; }
                 if (v.dead) { if (!wreck) Wreck(); return; } float now = Time.time; Tend(v.HasDriver(), now - MechanicAt < 3f, Stands, now); if (v.dead) return;
-                float go = State.Drives(now) ? State.Pace : 0f; bool steers = !State.Wheel[0] && !State.Wheel[s.Axles.Length]; Drive(go, steers ? 1f : .5f); Smoke(); if (rear.Length > 0) Doors(now); if (turn != null) { var g = v.seats[1]; g.exitOffset = Quaternion.Inverse(g.transform.rotation) * body.rotation * gunOut; }      // he gets out beside the car wherever the gun points
+                float go = State.Drives(now) ? State.Pace : 0f; Drive(go, State.Steers); Smoke(); if (rear.Length > 0) Doors(now); if (turn != null) { var g = v.seats[1]; g.exitOffset = Quaternion.Inverse(g.transform.rotation) * body.rotation * gunOut; }      // he gets out beside the car wherever the gun points
             }
             catch (Exception e) { Off(e); }
         }
 
         // A bare hub drags: it pulls to that side and slows down. With half the wheels gone it is stuck; without an engine it rolls out.
-        void FixedUpdate()
+        protected virtual void FixedUpdate()
         {
-            if (dead || v == null || v.dead || v.rigidbody == null) return; int off = State.WheelsOff, n = s.Axles.Length; if (off == 0 && !State.Engine) return; var w = v.rigidbody.velocity; w.y = 0f; v.rigidbody.AddForce(-w * (off == 0 ? .3f : State.Pace <= 0f ? 2.5f : 2f * off / (n * 2)), ForceMode.Acceleration);
-            if (off == 1) { bool left = Array.IndexOf(State.Wheel, true) < n; v.rigidbody.AddRelativeTorque(0f, (left ? -1f : 1f) * Mathf.Clamp(v.LocalVelocity().z, -6f, 6f) * .12f, 0f, ForceMode.Acceleration); }
+            if (dead || v == null || v.dead || v.rigidbody == null) return; int off = State.WheelsOff, n = s.Axles.Length; if (off == 0 && !State.Engine && !State.TrackL) return; var w = v.rigidbody.velocity; w.y = 0f; v.rigidbody.AddForce(-w * State.Drags(w.magnitude), ForceMode.Acceleration);
+            if (off == 1) { bool left = Array.IndexOf(State.Wheel, true) < n; v.rigidbody.AddRelativeTorque(0f, (left ? -1f : 1f) * Mathf.Clamp(v.LocalVelocity().z, -6f, 6f) * (s.Sled ? .3f : .12f), 0f, ForceMode.Acceleration); }
         }
 
         // Burnt out: dark, on its hubs (the game takes the wheels away).
-        void Wreck()
+        protected virtual void Wreck()
         {
             Sooty(); for (int i = 0; i < State.Wheel.Length; i++)
             {

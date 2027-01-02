@@ -209,7 +209,7 @@ namespace RavenfieldController
             var fav = VehicleStore.Favorites; var recent = VehicleStore.Recent;
             var items = new List<EquipItem>();
             var all = All();
-            if (own) foreach (var id in new[] { "lmtv" })
+            if (own) foreach (var id in OwnVehicles.Snow ? new[] { "lmtv", "titan" } : new[] { "lmtv" })
             {
                 var prefab = OwnVehicles.Named(id); if (prefab == null) continue; var slot = SlotFor(false, (int)VehicleSpawner.VehicleSpawnType.Jeep);
                 all.Add(new Installed { Info = new VehicleInfo(prefab, null) { name = VehicleSpec.Of(id).Name }, MadeFor = slot, Types = new List<VehicleSlotDef> { slot }, Order = all.Count });
