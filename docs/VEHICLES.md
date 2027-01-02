@@ -92,9 +92,11 @@ The Humvee (five people, M2 in a ring with plates) and the UAZ (three people, DS
 - **Bullets go through thin metal** and on along their way, so the game itself hits whoever sits there. Each box says what it lets through (`Thin`): a .50 goes through the Humvee's body, a rifle does not; the side windows are open. A rifle goes through the UAZ's doors. The Humvee's plates stop both.
 - **Windshield:** two panes of glass. The first round breaks one and flies on.
 - **Wheels:** 8 rifle bullets, 2 of a .50, or a rocket, a blast of 100 or more close by, or a mine. The wheel flies off and the car stands on its hub. One of four gone: half the power, and it pulls to that side. Half of them gone: it lies there. The first one put back is the spare.
+- A bullet that reaches a wheel from under the car does nothing to it: axles and frame are in the way. So a burst takes one wheel off, not the one across from it too.
 - **Engine, in front:** 16 rifle bullets through the grille or 4 of a .50 stop it, as many again light it. A hit there costs half as much health again.
 - **Fuel:** 10 rifle bullets or 3 of a .50 light it. The UAZ carries it on both sides under the seats, the Humvee low in the back.
 - **Fire** costs 50 health a second; the driver or a mechanic has it out after 10 s standing still, otherwise the car goes up.
+- **Under a roof** (`SeatRoom.cs`, all our vehicles with seats under a metal box): the game's soldiers sit about 1.05 m tall over the seat, so whoever would stick out gets smaller while he sits there, never under 80 %. Put a seat about .1 m under the top of its cushion, if the floor leaves room for his feet.
 - **People** are the ones really sitting there, nobody is replaced. A rocket or a shell kills who it finds behind the place it hits. Blasts outside don't hurt those inside the Humvee.
 - Repairs as in the tanks.
 
