@@ -270,6 +270,7 @@ namespace RavenfieldController
             int att = so.attackingTeam;
             VehicleInfo info = null;
             info = GameManager.instance.gameInfo.team[att].vehicleSlot[VehicleSpawner.VehicleSpawnType.AttackHelicopter].RollVehicle(RarityTier.Common, RarityTier.Common, RarityTier.Rare, rollHigherTiers: true);
+            if (info != null && info.prefab != null) info = new VehicleInfo(OwnVehicles.Ours(info.prefab, att), info.sourceMod);      // our own helicopter instead of the game's
             var heli = info != null && info.prefab != null ? info.prefab.GetComponent<Helicopter>() : null;
             if (heli == null) return "Your army has no attack helicopter";
             if (heli.seats == null || heli.seats.Count == 0 || heli.seats.Any(x => x == null)) return "That helicopter has a missing seat";

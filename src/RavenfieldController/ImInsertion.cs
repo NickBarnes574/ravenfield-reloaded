@@ -136,7 +136,7 @@ namespace RavenfieldController
             {
                 var info = GameManager.instance.gameInfo.team[so.attackingTeam].vehicleSlot[VehicleSpawner.VehicleSpawnType.TransportHelicopter].RollVehicle(RarityTier.Rare, RarityTier.Common, RarityTier.Rare, rollHigherTiers: true);
                 var h = info != null && info.prefab != null ? info.prefab.GetComponent<Helicopter>() : null;
-                if (h != null && h.seats != null && h.seats.Count > 0 && h.seats.All(s => s != null) && M.Seats(SeatsOf(h), people) != null) return info.prefab;
+                if (h != null && h.seats != null && h.seats.Count > 0 && h.seats.All(s => s != null) && M.Seats(SeatsOf(h), people) != null) { var ours = OwnVehicles.Ours(info.prefab, so.attackingTeam); return ours != info.prefab && M.Seats(SeatsOf(ours.GetComponent<Vehicle>()), people) != null ? ours : info.prefab; }      // our own helicopter instead of the game's
                 if (h != null) Log(info.prefab.name + " has too few seats for " + people + ", using the built-in helicopter");
             }
             catch (Exception e) { Log("the army's helicopter can't be read (" + e.Message + "), using the built-in one"); }

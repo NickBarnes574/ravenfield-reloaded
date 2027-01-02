@@ -143,7 +143,7 @@ namespace RavenfieldController
 
         // ---------- hits ----------
         // A bullet at one of its boxes: true = it goes on through it.
-        internal bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
+        internal override bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
             if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
             bool first = !(ReferenceEquals(last, p) && Time.time - lastAt < .2f); var info = InfoOf(p, hit, way); if (b.Name.StartsWith("glass")) Crack(b.Name[5] - '0', hit.collider, info); if (!first) return true;

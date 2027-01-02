@@ -773,6 +773,7 @@ namespace RavenfieldController
                 info = GameManager.instance.gameInfo.team[def].vehicleSlot[VehicleSpawner.VehicleSpawnType.AttackHelicopter].RollVehicle(tier, RarityTier.Common, RarityTier.Rare, rollHigherTiers: true);
             }
             catch (Exception ex) { Write("  skip " + e + ": slot roll failed (" + ex.Message + ")"); return; }
+            if (info != null && info.prefab != null) info = new VehicleInfo(OwnVehicles.Ours(info.prefab, def), info.sourceMod);      // our own helicopter instead of the game's
             var heliPrefab = info != null && info.prefab != null ? info.prefab.GetComponent<Helicopter>() : null;
             if (heliPrefab == null) { Write("  skip " + e + ": " + (info == null ? "no attack helicopter rolled" : "rolled vehicle " + (info.prefab != null ? info.prefab.name : "?") + " is not a helicopter")); return; }
             if (heliPrefab.seats == null || heliPrefab.seats.Count == 0 || heliPrefab.seats.Any(x => x == null)) { Write("  skip " + e + ": " + info.prefab.name + " has a missing seat"); return; }
