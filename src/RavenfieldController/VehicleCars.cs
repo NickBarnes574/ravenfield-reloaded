@@ -40,6 +40,7 @@ namespace RavenfieldController
         public float Ceiling;                                      // where the roof really begins, for those whose roof box is thicker than the metal; 0 = the box
         public float RoofOver(P3 seat)
         {
+            if (Heli != null && Heli.Roofs != null) for (int i = 0; i < Heli.Seats.Length; i++) if ((Heli.Seats[i] - seat).Length < .2f) return Heli.Roofs[i];
             float low = -1f; foreach (var b in Boxes) if (b.On == VehicleOn.Hull && !b.Pass && !b.Name.StartsWith("cover") && b.Y0 > seat.Y + .6f && seat.X > b.X0 && seat.X < b.X1 && seat.Z > b.Z0 && seat.Z < b.Z1 && (low < 0f || b.Y0 < low)) low = b.Y0;
             if (Heli != null) foreach (var b in Boxes) if (b.Name.StartsWith("glass") && b.Tilt == 0f && b.Y1 > seat.Y + .6f && seat.X > b.X0 && seat.X < b.X1 && seat.Z > b.Z0 && seat.Z < b.Z1 && (low < 0f || b.Y1 - .03f < low)) low = b.Y1 - .03f;      // a canopy: its box is as thick as the glass bulges, the glass is its top
             return low > 0f && Ceiling > 0f ? Ceiling : low;

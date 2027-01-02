@@ -147,10 +147,10 @@ namespace RavenfieldController
         internal override bool Through(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind)
         {
             if (dead || v.dead) return false; var b = BoxOf(hit.collider); if (b == null || b.Thin < (kind == VehicleShot.Heavy ? 1 : 2)) return false;
-            bool first = !Again(p), glass = b.Name.StartsWith("glass"), pane = glass || VehicleSpec.IsOpen(b.Name); var info = InfoOf(p, hit, way); if (glass) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane || !ended) Count(p, hit, way, kind, info, pane); return true; }
+            bool first = !Again(p), glass = b.Name.StartsWith("glass"), pane = glass || VehicleSpec.IsOpen(b.Name); var info = InfoOf(p, hit, way); if (glass) Crack(b.Name[5] - '0', hit.collider, info); if (!first) { if (pane || !ended) Count(p, hit, way, kind, info, pane); return !Stopped(kind); }
             Count(p, hit, way, kind, info, pane);
             if (v.IsDamagedByRating(p.armorDamage)) { frame = Time.frameCount; v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Projectile, p.killCredit, p.sourceWeapon) { healthDamage = p.Damage() * v.GetDamageMultiplier(p.armorDamage), point = hit.point, direction = way }); }
-            return true;
+            return !Stopped(kind);
         }
         // The game's bodies are bigger than the men in our cockpits: in the Mi-24 the gunner's stood in the way of the shot at the pilot above him (0.85.20.555). So the places decide whom a bullet gets, and it goes on past
         // anybody else's body. Who is met is dead if it came through glass or through nothing; through the skin he has the game's wound, and is named all the same.
@@ -169,10 +169,12 @@ namespace RavenfieldController
             var b = BoxOf(hit.collider); bool glass = b != null && b.Name.StartsWith("glass"); var info = InfoOf(p, hit, way); Count(p, hit, way, kind, info, glass || b != null && VehicleSpec.IsOpen(b.Name)); if (glass) Crack(b.Name[5] - '0', hit.collider, info);
         }
         // again: a bullet that was counted at the skin comes to the next box: the pilots behind a window are new, a part only if it has not ended in one or in a man yet.
-        bool ended, paned;      // paned: it came through a window or an open door
+        bool ended, paned, manned;      // paned: it came through a window or an open door; manned: it killed somebody
+        // A rifle's bullet stays in the first man it kills: one shot at the Apache's gunner also got the pilot behind him (0.85.20.558). A .50 goes on.
+        bool Stopped(VehicleShot kind) { return manned && kind < VehicleShot.Heavy; }
         void Count(Projectile p, RaycastHit hit, Vector3 way, VehicleShot kind, DamageInfo info, bool glass)
         {
-            if (!Again(p)) ended = paned = false; Met(p); if (glass) paned = true; var m = s.HeliMeet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), kind, glass); times = m.Times;
+            if (!Again(p)) ended = paned = manned = false; Met(p); if (glass) paned = true; var m = s.HeliMeet(P(body.InverseTransformPoint(hit.point)), P(body.InverseTransformDirection(way)), kind, glass); times = m.Times;
             if (kind >= VehicleShot.Heavy) Plugin.Log.LogInfo("[Vehicles] " + v.name + " hit by a " + kind.ToString().ToLowerInvariant() + ", " + hit.collider.name.Replace("Reloaded ", "") + (m.Parts.Count > 0 ? ", " + string.Join(" and ", m.Parts.Select(x => x.ToString()).ToArray()) : ""));
             bool over = ended; foreach (var part in m.Parts) { if (v.dead) return; if (VehicleSpec.IsHeliMan(part)) Man(part, info); else if (!over) Break(part, State.HeliWear(part, kind, Time.time), info); } if (m.Parts.Any(x => !VehicleSpec.IsHeliMan(x))) ended = true;
         }
@@ -181,7 +183,7 @@ namespace RavenfieldController
         void Man(VehiclePart part, DamageInfo info)
         {
             int i = s.SeatOf(part); if (i < 0 || i >= v.seats.Count || !v.seats[i].IsOccupied()) return; bool player = !v.seats[i].occupant.aiControlled; if (player && v.isInvulnerable) return;
-            Tell(Named(part), info, "Your helicopter: "); Kill(v.seats[i], info); ended = true;
+            Tell(Named(part), info, "Your helicopter: "); Kill(v.seats[i], info); ended = manned = true;
         }
         void Crack(int i, Collider pane, DamageInfo info)
         {

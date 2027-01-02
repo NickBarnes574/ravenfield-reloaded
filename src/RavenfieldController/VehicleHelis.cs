@@ -10,6 +10,8 @@ namespace RavenfieldController
     {
         public VehiclePart[] Crew;                       // who has which of the game's seats, in the game's order; the pilot (Driver) first
         public VehiclePart SecondPilot = VehiclePart.Copilot;      // who flies on when the pilot is hit; None = nobody
+        // Roofs: how high the canopy is over each one's head, 2 cm under the glass, where no upright box says it (a slanted or rounded one), read off the model. Under those the men sit 6 to 14 cm deep in their cushions, which no one sees from outside: shrinking alone made them too small.
+        public float[] Roofs;
         public P3[] Seats; public float[] SeatTurn;      // as Crew: top of the cushion, and which way he looks (degrees to the right)
         public P3 PilotEye, SecondEye;
         public int Engines = 1; public P3 Hub, TailHub, TailAxis = new P3(1f, 0f, 0f); public float RotorR, TailR;

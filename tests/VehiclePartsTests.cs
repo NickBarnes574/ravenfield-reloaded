@@ -143,6 +143,7 @@ static class VehiclePartsTests
             check("helicopters: " + v.Id + ", no bullet goes through a part without breaking it" + (past > 0 ? ", " + past + " did, one of them: " + one : ""), past == 0);
             var man = v.Zones.First(q => q.Part == V.Driver); float mx1 = (man.X0 + man.X1) / 2f, my = (man.Y0 + man.Y1) / 2f; var ahead = Shoot(v, P(mx1, my + 1f, 14f), P(mx1, my + .25f, (man.Z0 + man.Z1) / 2f)); check("helicopters: " + v.Id + "'s pilot can be hit from ahead and a little above (" + ahead + ")", ahead.EndsWith(": Driver"));
             var from_ = P(mx1, my + 1f, 14f); var line_ = (P(mx1, my + .25f, (man.Z0 + man.Z1) / 2f) - from_).Unit; check("helicopters: " + v.Id + ", that line is the pilot's, whoever's body sticks into it", v.PilotOn(from_ + line_ * (14f - man.Z1 - 2f), line_) == V.Driver);
+            if (v.Heli.Roofs != null) check("helicopters: " + v.Id + "'s men fit under their canopy without getting much smaller", v.Heli.Roofs.Length == v.Heli.Seats.Length && v.Heli.Seats.All(q => v.RoofOver(q) > 0f && VehicleSpec.Shrink(q.Y + .07f, .98f, v.RoofOver(q)) >= .89f));
             check("helicopters: nobody in " + v.Id + " sits higher than its roof or canopy allows", new[] { V.Driver, v.Heli.SecondPilot }.All(w => { var q = v.Heli.Seats[v.SeatOf(w)]; float roof = v.RoofOver(q); return roof < 0f || q.Y + .07f + .98f * VehicleSpec.Shrink(q.Y + .07f, .98f, roof) < roof + .03f; }));
         }
         foreach (var v in VehicleSpec.All.Where(q => q.Heli != null))
