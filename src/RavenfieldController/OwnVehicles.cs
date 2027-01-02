@@ -285,7 +285,7 @@ namespace RavenfieldController
         internal virtual float TurretYaw { get { return 0f; } } internal Vehicle Car { get { return v; } }
         protected abstract void Mended(VehiclePart p);
         protected void Start_() { v = GetComponent<Vehicle>(); car = v as ArcadeCar; s = VehicleSpec.Of(Id); State = new VehicleState(s); body = transform.Find("Reloaded body"); if (car != null) { accel = car.acceleration; back = car.reverseAcceleration; turnA = car.baseTurnTorque; turnB = car.speedTurnTorque; } burn = v.burnTime; OwnVehicles.Live[v] = this; SeatRoom.For(v, body, s); SeatLegs.For(v, body, s); SeatGuns.For(v, body, s); ClearGlass.For(v); DriverArms.For(v, s); }
-        protected void Drive(float share, float turn) { if (car == null) return; car.acceleration = accel * share; car.reverseAcceleration = back * share; car.baseTurnTorque = turnA * turn; car.speedTurnTorque = turnB * turn; }
+        protected void Drive(float share, float turn) { if (car == null) return; car.acceleration = accel * share * (s.TopKmh > 0f && v.rigidbody != null && car.groundDrag > 0f ? s.Throttle(Vector3.Dot(v.rigidbody.velocity, transform.forward) * 3.6f, accel / car.groundDrag * 3.6f) : 1f); car.reverseAcceleration = back * share; car.baseTurnTorque = turnA * turn; car.speedTurnTorque = turnB * turn; }
         internal void Off(Exception e) { if (dead) return; dead = true; Plugin.Log.LogWarning("[Vehicles] " + name + " has no parts any more: " + e); if (v != null) Drive(1f, 1f); }
 
         protected virtual bool Stands { get { return v.rigidbody == null || v.rigidbody.velocity.sqrMagnitude < .25f; } }

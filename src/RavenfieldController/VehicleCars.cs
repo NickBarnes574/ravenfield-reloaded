@@ -63,6 +63,15 @@ namespace RavenfieldController
         }
         public static float Shrink(float hips, float tall, float roof) { return Math.Max(.8f, Math.Min(1f, (roof - .01f - hips) / tall)); }
         public const float RimUsual = .227f;      // the steering wheel of the game's jeep: middle to rim
+        // ---- how fast. The game has no top speed for a car: it goes as fast as its push and the drag allow, its jeep 132 km/h. Ours ends at the real one's (jeep and Humvee 105, UAZ 100, LMTV 94, Ural 82, Stryker 97, BTR-80 80).
+        // The share of the push at that speed: all of it until close to the top, so that hills cost no more than before; at the top just what holds it there. `flat`: what push and drag alone would give. 0 = no end.
+        public float TopKmh;
+        public float Throttle(float kmh, float flat)
+        {
+            if (TopKmh <= 0f || flat <= TopKmh) return 1f; float from = .85f * TopKmh, hold = TopKmh / flat; if (kmh <= from) return 1f;
+            return kmh <= TopKmh ? 1f - (1f - hold) * (kmh - from) / (TopKmh - from) : Math.Max(0f, hold * (1f - (kmh - TopKmh) / (.05f * TopKmh)));
+        }
+
         // ---- its weight and its springs. Left alone, the engine puts the weight where the colliders are, and most of those are the seats' doors: the jeep's hung .74 m behind its middle, its front wheels carried next to nothing, and it galloped (Nick, 2 Jan 2027).
         // So it lies where every spring carries its share, low enough for the track; `Spread`: the square of how far it reaches around each axis, never closer than the wheels, or one end throws the other up.
         public P3 Weight { get { float z = 0f, all = 0f; for (int i = 0; i < Axles.Length; i++) { float c = Carry != null ? Carry[i] : 1f; z += c * Axles[i]; all += c; } return new P3(0f, Math.Min(.88f, .9f * WheelX) - Steady, z / all); } }
@@ -114,7 +123,7 @@ namespace RavenfieldController
         public static readonly VehicleSpec Humvee = new VehicleSpec
         {
             Id = "humvee", Name = "HUMVEE", Model = "humvee", Car = true, Under = .734f, Health = 1300f, FireHurts = 50f, Cabin = true, Crew = 5,
-            WheelX = .909f, WheelY = .47f, Axles = new[] { 1.651f, -1.651f }, WheelR = .47f, HubR = .145f, Panes = 2, Windows = new VehicleWindow[0], Steering = new P3(-.69f, 1.165f, .56f), SteerRim = .2f, SteerTilt = 28f,
+            WheelX = .909f, WheelY = .47f, Axles = new[] { 1.651f, -1.651f }, WheelR = .47f, HubR = .145f, Panes = 2, Windows = new VehicleWindow[0], TopKmh = 105f, Steering = new P3(-.69f, 1.165f, .56f), SteerRim = .2f, SteerTilt = 28f,
             Seats = new[] { new P3(-.69f, .77f, .09f), new P3(.69f, .77f, .09f), new P3(-.69f, .77f, -.79f), new P3(.69f, .77f, -.79f) },
             Ring = new P3(0f, 1.8f, -.19f), RoofGun = new P3(0f, 2.21f, .24f), RoofGunner = new P3(0f, .965f, -.51f), RoofGunMount = "m2", EyeUp = .05f,
             TurretY = 1.85f, Zones = HumveeZones(), Boxes = HumveeBoxes(), Wide = 2.16f, Long = 4.8f, Smoke = new P3(0f, 1.25f, 1.5f), AmmoFire = new P3(0f, 1f, -2.1f),
@@ -147,7 +156,7 @@ namespace RavenfieldController
         public static readonly VehicleSpec Uaz = new VehicleSpec
         {
             Id = "uaz", Name = "UAZ-469", Model = "uaz", Car = true, Under = .734f, Health = 1000f, FireHurts = 50f, Crew = 3,
-            WheelX = .726f, WheelY = .385f, Axles = new[] { 1.19f, -1.19f }, WheelR = .385f, HubR = .135f, Panes = 2, Windows = new VehicleWindow[0], Steering = new P3(-.38f, 1.17f, .37f), SteerRim = .19f, SteerTilt = 34f,
+            WheelX = .726f, WheelY = .385f, Axles = new[] { 1.19f, -1.19f }, WheelR = .385f, HubR = .135f, Panes = 2, Windows = new VehicleWindow[0], TopKmh = 100f, Steering = new P3(-.38f, 1.17f, .37f), SteerRim = .19f, SteerTilt = 34f,
             Seats = new[] { new P3(-.38f, .83f, -.13f), new P3(.38f, .83f, -.13f) }, EyeAhead = .125f,
             Ring = new P3(0f, 1.75f, -.64f), RoofGun = new P3(0f, 2.075f, -.39f), RoofGunner = new P3(0f, .83f, -1.15f), RoofGunMount = "dshk", Aside = 110f, GunUp = 45f, GunDown = 15f, EyeUp = .2f,
             TurretY = 1.9f, Zones = UazZones(), Boxes = UazBoxes(), Wide = 1.79f, Long = 4.03f, Smoke = new P3(0f, 1.2f, 1.2f), AmmoFire = new P3(0f, .9f, 0f),
@@ -188,7 +197,7 @@ namespace RavenfieldController
             var s = new VehicleSpec
             {
                 Id = gun ? "jeepgun" : "jeep", Name = gun ? "WILLYS JEEP M2" : "WILLYS JEEP", Model = gun ? "jeepgun" : "jeep", Car = true, Under = .734f, Health = 800f, FireHurts = 40f, Crew = gun ? 3 : 4,
-                WheelX = .6225f, WheelY = .36f, Axles = new[] { 1.016f, -1.016f }, WheelR = .36f, HubR = .111f, Panes = 2, Windows = new VehicleWindow[0], Steering = new P3(-.345f, 1.15f, -.06f), SteerRim = .208f, SteerTilt = 48f,
+                WheelX = .6225f, WheelY = .36f, Axles = new[] { 1.016f, -1.016f }, WheelR = .36f, HubR = .111f, Panes = 2, Windows = new VehicleWindow[0], TopKmh = 105f, Steering = new P3(-.345f, 1.15f, -.06f), SteerRim = .208f, SteerTilt = 48f,
                 Ring = new P3(0f, 1.4f, -.56f), TurretY = 1.5f, Zones = JeepZones(gun), Boxes = JeepBoxes(gun), Wide = 1.575f, Long = 3.4f, Smoke = new P3(0f, 1.1f, .9f), AmmoFire = new P3(-.345f, .8f, -.2f),
                 Seats = gun ? new[] { new P3(-.345f, .7f, -.385f), new P3(.345f, .7f, -.385f) } : new[] { new P3(-.345f, .7f, -.385f), new P3(.345f, .7f, -.385f), new P3(-.235f, .72f, -1.31f), new P3(.235f, .72f, -1.31f) }, Floor = .47f, EyeAhead = .125f,      // the game's men sit about .1 m ahead of their seat: this is their backs against the backrest (Nick, in the game: head and rifle through the windshield)
             };
@@ -255,13 +264,13 @@ namespace RavenfieldController
         public static readonly VehicleSpec Lmtv = new VehicleSpec
         {
             Id = "lmtv", Name = "LMTV", Model = "lmtv", Car = true, Under = .734f, Health = 1500f, FireHurts = 60f, Crew = 12, Cover = true, Pull = .75f, Turning = .8f,
-            WheelX = .96f, WheelY = .59f, Axles = new[] { 1.95f, -1.95f }, WheelR = .59f, HubR = .215f, Panes = 3, Windows = new VehicleWindow[0], Steering = new P3(-.69f, 2.08f, 2.29f), SteerRim = .225f, SteerTilt = 52f,
+            WheelX = .96f, WheelY = .59f, Axles = new[] { 1.95f, -1.95f }, WheelR = .59f, HubR = .215f, Panes = 3, Windows = new VehicleWindow[0], TopKmh = 94f, Steering = new P3(-.69f, 2.08f, 2.29f), SteerRim = .225f, SteerTilt = 52f,
             Seats = Benches(.69f, 1.62f, 1.83f, .9f, 1.815f, .085f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = LmtvZones(), Boxes = LmtvBoxes(), Wide = 2.44f, Long = 6.6f, Smoke = new P3(0f, 1.45f, 3.25f), AmmoFire = new P3(.95f, 1.1f, .7f),
         };
         public static readonly VehicleSpec Ural = new VehicleSpec
         {
             Id = "ural", Name = "URAL-4320", Model = "ural", Car = true, Under = .734f, Health = 1500f, FireHurts = 60f, Crew = 12, Cover = true, Pull = .7f, Turning = .8f,
-            WheelX = 1f, WheelY = .63f, Axles = new[] { 2.112f, -1.413f, -2.813f }, Carry = new[] { 1.5f, .75f, .75f }, WheelR = .63f, HubR = .225f, Panes = 3, Windows = new VehicleWindow[0], Steering = new P3(-.56f, 2f, 1.29f), SteerRim = .235f, SteerTilt = 40f,
+            WheelX = 1f, WheelY = .63f, Axles = new[] { 2.112f, -1.413f, -2.813f }, Carry = new[] { 1.5f, .75f, .75f }, WheelR = .63f, HubR = .225f, Panes = 3, Windows = new VehicleWindow[0], TopKmh = 82f, Steering = new P3(-.56f, 2f, 1.29f), SteerRim = .235f, SteerTilt = 40f,
             Seats = Benches(.56f, 1.51f, .93f, .91f, 1.77f, -.705f), SeatTurn = BenchTurn, Ring = new P3(0f, 1.4f, 0f), TurretY = 2f, Zones = UralZones(), Boxes = UralBoxes(), Wide = 2.5f, Long = 7.37f, Smoke = new P3(0f, 1.95f, 2.5f), AmmoFire = new P3(-.96f, 1.1f, .05f),
         };
     }
