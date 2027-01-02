@@ -42,6 +42,10 @@ namespace RavenfieldController
             {
                 // No part of the distances below: it is off until the player sits in there. Only what the eyes in there can see is in the file, so its shadows come from both sides of each face.
                 var t = Empty("inside", body, Vector3.zero).gameObject; t.AddComponent<MeshFilter>().sharedMesh = Inside(h.Inside); var r = t.AddComponent<MeshRenderer>(); r.sharedMaterial = GunKit.LoosePaint(h.Inside); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided; t.SetActive(false);
+                if (h.Sight != null)
+                {
+                    var fixed_ = SightPiece(h, "bracket", t.transform, V(h.SightHinge)); var swings = SightPiece(h, "sight", t.transform, V(h.SightHinge)); SightPiece(h, "sightglass", swings, Vector3.zero, "pane sight"); fixed_.name = "Reloaded sight bracket"; HangSight(swings, h, 0f);
+                }
             }
             for (int i = 0; i < s.Panes; i++) { var g = Hang(s, "glass" + i, body, Vector3.zero, "pane" + i); if (g != null && clear != null) g.sharedMaterial = clear; near.Add(g); }
 
@@ -76,6 +80,14 @@ namespace RavenfieldController
             go.AddComponent<OwnHelicopter>().Id = s.Id;
             Plugin.Log.LogInfo("[Vehicles] " + s.Name + " ready, " + near.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " triangles near, " + far.Where(r => r != null).Sum(r => r.GetComponent<MeshFilter>().sharedMesh.triangles.Length / 3) + " far, " + v.seats.Count + " seats, clear glass: " + (clear != null));
         }
+
+        // The pilot's sight (HeliSpec.Sight). It hangs in the detailed cockpit, so it is seen only from in there; its glass counts as a pane and is clear like the others (ClearGlass.cs).
+        static Transform SightPiece(HeliSpec h, string piece, Transform on, Vector3 at, string name = null)
+        {
+            var t = Empty(name ?? piece, on, at); t.gameObject.AddComponent<MeshFilter>().sharedMesh = GunKit.Loose(h.Sight, piece, p => p); var r = t.gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = GunKit.LoosePaint(h.Sight); if (name != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return t;
+        }
+        // down: 0 folded up under the roof, 1 in front of his eye
+        internal static void HangSight(Transform t, HeliSpec h, float down) { t.localRotation = Quaternion.AngleAxis(h.Folded(down, false), Vector3.forward) * Quaternion.AngleAxis(h.Folded(down, true), Vector3.up); }
 
         static Mesh Inside(string file) { string key = file + "/inside"; Mesh m; return meshes.TryGetValue(key, out m) && m != null ? m : meshes[key] = GunKit.Loose(file, "inside", p => p); }
 
@@ -248,11 +260,12 @@ namespace RavenfieldController
             var a = LocalPlayer.actor; var x = a != null && a.seat != null ? a.seat.vehicle : null; if (x == null || x.GetComponent<OwnHelicopter>() == null || !ClearGlass.LooksOut(x)) return false;
             var eye = LocalPlayer.controller.GetActiveCamera(); return eye != null && HeliSpec.FlashReaches(Vector3.Distance(eye.transform.position, flash), mounted);
         }
-        GameObject inside, cabin; bool looked;
+        GameObject inside, cabin; Transform sight; bool looked;
         void LateUpdate()
         {
-            if (inside == null && looked) return; if (!looked) { looked = true; var t = body.Find("Reloaded inside"); inside = t != null ? t.gameObject : null; t = body.Find("Reloaded cabin"); cabin = t != null ? t.gameObject : null; if (inside == null) return; }
+            if (inside == null && looked) return; if (!looked) { looked = true; var t = body.Find("Reloaded inside"); inside = t != null ? t.gameObject : null; t = body.Find("Reloaded cabin"); cabin = t != null ? t.gameObject : null; if (inside == null) return; if (h.Sight != null) sight = inside.transform.Find("Reloaded sight"); }
             bool see = ClearGlass.LooksOut(v); if (see) { var eye = LocalPlayer.controller.GetActiveCamera(); see = eye != null && eye.transform.IsChildOf(transform); }
+            if (see && sight != null) OwnVehicles.HangSight(sight, h, v.seats[0].occupant == LocalPlayer.actor ? VehicleSights.PilotAim : 0f);
             if (inside.activeSelf == see) return; inside.SetActive(see); if (cabin != null) cabin.SetActive(!see);
         }
         void Update()

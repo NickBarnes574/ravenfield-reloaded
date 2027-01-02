@@ -14,7 +14,10 @@ namespace RavenfieldController
         public float[] Roofs;
         public P3[] Seats; public float[] SeatTurn;      // as Crew: top of the cushion, and which way he looks (degrees to the right)
         public P3 PilotEye, SecondEye;
-        public P3 SightGlass; public float SightR;
+        // The pilot's own reflex sight, in a file of its own (pieces "bracket", "sight", "sightglass", zero on its hinge, as it hangs in front of his eye). Folded up it is turned by SightTwist about its arm, then by SightFold about a line to the nose; VehicleSights.PilotAim brings it down.
+        // SightGlass: the middle of its glass when it is down, SightR its radius; 0 = no such sight. The lit ring is VehicleSights'.
+        public string Sight; public P3 SightHinge, SightGlass; public float SightR, SightFold, SightTwist;
+        public float Folded(float down, bool twist) { return (twist ? SightTwist : SightFold) * (1f - Math.Max(0f, Math.Min(1f, down))); }
         public int Engines = 1; public P3 Hub, TailHub, TailAxis = new P3(1f, 0f, 0f); public float RotorR, TailR;
         public float RotorHolds = 40f, TailHolds = 20f, FuelHolds = 10f;      // points, see VehicleState
         public P3 FuelFire;
@@ -155,7 +158,9 @@ namespace RavenfieldController
             {
                 Inside = "huey_in", Crew = new[] { VehiclePart.Driver, VehiclePart.Gunner, VehiclePart.GunnerR, VehiclePart.Copilot, VehiclePart.Passenger1, VehiclePart.Passenger2, VehiclePart.Passenger3 },
                 Seats = new[] { new P3(.47f, 1.06f, 1.83f), new P3(-.7f, 1.12f, .3f), new P3(.7f, 1.12f, .3f), new P3(-.47f, 1.06f, 1.83f), new P3(-.5f, 1.15f, -.4f), new P3(0f, 1.15f, -.4f), new P3(.5f, 1.15f, -.4f) }, SeatTurn = new[] { 0f, -90f, 90f, 0f, 0f, 0f, 0f },
-                PilotEye = new P3(.47f, 1.75f, 1.92f), SecondEye = new P3(-.47f, 1.75f, 1.92f), Hub = new P3(0f, 3.75f, 0f), TailHub = new P3(-.33f, 3.08f, -8.64f), RotorR = 7.315f, TailR = 1.295f, FuelFire = new P3(0f, 1.2f, -1.5f), Gear = new[] { 1.75f, .3f, 2.8f, -.8f, .3f, 2.8f }, Agile = 4.5f, Attack = true,
+                PilotEye = new P3(.47f, 1.9f, 2.1f), SecondEye = new P3(-.47f, 1.9f, 2.1f),      // high and close to the glass: 13 degrees and more below level are free over the nose, and the guns point 1 down
+                Sight = "huey_sight", SightHinge = new P3(.47f, 2.228f, 2.515f), SightGlass = new P3(.47f, 1.893f, 2.5f), SightR = .056f, SightFold = -82f, SightTwist = -90f,
+                Hub = new P3(0f, 3.75f, 0f), TailHub = new P3(-.33f, 3.08f, -8.64f), RotorR = 7.315f, TailR = 1.295f, FuelFire = new P3(0f, 1.2f, -1.5f), Gear = new[] { 1.75f, .3f, 2.8f, -.8f, .3f, 2.8f }, Agile = 4.5f, Attack = true,
                 DoorGuns = new[] { new HeliGun { Who = VehiclePart.Gunner, Name = "M240", Piece = "gunL", At = new P3(-1.3f, 1.33f, .33f), Eye = new P3(-.56f, 1.64f, .33f), Turn = -90f, Muzzle = .8f, Cooldown = .08f, SightY = .105f, Aside = 75f }, new HeliGun { Who = VehiclePart.GunnerR, Name = "M240", Piece = "gunR", At = new P3(1.3f, 1.33f, .33f), Eye = new P3(.56f, 1.64f, .33f), Turn = 90f, Muzzle = .8f, Cooldown = .08f, SightY = .105f, Aside = 75f } },
                 Pods = new[] { new P3(1.69f, .545f, 1.05f), new P3(-1.69f, .545f, 1.05f) }, FixedGuns = new[] { new P3(1.72f, .83f, 1.3f), new P3(-1.72f, .83f, 1.3f) },
             },
