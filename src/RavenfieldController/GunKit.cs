@@ -368,7 +368,7 @@ namespace RavenfieldController
             Copy(f, e, a);
             if (gun.Front || gun.Drum) Front(f, e.prefab.transform);
             if (gun.Drum && f.Bones != null) { f.RestAt[0] = IdlePose; f.RestTurn[0] = Quaternion.Inverse(SeatTurn); }      // the PATRIOT's prefab has its hands as they stand still, but not the rifle
-            if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) { f.Left = Arm(w.transform, ".L"); if (f.Left != null) f.Left.Push = gun.PushArm; }
+            if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) { f.Left = Arm(w.transform, ".L"); if (f.Left != null) { f.Left.Push = gun.PushArm; f.Left.View = w.transform; } }
             if (gun.RightUp != 0f) f.Right = Arm(w.transform, ".R");
             if (gun.Carrier == GunSpec.M4.Carrier) Steadies(f, e.prefab.transform, original, pull, rest(gun.Pull));
             if (gun.Rocket != null && gun.Rocket.Thrown) { w.reloadAudio = null; f.Pace = 1f; }      // the sound of a rocket going in
@@ -914,9 +914,9 @@ namespace RavenfieldController
             a.Brought = true; a.UpperWas = a.Upper.localRotation; a.ForeWas = a.Fore.localRotation; a.HandWas = a.Hand.localPosition; a.HandTurnWas = a.Hand.localRotation;
             Unpush(a);
             var turn = turned * a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
-            // Too far for the arm: the shoulder comes along, as with the Javelin; you don't see it.
+            // Too far for the arm: the shoulder comes along, as with the Javelin; you don't see it. Much too far, and it goes down first, out of the picture (ShoulderDown).
             float reach = (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, hand)) * JavelinModel.ArmPart, more = Vector3.Distance(shoulder, to) - reach;
-            if (a.Push && more > 0f) { a.From = a.Upper.localPosition; a.Pushed = true; var step = (to - shoulder).normalized * more; a.Upper.position += step; a.PushedTo = a.Upper.localPosition; shoulder = a.Upper.position; elbow = a.Fore.position; }
+            if (a.Push && more > 0f) { a.From = a.Upper.localPosition; a.Pushed = true; if (a.View != null) a.Upper.position -= a.View.up * GunKitModel.ShoulderDown(more); var way0 = to - a.Upper.position; a.Upper.position += way0.normalized * Mathf.Max(0f, way0.magnitude - reach); a.PushedTo = a.Upper.localPosition; shoulder = a.Upper.position; elbow = a.Fore.position; }
             float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var way = to - shoulder; float far = Mathf.Min(way.magnitude, (upper + fore) * 0.995f); way.Normalize();
             float along = (upper * upper - fore * fore + far * far) / (2f * far); var side = Vector3.ProjectOnPlane(elbow - shoulder, way).normalized;
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
