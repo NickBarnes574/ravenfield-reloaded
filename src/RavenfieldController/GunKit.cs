@@ -92,7 +92,7 @@ namespace RavenfieldController
         // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
-            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name; if (Stinger.Called(name)) return StingerModel.Name; if (Grenades.Called(name)) return GrenadeSpec.M67.Name; var gadget = Gadgets.Called(name); if (gadget != null) return gadget;
+            if (Binoculars.Called(name)) return Binoculars.Name; if (Javelin.Called(name)) return JavelinModel.Name; if (Stinger.Called(name)) return StingerModel.Name; if (Grenades.Called(name)) return GrenadeSpec.M67.Name; var gadget = Gadgets.Called(name); if (gadget != null) return gadget; var kit = SquadKit.Called(name); if (kit != null) return kit;
             if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }
@@ -841,7 +841,7 @@ namespace RavenfieldController
         // ================================================================ every frame (Plugin.LateUpdate, after the animations)
         public static void Tick()
         {
-            TorchForMatch(); EmptyTubes.Tick(); Gadgets.Tick(); Watch(); if (guns.Count == 0) return;
+            TorchForMatch(); EmptyTubes.Tick(); Gadgets.Tick(); SquadKit.Tick(); Watch(); if (guns.Count == 0) return;
             if (guns.Keys.Any(w => w == null)) foreach (var w in guns.Keys.Where(w => w == null).ToList()) { Drop(guns[w]); guns.Remove(w); }
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)

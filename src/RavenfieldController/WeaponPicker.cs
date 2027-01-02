@@ -243,6 +243,7 @@ namespace RavenfieldController
             if (Stinger.Is(e) && Stinger.Picture != null) return Stinger.Picture;
             if (Gadgets.Is(e) && Gadgets.Picture(e) != null) return Gadgets.Picture(e);
             if (Grenades.Is(e) && Grenades.Picture != null) return Grenades.Picture;
+            var kit = SquadKit.Picture(e); if (kit != null) return kit;
             if (e.uiSprite != null) return e.uiSprite;
             var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
             return w != null ? w.uiSprite : null;

@@ -362,7 +362,7 @@ namespace RavenfieldController
             if (old != null) { p.HadOld = true; p.OldEntry = old.weaponEntry; p.OldAmmo = old.ammo; p.OldSpare = old.spareAmmo; }
             var marker = ExtraSlots.Put(a, ExtraSlots.GrenadeSlot, e);
             if (marker == null) { Restore(p, a); Toast.Show("Couldn't hand you a smoke grenade"); Log("smoke marker failed to spawn"); return; }
-            marker.ammo = 1; marker.spareAmmo = 0;
+            SquadKit.Marker(marker); marker.ammo = 1; marker.spareAmmo = 0;
             p.Marker = marker;
             pending = p;
             ExtraSlots.RequestSwitch(ExtraSlots.GrenadeSlot);
