@@ -38,6 +38,7 @@ namespace RavenfieldController
 
         public P3 DriverEye;                                       // where a driver without a gun looks out (MainGun = null): in front of his sight blocks
         public float Floor;                                        // how high the floor is, where the seats are too close to it for the game's sitting soldiers: they stretch their legs (SeatLegs.cs). 0 = they sit as on a chair
+        public float[] Floors; public float FloorOf(int place) { return Floors != null ? Floors[place] : Floor; }      // one for each of `Seats`, where they differ
         // How far somebody's knees go up and his lower legs forward, in radians, so that his feet stand on the floor: hip = the joint's height, thigh and shin = their lengths. False: they reach it, or hang over it, as he sits.
         public static bool Legs(float hip, float thigh, float shin, float floor, out float rise, out float swing)
         {

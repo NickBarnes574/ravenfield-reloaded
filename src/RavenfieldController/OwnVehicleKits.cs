@@ -67,15 +67,23 @@ namespace RavenfieldController
             seat.transform.position = at(s.RoofGunner); seat.transform.rotation = Quaternion.identity; seat.enclosed = false; seat.soundMuffle = Seat.SoundMuffle.Off; seat.exitOffset = new Vector3(s.Wide / 2f + .6f, 0f, 0f); var use = seat.GetComponent<BoxCollider>(); if (use != null) { use.center = new Vector3(0f, .9f, 0f); use.size = new Vector3(1f, 1.8f, .9f); }
             v.seats.Insert(1, seat); v.disableOnDeath = (v.disableOnDeath ?? new GameObject[0]).Concat(new[] { hold.gameObject }).ToArray();
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) if (r.enabled && r.name.StartsWith("Reloaded")) (r.name.StartsWith("Reloaded far") ? far : near).Add(r);
-            var top = Empty("turret", turn, Vector3.zero); top.position = new Vector3(at(s.Ring).x, -s.Under, at(s.Ring).z); near.Add(Hang(s, "turret", top, Vector3.zero)); far.Add(Hang(s, "far_turret", top, Vector3.zero)); foreach (var n in s.KitTop) near.Add(Hang(s, "+" + n, top, Vector3.zero)); return top;
+            var top = Empty("turret", turn, Vector3.zero); top.position = new Vector3(at(s.Ring).x, -s.Under, at(s.Ring).z); near.Add(Hang(s, "turret", top, Vector3.zero)); far.Add(Hang(s, "far_turret", top, Vector3.zero)); foreach (var n in s.KitTop) near.Add(Hang(s, "+" + n, top, Vector3.zero)); if (s.Aside > 0f) { w.clampX.enabled = true; w.clampX.min = -s.Aside; w.clampX.max = s.Aside; } return top;
         }
 
         // A gun on a post in the bed: the jeep's gun as on a boat, built looking ahead and turned to its side once it is whole. Its man takes the place that was kept for him.
         static void BedGun(VehicleSpec s, Vehicle v, int i, Transform root, Func<P3, Vector3> at, List<Renderer> near, List<Renderer> far)
         {
             var g = s.BedGuns[i]; var sub = s.BedGunSpec(i); var w = JeepGun(v); var round = Empty("bed gun " + i, root, Vector3.zero); round.position = at(new P3(g.At.X, 0f, g.At.Z)); w.transform.SetParent(round, true); OpenGun(sub, v, w, root, at, near, far, null); var seat = v.seats[1]; v.seats.RemoveAt(1);
-            seat.exitOffset = new Vector3((g.At.X < 0f ? -1f : 1f) * (s.Wide / 2f + .6f) - g.Man.X, 1f - g.Man.Y, 0f); var use = seat.GetComponent<BoxCollider>(); if (use != null) { use.center = new Vector3(0f, .9f, .75f); use.size = new Vector3(1f, 1.8f, 2f); }
+            if (g.Sits) Seated(s, v, g, w, seat, root, at); else { seat.exitOffset = new Vector3((g.At.X < 0f ? -1f : 1f) * (s.Wide / 2f + .6f) - g.Man.X, 1f - g.Man.Y, 0f); var use = seat.GetComponent<BoxCollider>(); if (use != null) { use.center = new Vector3(0f, .9f, .75f); use.size = new Vector3(1f, 1.8f, 2f); } }
             round.localRotation = Quaternion.Euler(0f, g.Yaw, 0f); int place = 1 + i + (s.Manned ? 1 : 0); var kept = v.seats[place]; v.seats[place] = seat; UnityEngine.Object.DestroyImmediate(kept.gameObject);
+        }
+        // He stays in his seat while the gun swings: his hands are on its grips, his eyes behind it.
+        static void Seated(VehicleSpec s, Vehicle v, BedGun g, MountedStabilizedTurret w, Seat seat, Transform root, Func<P3, Vector3> at)
+        {
+            foreach (var n in new[] { "Camera Idle", "Camera Aim" }) { var t = Mounts.Find(w.transform, n); if (t != null) t.SetParent(w.pitchTransform, true); } var eye = seat.camera != null ? seat.camera.transform : null; var rig = eye != null ? eye.parent : null;
+            if (eye != null) { if (rig != null && rig != seat.transform && rig != v.transform && rig != root && !rig.IsChildOf(w.pitchTransform)) rig.SetParent(w.pitchTransform, true); else if (!eye.IsChildOf(w.pitchTransform)) eye.SetParent(w.pitchTransform, true); }
+            seat.transform.SetParent(root, true); seat.transform.position = at(g.Place); seat.transform.rotation = Quaternion.identity; seat.animation = Seat.SitAnimation.Chair; w.clampX.enabled = true; w.clampX.min = -g.Left; w.clampX.max = g.Right;
+            float side = g.Place.X < 0f ? -1f : 1f; seat.exitOffset = new Vector3(side * (s.Wide / 2f + .6f) - g.Place.X, Mathf.Min(0f, 1f - g.Place.Y), 0f); var use = seat.GetComponent<BoxCollider>(); if (use != null) { use.center = new Vector3(side * .3f, .18f, .05f); use.size = new Vector3(1.1f, 1.6f, .9f); }
         }
     }
 
@@ -131,7 +139,7 @@ namespace RavenfieldController
             for (int i = 0; i < s.Panes; i++) hang("glass" + i, Vector3.zero, body); for (int i = 0; i < s.Axles.Length * 2; i++) { string side = i < s.Axles.Length ? "L" : "R"; var p = OwnVehicles.V(s.WheelAt(i)); hang("wheel" + side, p, body); hang("hub" + side, p, body); }
             var steer = hang("steer", OwnVehicles.V(s.Steering), body); if (steer != null) steer.transform.localRotation = Quaternion.identity;
             if (s.RoofGunMount != null) { var top = OwnVehicles.Empty("top", body, new Vector3(s.Ring.X, 0f, s.Ring.Z)); hang("turret", Vector3.zero, top); hang("port", Vector3.zero, top); foreach (var n in s.KitTop) hang("+" + n, Vector3.zero, top); Gun(s, s.RoofGunMount, s.RoofGun, 0f, s.Shield, body); }
-            for (int i = 0; i < s.BedGuns.Length; i++) Gun(s, "m2", s.BedGuns[i].At, s.BedGuns[i].Yaw, "bedshield", body);
+            for (int i = 0; i < s.BedGuns.Length; i++) Gun(s, s.BedGuns[i].Gun, s.BedGuns[i].At, s.BedGuns[i].Yaw, s.BedGuns[i].Shield, body);
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer; return root;
         }
         static void Gun(VehicleSpec s, string id, P3 bore, float yaw, string shield, Transform body)

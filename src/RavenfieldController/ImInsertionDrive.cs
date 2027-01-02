@@ -41,7 +41,7 @@ namespace RavenfieldController
                     if (v == null || v.isTurret || v.IsAircraft() || v.IsWatercraft() || v.seats == null || v.seats.Count < 2 || v.seats.Any(s => s == null) || found.Contains(v)) continue;
                     found.Add(v);
                 }
-            var truck = OwnVehicles.Named("lmtv"); if (truck != null) found.Add(truck.GetComponent<Vehicle>());      // ours, no army has it in a slot: one truck for a squad that would fill two cars
+            foreach (var id in new[] { "mrzr", "lmtv" }) { var own = OwnVehicles.Named(id); var v = own != null ? own.GetComponent<Vehicle>() : null; if (v != null && !found.Contains(v)) found.Add(v); }      // ours: one buggy or one truck for a squad that would fill two cars
             int count, i = M.Cars(found.Select(v => v.seats.Count - 1).ToList(), people, out count);
             carPrefab = i >= 0 ? found[i] : null; carCount = count;
             return i >= 0;

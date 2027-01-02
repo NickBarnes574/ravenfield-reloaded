@@ -7,7 +7,7 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum KitSlot { Roof, Cover, Sides, Front, Rack, Load, Back, Lights, Electronics, Snorkel, Bed, Ring, CabRack, Paint }
+    internal enum KitSlot { Roof, Cover, Sides, Front, Rack, Load, Back, Lights, Electronics, Snorkel, Bed, Ring, CabRack, Paint, Arm, Canopy }
 
     // One choice for a place. Kmh: what it does to the top speed; Pull: to how hard the engine pulls, as a share. A gun: the MountSpec's id.
     internal sealed class KitPart
@@ -17,7 +17,7 @@ namespace RavenfieldController
     }
 
     // The places of one vehicle and what goes there, the standard part first.
-    internal sealed class VehicleKit
+    internal sealed partial class VehicleKit
     {
         public string Id, Kind, Text, File; public readonly List<KeyValuePair<KitSlot, KitPart[]>> Slots = new List<KeyValuePair<KitSlot, KitPart[]>>();
         public KitPart[] Parts(KitSlot s) { foreach (var k in Slots) if (k.Key == s) return k.Value; return new KitPart[0]; }
@@ -28,7 +28,7 @@ namespace RavenfieldController
         {
             switch (s)
             {
-                case KitSlot.Roof: return "Roof weapon"; case KitSlot.Cover: return "Gunner cover"; case KitSlot.Load: return "On the rack"; case KitSlot.Bed: return "Cargo bed"; case KitSlot.Ring: return "Cab gun"; case KitSlot.CabRack: return "Cab roof";
+                case KitSlot.Roof: return "Roof weapon"; case KitSlot.Cover: return "Gunner cover"; case KitSlot.Load: return "On the rack"; case KitSlot.Bed: return "Cargo bed"; case KitSlot.Ring: return "Cab gun"; case KitSlot.CabRack: return "Cab roof"; case KitSlot.Arm: return "Passenger’s gun"; case KitSlot.Canopy: return "Over the cage";
                 default: return s.ToString();
             }
         }
@@ -68,22 +68,23 @@ namespace RavenfieldController
                 .Add(KitSlot.Electronics, P("none", "None", "", "No electronics."), P("jammer", "Drone jammer", "Enemy drones stay away", "Enemy drones don’t attack anything within 40 m of the truck.", -1f, .99f))
                 .Add(KitSlot.Paint, Paints());
         }
-        static VehicleKit[] all; public static VehicleKit[] All { get { return all ?? (all = new[] { Humvee(), Lmtv() }); } }
+        static VehicleKit[] all; public static VehicleKit[] All { get { return all ?? (all = new[] { Humvee(), Mrzr(), Lmtv() }); } }
         public static VehicleKit Of(string id) { foreach (var k in All) if (k.Id == id) return k; return null; }
 
         // Ready made ones, for SAVED BUILDS.
         static readonly string[][] ready =
         {
-            new[] { "Standard", "humvee" }, new[] { "Standard", "lmtv" },
+            new[] { "Standard", "humvee" }, new[] { "Standard", "mrzr" }, new[] { "Standard", "lmtv" },
             new[] { "Patrol", "humvee:front=guard;rack=rear;load=ammo;lights=bar;electronics=jammer" }, new[] { "Scout", "humvee:roof=none;sides=open;rack=roof;load=ammo;snorkel=snorkel" },
             new[] { "Tank hunter", "humvee:roof=tow;cover=open;sides=cage;back=spare" }, new[] { "Support", "humvee:roof=mk19;rack=rear;load=medic;back=spare" },
+            new[] { "Gun buggy", "mrzr:bed=m2;canopy=cloth;sides=packs;back=spare" }, new[] { "Tank hunter", "mrzr:bed=tow;electronics=jammer" }, new[] { "Medic", "mrzr:bed=litter;canopy=cloth;front=rack" }, new[] { "Resupply", "mrzr:bed=ammo;canopy=rack;back=spare;lights=bar" }, new[] { "Raider", "mrzr:bed=mk19;arm=none;sides=packs" },
             new[] { "Open transport", "lmtv:bed=open;front=guard;cabrack=rack" }, new[] { "Supply truck", "lmtv:bed=supplies;ring=mk19" }, new[] { "Gun truck", "lmtv:bed=gun;ring=m2;front=guard" },
         };
         public IEnumerable<KeyValuePair<string, string>> Ready { get { foreach (var r in ready) if (r[1].StartsWith(Id)) yield return new KeyValuePair<string, string>(r[0], VehicleBuild.Parse(r[1]).ToString()); } }
     }
 
     // One vehicle with the parts you chose. As text: "humvee:roof=tow;cover=open", only what isn't standard; all standard = its id alone.
-    internal sealed class VehicleBuild
+    internal sealed partial class VehicleBuild
     {
         public readonly VehicleKit Kit; readonly Dictionary<KitSlot, string> fitted = new Dictionary<KitSlot, string>();
         public VehicleBuild(VehicleKit k) { Kit = k; }
@@ -97,7 +98,7 @@ namespace RavenfieldController
         public string Fit(KitSlot s, string id)
         {
             if (!Kit.Parts(s).Any(p => p.Id == id)) return ""; Put(s, id); string note = ""; bool gun = Kit.Id == "humvee" && this[KitSlot.Roof] != "none", plates = gun && this[KitSlot.Roof] != "tow";
-            if (Kit.Id != "humvee") return "";
+            if (Kit.Id == "mrzr") return FitMrzr(s); if (Kit.Id != "humvee") return "";
             if (s == KitSlot.Cover && id == "plates" && !plates) { Put(KitSlot.Roof, "m2"); gun = plates = true; note = "The plates need a machine gun, so the M2 Browning is back on the roof."; }
             if (s == KitSlot.Roof && !plates && this[KitSlot.Cover] == "plates") { Put(KitSlot.Cover, "open"); if (id == "tow") note = "The steel plates don’t fit around the TOW."; }
             if (this[KitSlot.Rack] == "roof" && gun) { if (s == KitSlot.Rack) { Put(KitSlot.Roof, "none"); Put(KitSlot.Cover, "open"); note = "The gun comes off, a roof rack needs the whole roof."; } else { Put(KitSlot.Rack, "rear"); note = Join(note, "The roof rack moves to the rear, the gun needs the roof."); } }
@@ -117,6 +118,7 @@ namespace RavenfieldController
             text = (text ?? "").Trim(); int at = text.IndexOf(':'); var kit = VehicleKit.Of(at < 0 ? text : text.Substring(0, at)); if (kit == null) return null; var b = new VehicleBuild(kit); if (at < 0) return b;
             foreach (var bit in text.Substring(at + 1).Split(';')) { int e = bit.IndexOf('='); if (e < 1) continue; foreach (var k in kit.Slots) if (string.Equals(k.Key.ToString(), bit.Substring(0, e).Trim(), StringComparison.OrdinalIgnoreCase)) b.Put(k.Key, bit.Substring(e + 1).Trim()); }
             if (kit.Id == "humvee") { bool gun = b[KitSlot.Roof] != "none"; if ((!gun || b[KitSlot.Roof] == "tow") && b[KitSlot.Cover] == "plates") b.Put(KitSlot.Cover, "open"); if (gun && b[KitSlot.Rack] == "roof") b.Put(KitSlot.Rack, "rear"); if (b[KitSlot.Rack] == "none") b.Put(KitSlot.Load, "none"); }
+            if (kit.Id == "mrzr") b.FitMrzr(KitSlot.Bed);
             return b;
         }
 
@@ -147,8 +149,8 @@ namespace RavenfieldController
                 add("Damage", N(Hit(g)), N(Hit(h)), Hit(h) >= Hit(g) ? 1 : -1); add("Shots before reload", N(g.Shots.Rounds), N(h.Shots.Rounds), h.Shots.Rounds >= g.Shots.Rounds ? 1 : -1); add("Reload", N(g.Shots.Reload) + " s", N(h.Shots.Reload) + " s", h.Shots.Reload <= g.Shots.Reload ? 1 : -1);
             }
             if (now.Kit.Id == "humvee" && a.RoofGunMount != null && b.RoofGunMount != null) add("Gunner", was[KitSlot.Cover] == "plates" ? "Behind steel" : "Open", now[KitSlot.Cover] == "plates" ? "Behind steel" : "Open", now[KitSlot.Cover] == "plates" ? 1 : -1);
-            add("Seats", N(a.Places), N(b.Places), b.Places > a.Places ? 1 : -1); add("Guns in the bed", a.BedGuns.Length == 0 ? "None" : a.BedGuns.Length + " × M2", b.BedGuns.Length == 0 ? "None" : b.BedGuns.Length + " × M2", b.BedGuns.Length > 0 ? 1 : -1);
-            if (now.Kit.Id == "lmtv") add("Soldiers in the back", Back(was), Back(now), now[KitSlot.Bed] == "canvas" || now[KitSlot.Bed] == "gun" ? 1 : -1); else add("Doors", Doors(was), Doors(now), now[KitSlot.Sides] == "open" ? -1 : 1);
+            add("Seats", N(a.Places), N(b.Places), b.Places > a.Places ? 1 : -1); if (now.Kit.Id == "mrzr") add("Passenger’s gun", a.BedGuns.Length == 0 ? "None" : "M240B", b.BedGuns.Length == 0 ? "None" : "M240B", b.BedGuns.Length > 0 ? 1 : -1); else add("Guns in the bed", a.BedGuns.Length == 0 ? "None" : a.BedGuns.Length + " × M2", b.BedGuns.Length == 0 ? "None" : b.BedGuns.Length + " × M2", b.BedGuns.Length > 0 ? 1 : -1);
+            if (now.Kit.Id == "lmtv") add("Soldiers in the back", Back(was), Back(now), now[KitSlot.Bed] == "canvas" || now[KitSlot.Bed] == "gun" ? 1 : -1); else if (now.Kit.Id == "humvee") add("Doors", Doors(was), Doors(now), now[KitSlot.Sides] == "open" ? -1 : 1);
             add("Health", N(a.Health), N(b.Health), 0); add("Top speed", N(a.TopKmh) + " km/h", N(b.TopKmh) + " km/h", b.TopKmh > a.TopKmh ? 1 : -1); add("Pull", Share(was.Pull), Share(now.Pull), now.Pull > was.Pull ? 1 : -1);
             add("Crash damage", Share(a.CrashShare), Share(b.CrashShare), b.CrashShare < a.CrashShare ? 1 : -1); add("Rockets broken up", Share(a.CageBreaks), Share(b.CageBreaks), b.CageBreaks > a.CageBreaks ? 1 : -1); add("For the squad", Gain(a), Gain(b), b.Refills || b.Heals ? 1 : -1);
             add("First wheel", N(a.FirstWheel) + " s", N(b.FirstWheel) + " s", b.FirstWheel < a.FirstWheel ? 1 : -1); add("Enemy drones", a.Jams > 0f ? "Kept away" : "Normal", b.Jams > 0f ? "Kept away" : "Normal", b.Jams > 0f ? 1 : -1); add("Deep water", a.Wades ? "Up to the windows" : "Normal", b.Wades ? "Up to the windows" : "Normal", b.Wades ? 1 : -1); add("Light at night", a.Beam ? "Wide beam" : "None", b.Beam ? "Wide beam" : "None", b.Beam ? 1 : -1);
@@ -174,7 +176,7 @@ namespace RavenfieldController
             {
                 return all ?? (all = new[]
                 {
-                    new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Humvee, VehicleKit.Of("humvee").Text), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Jeep, "Small, quick car for four. Everyone sits in the open."), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Titan, "Snowmobile for two, on maps with snow."),
+                    new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Humvee, VehicleKit.Of("humvee").Text), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Mrzr, VehicleKit.Of("mrzr").Text), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Jeep, "Small, quick car for four. Everyone sits in the open."), new VehicleShelf("LIGHT VEHICLES", VehicleSpec.Titan, "Snowmobile for two, on maps with snow."),
                     new VehicleShelf("TRUCKS", VehicleSpec.Lmtv, VehicleKit.Of("lmtv").Text),
                     new VehicleShelf("ARMOR", VehicleSpec.M113, "Carries a squad behind metal that stops rifles."), new VehicleShelf("ARMOR", VehicleSpec.Stryker, "Eight wheels, a squad in the back and a gun on the roof."), new VehicleShelf("ARMOR", VehicleSpec.Bradley, "A fast cannon, missiles and room for a squad."), new VehicleShelf("ARMOR", VehicleSpec.Abrams, "The heaviest gun and the thickest armor you have."),
                     new VehicleShelf("HELICOPTERS", VehicleSpec.BlackHawk, "Carries a squad, with a gun at each door."), new VehicleShelf("HELICOPTERS", VehicleSpec.Huey, "Older and lighter, with door guns and rockets."), new VehicleShelf("HELICOPTERS", VehicleSpec.LittleBird, "Small and quick, hard to hit."), new VehicleShelf("HELICOPTERS", VehicleSpec.Apache, "Missiles against tanks, a cannon that follows the gunner’s eyes."), new VehicleShelf("HELICOPTERS", VehicleSpec.Cobra, "Narrow attack helicopter with a cannon and missiles."),
@@ -190,15 +192,15 @@ namespace RavenfieldController
         public static List<KeyValuePair<string, string>> Facts(VehicleSpec s)
         {
             var l = new List<KeyValuePair<string, string>>(); Action<string, string> add = (k, v) => l.Add(new KeyValuePair<string, string>(k, v)); bool kit = VehicleKit.Of(s.Id) != null; var m = s.RoofGunMount != null ? MountSpec.All.First(x => x.Id == s.RoofGunMount) : null;
-            if (kit || m != null) add(s.Id == "lmtv" ? "Cab gun" : "Roof weapon", m != null ? m.Name : "None"); if (s.Car && s.Seats != null && s.MainGun == null) add("Seats", s.Places.ToString()); add("Health", s.Health.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture)); if (s.TopKmh > 0f) add("Top speed", Math.Round(s.TopKmh) + " km/h"); return l;
+            if (kit || m != null) add(s.Id == "lmtv" ? "Cab gun" : s.Id == "mrzr" ? "Gun in the bed" : "Roof weapon", m != null ? m.Name : "None"); if (s.Id == "mrzr") add("Passenger’s gun", s.BedGuns.Length > 0 ? "M240B" : "None"); if (s.Car && s.Seats != null && s.MainGun == null) add("Seats", s.Places.ToString()); add("Health", s.Health.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture)); if (s.TopKmh > 0f) add("Top speed", Math.Round(s.TopKmh) + " km/h"); return l;
         }
     }
 
-    // A gun on a post in the bed: where, which way it looks while nobody turns it (degrees to the right), and where its man stands, from the post and turned with it.
+    // A second gun beside the one on the roof: on a post in a truck's bed, or on a swing arm before a passenger who stays in his seat (Sits, at Place; then Left and Right say how far it turns). Where, which way it looks while nobody turns it (degrees to the right), and where its man stands, from the post and turned with it.
     internal sealed class BedGun
     { 
-        public P3 At; public float Yaw, Aside = 70f; public const float Behind = .75f; const float Feet = 1.62f;      // At: the bore over the post
-        public P3 Man { get { double a = Yaw * Math.PI / 180; return new P3(At.X - Behind * (float)Math.Sin(a), Feet, At.Z - Behind * (float)Math.Cos(a)); } }
+        public string Gun = "m2", Shield = "bedshield"; public P3 At, Place; public bool Sits; public float Yaw, Aside = 70f, Left, Right, Up = 45f, Down = 15f, EyeUp = .2f; public const float Behind = .75f; const float Feet = 1.62f;      // At: the bore over the post
+        public P3 Man { get { if (Sits) return Place; double a = Yaw * Math.PI / 180; return new P3(At.X - Behind * (float)Math.Sin(a), Feet, At.Z - Behind * (float)Math.Cos(a)); } }
     }
 
     internal sealed partial class VehicleSpec
@@ -231,7 +233,7 @@ namespace RavenfieldController
             var boxes = new List<VehicleBox>(s.Boxes); var near = new List<string>(); var far = new List<string>(); var top = new List<string>();
             if (b[KitSlot.Front] == "guard") { near.Add("guard"); s.CrashShare = .5f; }
             if (b[KitSlot.Electronics] == "jammer") s.Jams = 40f; s.Beam = b[KitSlot.Lights] == "bar";
-            if (b.Kit.Id == "humvee") HumveeWith(s, b, boxes, near, far, top); else LmtvWith(s, b, boxes, near, far, top);
+            if (b.Kit.Id == "humvee") HumveeWith(s, b, boxes, near, far, top); else if (b.Kit.Id == "mrzr") MrzrWith(s, b, boxes, near, far, top); else LmtvWith(s, b, boxes, near, far, top);
             s.Boxes = boxes.ToArray(); s.KitHull = near.ToArray(); s.KitFar = far.ToArray(); s.KitTop = top.ToArray(); return s;
         }
 
@@ -300,8 +302,8 @@ namespace RavenfieldController
         // The vehicle as the gun on that post sees it, looking ahead: what OpenGun needs.
         public VehicleSpec BedGunSpec(int i)
         {
-            var g = BedGuns[i]; var s = (VehicleSpec)MemberwiseClone(); s.RoofGunMount = "m2"; s.Ring = new P3(g.At.X, 1.4f, g.At.Z); s.RoofGun = g.At; var m = g.Man; s.RoofGunner = new P3(g.At.X, m.Y, g.At.Z - BedGun.Behind);
-            s.Aside = g.Aside; s.GunUp = 45f; s.GunDown = 15f; s.EyeUp = .2f; s.Shield = "bedshield"; s.KitTop = new string[0]; s.Swap = new Dictionary<string, string>(Swap) { { "turret", "" }, { "far_turret", "" }, { "port", "" } }; return s;
+            var g = BedGuns[i]; var s = (VehicleSpec)MemberwiseClone(); s.RoofGunMount = g.Gun; s.Ring = new P3(g.At.X, 1.4f, g.At.Z); s.RoofGun = g.At; var m = g.Man; s.RoofGunner = new P3(g.At.X, m.Y, g.At.Z - BedGun.Behind);
+            s.Aside = g.Aside; s.GunUp = g.Up; s.GunDown = g.Down; s.EyeUp = g.EyeUp; s.Shield = g.Shield; s.KitTop = new string[0]; s.Swap = new Dictionary<string, string>(Swap) { { "turret", "" }, { "far_turret", "" }, { "port", "" } }; return s;
         }
         // Which of the guns in the bed the man on this place of `Seats` has; -1 = none. They come right after the driver.
         public int BedGunOf(int place) { return place >= 1 && place <= BedGuns.Length ? place - 1 : -1; }

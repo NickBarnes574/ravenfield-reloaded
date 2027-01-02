@@ -13,6 +13,7 @@ static class V{ static string id; static P3 O=new P3();
    if(s.Boat){for(int i=0;i<s.Chambers;i++)Q(m,"tube"+i,O);Q(m,"steer",s.Steering);}
    foreach(var g in s.SideGuns){string a="yaw:"+g.Turn.ToString(I);Q(m,g.Mount,g.At,a);Q(m,g.Piece,g.At,a);}
    if(s.RoofGunMount!=null){var g=MountSpec.All.First(x=>x.Id==s.RoofGunMount);foreach(var n in new[]{"gun","cradle","barrel","handle","can","belt0","head"})Q(g.Model,n,Back(s,s.RoofGun),back);Q(g.Model,"cover",Back(s,s.RoofGun+new P3(0,g.HingeY,g.HingeZ)),back);}
+   foreach(var b in s.BedGuns){var g=MountSpec.All.First(x=>x.Id==b.Gun);string a="yaw:"+b.Yaw.ToString(I);foreach(var n in new[]{"gun","cradle","barrel","handle","can","belt0","head"})Q(g.Model,n,b.At,a);Q(g.Model,"cover",b.At+new P3(0,g.HingeY,g.HingeZ),a);}
   }else{var h=s.Heli;Q(m,"rotorhead",h.Hub,"spin");Q(m,"blades",h.Hub,"spin");string ax="tail:"+h.TailAxis.X.ToString(I)+","+h.TailAxis.Y.ToString(I)+","+h.TailAxis.Z.ToString(I);Q(m,"tailhead",h.TailHub,ax);Q(m,"tailblades",h.TailHub,ax);
    foreach(var g in h.DoorGuns)Q(m,g.Piece,g.At,"yaw:"+g.Turn.ToString(I)); if(h.NoseGun!=null){Q(m,"gunT",h.NoseGun.Turns);Q(m,"gunN",h.NoseGun.At);Q(m,"sightN",h.NoseGun.Sight);} if(h.Missiles!=null)foreach(var p in h.Missiles.At)Q(m,"missile",p);}
  }}}

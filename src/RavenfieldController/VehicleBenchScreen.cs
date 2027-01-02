@@ -173,6 +173,11 @@ namespace RavenfieldController
         static void Aim(KitSlot? slot)
         {
             whole = slot == null; bool truck = spec.Id == "lmtv"; Action<float, float, float, float, float, float> at = (x, y, z, h, yw, p) => { lookWanted = new Vector3(x, y, z); halfWanted = h; yawWanted = yw; pitchWanted = p; };
+            if (spec.Id == "mrzr") switch (slot)
+            {
+                case KitSlot.Bed: at(0f, 1.3f, -1.2f, 1.5f, 128f, 22f); return; case KitSlot.Arm: at(.4f, 1.2f, .5f, 1.1f, 52f, 12f); return; case KitSlot.Canopy: at(0f, 1.7f, -.2f, 1.3f, 48f, 20f); return; case KitSlot.Front: at(0f, 1f, 1.3f, 1.2f, 32f, 16f); return;
+                case KitSlot.Sides: at(0f, 1f, -1.1f, 1.3f, 105f, 12f); return; case KitSlot.Back: at(-.2f, 1f, -1.5f, 1.2f, 152f, 12f); return; case KitSlot.Lights: at(0f, 1.6f, .5f, 1.1f, 24f, 12f); return; case KitSlot.Electronics: at(.5f, 1.7f, -.6f, 1.3f, 120f, 12f); return;
+            }
             switch (slot)
             {
                 case KitSlot.Roof: case KitSlot.Cover: at(0f, 2.1f, -.1f, 1.15f, 48f, 12f); break; case KitSlot.Sides: at(0f, 1.1f, -.1f, 1.6f, 78f, 8f); break; case KitSlot.Snorkel: at(.9f, 1.5f, .9f, 1.1f, 60f, 10f); break; case KitSlot.Back: at(-.2f, 1f, -2.3f, 1.4f, 152f, 10f); break;

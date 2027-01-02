@@ -21,6 +21,8 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/t72.bin` | the T-72. `expt72.py` from `t72.py`, same folder, then `fixfaces.py` |
 | `assets/weapons/humvee.bin`, `uaz.bin` | `expcar.py humvee` or `uaz` on `car.py`, same folder, then `fixcar.py` |
 | `assets/weapons/jeep.bin`, `jeepgun.bin` | the Willys jeep without and with a gun. `expjeep.py` from `jeep.py` on `car.py`, same folder, then `fixcar.py` |
+| `VehicleMrzr.cs` | pure: the MRZR-D4, its numbers and its parts for the workbench |
+| `assets/weapons/mrzr.bin`, `mrzr_kit.bin` | `expmrzr.py <mrzr.bin> <mrzr_kit.bin>` from `mrzr.py` on `car.py`, same folder, then `fixcar.py` on both and `steermirror.py` on the first. `bed_seats` and `gunarm` are pieces of their own, so that the workbench can leave them out |
 | `assets/weapons/bradley.bin`, `bmp2.bin` | `expifv.py bradley` or `bmp2` from `bradley.py`, `bmp2.py` on `run.py`, same folder, then `fixfaces.py` |
 | `assets/weapons/m113.bin`, `mtlb.bin` | `expap.py m113` or `mtlb` from `m113.py`, `mtlb.py` on `carrier.py`, same folder, then `fixap.py` |
 | `assets/weapons/shilka.bin` | `expsh.py` from `shilka.py` on `carrier.py`, folder `shilka` in the same place, then `fixap.py`, then `roofsh.py` (the turret roof's underside 4 mm lower, or the list picture shows it black) |
@@ -47,7 +49,7 @@ Nick, 1 Jan 2027: blow off tank tracks, an engine that hurts more than the front
 | `assets/weapons/apache_in.bin`, `cobra_in.bin` | `inside.py apache` or `supercobra`, same folder (no `fixcar.py`): the detailed cockpits (`rich.py`: lettering, dials, screens; `more.py`: what each one has of its own) |
 | `assets/weapons/mi24_in.bin` | `inside.py hind_in` in source/mi24-ah6 (no `fixcar.py`): the Mi-24's detailed cockpits for pilot and gunner (`hind_in.py`), after stills of the Mi-24P in Digital Combat Simulator. `binseat.py` shows what a seat sees from both files. The plain cockpit others see is the piece `cabin` in `mi24.bin` |
 | `assets/weapons/mi17.bin`, `mi17_in.bin` | source/mi17: `expmi17.py` then `fixcar.py`; `inside.py mi17_in` (no `fixcar.py`). `out17.py` and `binseat17.py` show the files from outside and from each seat. The cockpit follows stills of the Mi-8MTV2 in Digital Combat Simulator |
-| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-shilka`, `-m163`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird`, `-mi17`, `-bl680`, `-socr` (on a map with a lake) (`vehicle-<Id>` for the next ones); `plane-an26`, `plane-a10` |
+| `tools/gun_lab` | `GUNLAB=vehicle-abrams`, `-t72`, `-bradley`, `-bmp2`, `-m113`, `-mtlb`, `-shilka`, `-m163`, `-humvee`, `-uaz`, `-jeep`, `-jeepgun`, `-mrzr`, `-lmtv`, `-ural`, `-stryker`, `-btr80`, `-blackhawk`, `-huey`, `-apache`, `-cobra`, `-mi24`, `-littlebird`, `-mi17`, `-bl680`, `-socr` (on a map with a lake) (`vehicle-<Id>` for the next ones); `plane-an26`, `plane-a10` |
 
 ## Where it appears
 
@@ -56,6 +58,8 @@ Only on our own maps, in single player, with our guns on. For your side, whateve
 The Humvee and the UAZ take the place of the game's jeep with a machine gun (RAZORBACK, `JeepMachineGun`) in the same way, and also in the enemy's convoys and vehicle support and when your squad drives in.
 
 The Willys jeep takes the place of the game's jeep without a gun (`Jeep`) on your side, the Ural on the enemy's (map spawners, and the cargo vehicle of a convoy). The Willys with the M2 on a post has no place of its own, because your side's jeep with a gun is the Humvee: a map asks for it with `OwnVehicles.Named("jeepgun")`.
+
+The MRZR-D4 shares that place on your side with the Willys jeep, one or the other at random each time. It also brings a squad of five to seven others when it is driven in and no car of an army's list is big enough, and a map can ask for `OwnVehicles.Named("mrzr")`. Eight places: driver, a passenger with an M240B on a swing arm (`BedGun.Sits`: he stays in his seat while the gun turns), two behind them, two who look out of the bed to the sides and two to the back. Status: built, rules tested, untested in game.
 
 The LMTV has no place of its own either: no army's list has a truck. It brings your squad when it is driven in and is too big for one car (one truck instead of two cars), you can call one from the vehicle spawner (LMTV, among the light vehicles), and a map can ask for `OwnVehicles.Named("lmtv")`.
 
@@ -259,7 +263,8 @@ Nick, 2 Jan 2027: a vehicle edit screen like the weapon edit screen, the Humvee 
 - **Files:** `VehicleKitModel.cs` (places, parts, numbers, what goes with what, the list; no Unity), `OwnVehicleKits.cs` (the parts on the real vehicle and what they do, and the figure for the screens), `VehicleListScreen.cs`, `VehicleBenchScreen.cs` (with `VehicleStage`), `tests/VehicleKitTests.cs`.
 - **A build** is text: `humvee:roof=tow;cover=open` names only what differs from standard. `VehicleBuild.Spec` turns it into a `VehicleSpec` of its own; prefabs are kept by `Key`. Yours are in the config, section Vehicles, saved ones in `RavenfieldReloaded.vehicle-builds.txt`.
 - **It counts** for every vehicle of that kind on your side, from the next one that appears, in single player. If a build can't be put together, the standard one comes and the log says why.
-- **Pieces** are in `assets/weapons/humvee_kit.bin` and `lmtv_kit.bin` (`expkitv.py`, then `fixcar.py`); a piece of the kit is named with a `+` in the spec.
+- **Pieces** are in `assets/weapons/humvee_kit.bin`, `lmtv_kit.bin` (`expkitv.py`, then `fixcar.py`) and `mrzr_kit.bin` (`expmrzr.py`); a piece of the kit is named with a `+` in the spec.
+- **The MRZR** (`VehicleMrzr.cs`, 2 Jan 2027): the bed takes four seats, an M2, a Mk 19, a TOW, ammunition, stretchers or nothing; the passenger's M240B comes off; cloth or a rack over the cage, a rack on the hood, packs, a spare wheel, light bar, drone jammer, paint. Spare wheel and packs need a closed tailgate (no seats, no stretchers), a roof rack and a gun in the bed exclude each other: `VehicleBuild.FitMrzr`.
 - **Another vehicle:** its kit file, its `VehicleKit` with places and parts, its branch in `VehicleSpec.Built`, its views in `VehicleStage.Aim`. The list picks it up by itself.
 - **Lab:** `GUNLAB=screens-vehicles` takes the screens from the main menu at three window shapes, `GUNLAB='kit-humvee:roof=tow;cover=open'` tries one build: every place, its guns, a drive, a full crew.
 
