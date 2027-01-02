@@ -345,3 +345,5 @@ Every gunner has a sight of its own: a line in `SightStyle` (VehicleSightModel.c
 ## The view at the roof gun (fixed after the first run, 0.85.20.530)
 
 Under the game's tank turret every second joint lies on its back. `RoofGun` straightens them from the top down, before anything is placed on them. Before that it went from the bottom up: the gun came right by itself in the game, but the gunner's eye looked straight down at the roof. His camera now has what the game's open guns have: near limit 0.1 m, zoom while aiming, no shift of the picture with every round. In the picture of the main gun's sight the roof gun is not drawn, only its shadow. Untested in game.
+
+`SmallTurret` (the turrets from the game's carrier) had the same fault until 0.85.20.614: the shots left the barrel the right way, but the game's own axis of the gun looked at the ground. No soldier could aim the Shilka or the M163, their sight showed the roof, and the turret jumped between front and back, so hits on the dish were counted at the wrong place. It now straightens from the top down too, and `OwnTank` warns in the log if a gun hangs crooked. Untested in game.
