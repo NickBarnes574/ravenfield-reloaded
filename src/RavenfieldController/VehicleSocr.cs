@@ -20,8 +20,8 @@ namespace RavenfieldController
         const float SocrDeck = .68f, SocrAxis = 1.88f, SocrBack = .72f;      // its floor, the guns' axis, how far behind that the gunner stands
         static HeliGun SocrGun(VehiclePart who, bool mini, float x, float z, float turn)
         {
-            var g = new HeliGun { Who = who, Name = mini ? "M134 MINIGUN" : "M240", Piece = mini ? "mini" : "m240", Mount = mini ? "minimount" : "m240mount", At = new P3(x, SocrAxis, z), Turn = turn, Muzzle = mini ? .74f : .75f, Cooldown = mini ? 0f : .08f, Aside = mini ? 54f : 65f, Up = 40f, Down = 22f, SightY = mini ? .3f : .265f, SightZ = -.47f, GripX = mini ? .078f : .065f };
-            g.Eye = AtGun(g, 0f, mini ? .4f : .33f, -.62f); return g;      // over its shield, so that it hides only the water close by
+            var g = new HeliGun { Who = who, Name = mini ? "M134 MINIGUN" : "M240", Piece = mini ? "mini" : "m240", Mount = mini ? "minimount" : "m240mount", At = new P3(x, SocrAxis, z), Turn = turn, Muzzle = mini ? .74f : .75f, Cooldown = mini ? 0f : .08f, Aside = mini ? 54f : 65f, Up = 40f, Down = 22f, SightY = mini ? .42f : .39f, SightZ = -.47f, GripX = mini ? .078f : .065f };
+            g.Eye = AtGun(g, 0f, g.SightY, -.62f); return g;      // through its ring sight, over its shield, which hides only the water close by
         }
         static readonly HeliGun[] socrGuns = { SocrGun(VehiclePart.Passenger1, true, -1.385f, 2.25f, -75f), SocrGun(VehiclePart.Passenger2, true, 1.385f, 2.25f, 75f), SocrGun(VehiclePart.Passenger3, false, -1.385f, -.95f, -90f), SocrGun(VehiclePart.Passenger4, false, 1.385f, -.95f, 90f) };
         static P3 SocrStands(int i) { var p = AtGun(socrGuns[i], 0f, 0f, -SocrBack); return new P3(p.X, SocrDeck + .005f, p.Z); }
@@ -52,7 +52,7 @@ namespace RavenfieldController
                 new VehicleBox("bench bow", h, -.6f, .6f, .68f, 1.07f, 3.27f, 3.62f, thin: 2), new VehicleBox("bench", h, -1f, 1f, .68f, 1.05f, -1.85f, -1.55f, thin: 2),
                 new VehicleBox("engine box", h, -1.15f, 1.15f, .37f, 1f, -3.2f, -1.95f, true),
                 new VehicleBox("jet L", h, -.83f, -.29f, .3f, .86f, -5.25f, -4.2f, true, 0f, 2), new VehicleBox("jet R", h, .29f, .83f, .3f, .86f, -5.25f, -4.2f, true, 0f, 2),
-                new VehicleBox("m2 shield L", t, -.51f, -.15f, 1.475f, 2.14f, .38f, .4f, true, 0f, 1), new VehicleBox("m2 shield R", t, .15f, .51f, 1.475f, 2.14f, .38f, .4f, true, 0f, 1),
+                new VehicleBox("m2 shield L", t, -.51f, -.15f, 1.475f, 2.03f, .38f, .4f, true, 0f, 1), new VehicleBox("m2 shield R", t, .15f, .51f, 1.475f, 2.03f, .38f, .4f, true, 0f, 1),
                 new VehicleBox("gun shield L", g, -.45f, -.1f, -.425f, .23f, .2f, .25f, true, 0f, 1), new VehicleBox("gun shield R", g, .1f, .45f, -.425f, .23f, .2f, .25f, true, 0f, 1),
             };
         }
