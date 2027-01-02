@@ -225,6 +225,7 @@ namespace RavenfieldController
         static void Launch(Projectile p)
         {
             var type = p.GetType(); if (type != typeof(Projectile) && !((type == typeof(ExplodingProjectile) || type == typeof(ProximityFuzeProjectile)) && p.configuration.speed > 150f)) return;
+            if (Bolts.Is(p)) return;      // a crossbow's bolt is seen as it is, and draws no line
             Round x; if (flying.TryGetValue(p, out x)) Land(x);
             foreach (var l in lines) if (ReferenceEquals(l.P, p)) l.P = null;      // rounds are reused: the old line fades by itself
             if (!On) { Own was; if (own.TryGetValue(p, out was) && was.R != null) { foreach (var r in was.R) if (r != null) r.enabled = true; own.Remove(p); } return; }
@@ -390,7 +391,7 @@ namespace RavenfieldController
                 {
                     var t = Muzzle(__instance, muzzleIndex); var all = flash.GetValue(__instance) as Dictionary<Transform, ParticleSystem>; ParticleSystem ps = null; if (all != null) all.TryGetValue(t, out ps);
                     if (!On) { if (ps != null) LowPolyFx.ShowAll(ps.gameObject); return; }
-                    var g = Of(__instance); if (!g.Ours || ps != null && LowPolyFx.Strange(ps, true)) return;
+                    if (GunKit.IsBow(__instance)) return; var g = Of(__instance); if (!g.Ours || ps != null && LowPolyFx.Strange(ps, true)) return;
                     if (ps != null) LowPolyFx.HideAll(ps.gameObject);
                     Shot(__instance, g, t, useMuzzleDirection ? t.forward : direction);
                 }

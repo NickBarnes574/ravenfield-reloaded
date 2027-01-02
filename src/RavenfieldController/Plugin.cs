@@ -298,6 +298,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SeatGuns.Patches));        // the player's eyes behind the windshield of our own cars, and bots who don't shoot through it
             harmony.PatchAll(typeof(OwnVehicles.Patches));     // our own vehicles on our own maps, damage by part
             harmony.PatchAll(typeof(OwnPlaces.Patches));       // our guns that don't stand in for one of the game's, in its weapon list
+            harmony.PatchAll(typeof(Bolts.Patches));          // the crossbow's bolts stay where they hit
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Binoculars.Patches));     // our own binoculars instead of the squad leader kit
             harmony.PatchAll(typeof(Stinger.Patches));        // our own Stinger instead of the HYDRA, only its looks

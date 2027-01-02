@@ -439,12 +439,13 @@ namespace RavenfieldController
             if (now.Gun.Rocket != null) { RocketFacts(plain, row, was, now, a, b); return; }
             plain("Damage", EquipmentQuery.DamageText(it)); Func<GunStats, float> full = s => s.Quiet && !now.Gun.Silent ? Mathf.Min(c.Full, SilencerModel.NearRange) : c.Full;
             row("Full damage up to", full(a).ToString("0", CultureInfo.InvariantCulture) + " m", full(b).ToString("0", CultureInfo.InvariantCulture) + " m", full(b) - full(a));
-            float far = c.Far < 100f ? 50f : 100f; Func<GunStats, float> at = s => c.Damage * c.At(far) * (s.Quiet && !now.Gun.Silent ? SilencerModel.DamageAt(far) : 1f);
-            string each = c.Pellets > 1 ? " × " + c.Pellets : ""; row(far == 100f ? "Damage at 100 m" : "Damage at 50 m", Mathf.Round(at(a)).ToString("0", CultureInfo.InvariantCulture) + each, Mathf.Round(at(b)).ToString("0", CultureInfo.InvariantCulture) + each, at(b) - at(a));
+            float far = c.Far < 100f ? 50f : 100f; Func<GunBuild, GunStats, float> at = (x, s) => x.Direct * c.At(far) * (s.Quiet && !now.Gun.Silent ? SilencerModel.DamageAt(far) : 1f);
+            string each = c.Pellets > 1 ? " × " + c.Pellets : ""; row(far == 100f ? "Damage at 100 m" : "Damage at 50 m", Mathf.Round(at(was, a)).ToString("0", CultureInfo.InvariantCulture) + each, Mathf.Round(at(now, b)).ToString("0", CultureInfo.InvariantCulture) + each, at(now, b) - at(was, a));
             plain("Fire rate", EquipmentQuery.FireRateText(it));
-            row("Bullet speed", speed(a).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b) - speed(a));
-            row("Magazine", rounds(a) + " rounds", rounds(b) + " rounds", rounds(b) - rounds(a));
+            row(now.Gun.Bow > 0f ? "Bolt speed" : "Bullet speed", speed(a).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b) - speed(a));
+            if (now.Gun.Bow <= 0f) row("Magazine", rounds(a) + " rounds", rounds(b) + " rounds", rounds(b) - rounds(a));
             if (a.Spare != 0 || b.Spare != 0) row("Spare ammo", c.Spare + a.Spare + " rounds", c.Spare + b.Spare + " rounds", b.Spare - a.Spare);
+            if (now.Gun.Bow > 0f) plain("Sights set for", now.Gun.Bow.ToString("0", CultureInfo.InvariantCulture) + " m");
             if (c.Each > 0f) row("Each shell you load", num(c.Each * a.Reload, " s"), num(c.Each * b.Reload, " s"), a.Reload - b.Reload);
             else row("Reload", num(reload(a), " s"), num(reload(b), " s"), reload(a) - reload(b));
             row("Zoom", M.ZoomText(a.Zoom), M.ZoomText(b.Zoom), b.Zoom[b.Zoom.Length - 1] - a.Zoom[a.Zoom.Length - 1]);

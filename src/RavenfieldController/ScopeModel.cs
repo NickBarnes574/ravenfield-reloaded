@@ -227,6 +227,7 @@ namespace RavenfieldController
             if (id == "pso") { Pso(p, m, w, ToTheEye); return p; }
             if (id == "posp") { Pso(p, m, w, 1.5f); return p; }      // its picture is as wide as the real one's already, and at nine times larger marks would hide a soldier
             if (id == "pgo") { Pgo(p, m, w); return p; }
+            if (id == "xbowscope") { Bow(p, m, w); return p; }
             if (id == "kashtan") { Kashtan(p, m, w); return p; }
             if (id == "mgo") { Mgo(p, m, w); return p; }
             if (id == "pas13") { Thermal(p, m, fov, soft); return p; }
@@ -363,6 +364,14 @@ namespace RavenfieldController
             }
         }
         public const float Person = 1.7f;
+
+        // The crossbow's: a lit dot for the distance it is set for, and a line with its number where a broadhead comes down further off. Heavy posts from the rim.
+        static void Bow(ScopePicture p, float mil, float w)
+        {
+            var gun = GunSpec.XBOW; foreach (float s in new[] { -1f, 1f }) { p.Line(s * 0.55f, 0f, s * 1.01f, 0f, 0.010f, Black); p.Line(s * 0.05f, 0f, s * 0.55f, 0f, w, Black); }
+            p.Line(0f, 0.55f, 0f, 1.01f, 0.010f, Black); p.Line(0f, 0.05f, 0f, 0.55f, w, Black); p.Line(0f, -0.55f, 0f, -1.01f, 0.010f, Black); p.Line(0f, -0.03f, 0f, -0.55f, w, Black); p.Dot(0f, 0f, Math.Max(0.0065f, w * 2f), Lit);
+            for (int i = 0; i < 3; i++) { int far = 50 + 20 * i; float y = -PgoDrop(gun.Shots.Speed, gun.Bow, far) * mil, half = 0.050f - 0.010f * i; p.Line(-half, y, half, y, w * 1.3f, Black); p.Number(far, (i == 1 ? -1f : 1f) * (half + 0.045f), y - 0.013f, 0.030f, w * 0.9f, Black, 0.95f); }
+        }
 
         // The PGO-7 of the RPG: a line for each hundred meters, where the standard rocket comes down at that distance, and marks at the sides to lead
         // a moving vehicle, ten mils each. The curve at the lower left: a tank stands between it and the line at its distance.
