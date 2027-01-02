@@ -32,6 +32,7 @@ namespace RavenfieldController
         public GunRocket Rocket;                                   // a launcher: what its round does where it lands; null = a plain bullet. Its model is the piece "round"
         public string RocketFrom;                                  // the game's launcher it has the round and the sound of a shot from, by prefab name
         public string Fires = "";                                  // added to the gun's name in the game, where the explosions and flight paths read what it fires ("grenade")
+        public bool Stock;                                         // a soldier's own gun on a post: stock and pistol grip behind it, its eye over the stock
         public bool Carried;                                       // no stand of its own: only on vehicles
         public float Arms;                                         // a grenade that lands nearer to the barrel than this doesn't go off, metres; 0 = it always does
         public bool Armed(float flown) { return flown >= Arms; }
@@ -127,7 +128,15 @@ namespace RavenfieldController
             CaseX = -.04f, CaseY = 0f, CaseZ = -.1f, HeatShot = .0042f, HeatLost = .25f,
             Shots = new GunShots { Damage = 52f, Balance = 75f, Push = 110f, Speed = 825f, Full = 300f, Far = 1000f, Least = .65f, Rpm = 650f, Auto = true, Reach = 600f, Rounds = 200, Spare = -2, Reload = 6f },
         };
-        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Pkb, Tow, Kornet, Zu23, M167 };
+        // The PKM on the post of the enemy's sidecar motorcycle (VehicleUralMoto.cs): the soldier's own gun with stock and pistol grip, a hundred rounds in the small box, so it stops sooner than the boat's.
+        public static readonly MountSpec Pku = new MountSpec
+        {
+            Id = "pku", Name = "PKM", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "pku", Carried = true, Stock = true, Bore = .052f,
+            Muzzle = .458f, GripX = .03f, GripY = -.095f, GripZ = -.368f, SightY = .060f, EyeZ = -.62f, HingeY = .018f, HingeZ = -.058f, LatchZ = -.335f, BoxZ = -.24f, KnobX = .09f, KnobY = -.02f, KnobZ = -.26f, Kickback = 0f,
+            CaseX = -.04f, CaseY = 0f, CaseZ = -.12f, HeatShot = .0042f, HeatLost = .25f, Up = 35f, Down = 12f, Aside = 45f,
+            Shots = new GunShots { Damage = 52f, Balance = 75f, Push = 110f, Speed = 825f, Full = 300f, Far = 1000f, Least = .65f, Rpm = 650f, Auto = true, Reach = 600f, Rounds = 100, Spare = -2, Reload = 6f },
+        };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Ags17, Pkb, Pku, Tow, Kornet, Zu23, M167 };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.

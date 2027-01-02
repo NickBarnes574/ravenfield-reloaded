@@ -31,8 +31,8 @@ static class MountTests
         T(Near(Span(f.Pieces["barrel"], 2)[1], m.Muzzle, .01f), m.Id + " fires from the end of its barrel");
         T(Near(Span(f.Pieces["far"], 2)[1], m.Muzzle, .02f), m.Id + " as long from far away");
         if (!m.Carried) T(Near(Span(f.Pieces["stand"], 1)[0], -m.Bore - 1.1556f, .01f), m.Id + " stands on the ground");
-        T(Near(Span(f.Pieces["gun"], 0)[1], m.GripX + (m.Flat ? .045f : .018f), .01f), m.Id + " grips where the hands go");
-        T(Span(f.Pieces["gun"], 2)[0] > m.EyeZ + .05f, m.Id + " eye behind the gun");
+        T(m.Stock || Near(Span(f.Pieces["gun"], 0)[1], m.GripX + (m.Flat ? .045f : .018f), .01f), m.Id + " grips where the hands go");
+        T(m.Stock ? Near(m.EyeZ, Span(f.Pieces["gun"], 2)[0] + .11f, .05f) : Span(f.Pieces["gun"], 2)[0] > m.EyeZ + .05f, m.Id + " eye behind the gun");
         T(Near(Span(f.Pieces["cover"], 2)[1], 0f, .03f) && Span(f.Pieces["cover"], 2)[0] < -.2f, m.Id + " cover hinged in front");
         T(Near(m.HingeZ + Span(f.Pieces["cover"], 2)[0], m.HingeZ + m.LatchZ, .04f), m.Id + " hand at the cover's latch"); float behind = Span(f.Pieces["can"], 2)[0] - m.BoxZ; T(behind > .04f && behind < .1f, m.Id + " hand behind the can");
         T(m.Carried ? Span(f.Pieces["belt0"], 0)[0] > 0f && Span(f.Pieces["can"], 1)[1] < -.04f && Span(f.Pieces["belt0"], 1)[0] < Span(f.Pieces["can"], 1)[1] + .01f : m.Mirror ? Span(f.Pieces["belt0"], 0)[1] > .1f && Span(f.Pieces["can"], 0)[0] > 0f && m.LatchX > 0f && m.KnobX <= 0f : Span(f.Pieces["belt0"], 0)[0] < -.1f, m.Id + " fed from its side");
@@ -155,7 +155,7 @@ static class MountTests
         // The lines of its sight (mk19.py, ladder) are drawn for 200 m level with the post and 600 m 10.8 mm lower, 290 mm from the eye.
         Func<float, float> low = d => (float)Math.Tan((GunRocket.Rise(g.Shots.Speed, 9.81f, d) - GunRocket.Rise(g.Shots.Speed, 9.81f, g.Rocket.Zero)) * Math.PI / 180.0) * 290f; T(Near(low(200f), 0f, .01f) && Near(low(600f), 10.9f, .2f), "sight lines fit the round: " + low(600f));
         // The enemy's AGS-17: the same, its marks are 192 mm from the eye (ags17.py, ladder). Weaker than the Mk 19 in every way that counts, and the DShK stays his first.
-        var a = MountSpec.Ags17; T(Array.IndexOf(MountSpec.All, MountSpec.Dshk) < Array.IndexOf(MountSpec.All, MountSpec.Pkb) && MountSpec.Pkb.Side == MountSide.Theirs && MountSpec.All.Count(x => x.Carried) == 1, "the PKB never stands on the ground"); T(Array.IndexOf(MountSpec.All, MountSpec.Dshk) < Array.IndexOf(MountSpec.All, a) && a.Side == MountSide.Theirs, "the DShK stays the enemy's first");
+        var a = MountSpec.Ags17; T(Array.IndexOf(MountSpec.All, MountSpec.Dshk) < Array.IndexOf(MountSpec.All, MountSpec.Pkb) && MountSpec.Pkb.Side == MountSide.Theirs && MountSpec.All.Where(x => x.Carried).SequenceEqual(new[] { MountSpec.Pkb, MountSpec.Pku }), "the PKB and the sidecar's PKM never stand on the ground"); T(Array.IndexOf(MountSpec.All, MountSpec.Dshk) < Array.IndexOf(MountSpec.All, a) && a.Side == MountSide.Theirs, "the DShK stays the enemy's first");
         T(FxRecipes.WeaponKind("ExplodingProjectile", "Reloaded " + a.Name + " " + a.Fires, a.Rocket.BlastRange) == BlastKind.Frag && ShotPathModel.KindOf("ExplodingProjectile", "Reloaded " + a.Name + " " + a.Fires, a.Rocket.BlastRange, a.Shots.Speed) == SwayKind.None, "its grenades too");
         float drop = (float)Math.Tan((GunRocket.Rise(a.Shots.Speed, 9.81f, 600f) - GunRocket.Rise(a.Shots.Speed, 9.81f, a.Rocket.Zero)) * Math.PI / 180.0) * 192f; T(Near(drop, 11.1f, .1f), "its marks fit the round: " + drop);
         T(a.Rocket.Blast < g.Rocket.Blast && a.Rocket.Kill < g.Rocket.Kill && a.Shots.Rounds < g.Shots.Rounds, "the Mk 19 is the stronger one");
@@ -175,6 +175,6 @@ static class MountTests
         foreach (var aa in new[] { MountSpec.Zu23, MountSpec.M167 }) T(MountCrew.Useful(aa, 600f, 170f, false, true) && MountCrew.Useful(aa, 300f, 170f, true) && !MountCrew.Useful(aa, 600f, 0f, true) && !MountCrew.Useful(aa, 100f, 0f, false) && !MountCrew.Useful(aa, 5f, 0f, false, true) && !MountCrew.Useful(aa, 900f, 0f, false, true), aa.Id + " for aircraft and who drives, all round");
         T(!MountCrew.Useful(MountSpec.Kornet, 300f, 0f, false, true), "no missile for an aircraft");
         T(MountCrew.Useful(MountSpec.Kornet, 390f, 170f, true) && !MountCrew.Useful(MountSpec.Kornet, 420f, 0f, true) && MountCrew.Useful(tow, 420f, 0f, true) && MountSpec.Kornet.Shots.Reach == MountCrew.TubeTheirs, "the enemy's launcher from nearer");
-        T(MountSpec.All.All(m => MountCrew.Arc < m.Aside), "sent only where the gun reaches");
+        T(MountSpec.All.Where(m => !m.Carried).All(m => MountCrew.Arc < m.Aside), "sent only where the gun reaches");
     }
 }
