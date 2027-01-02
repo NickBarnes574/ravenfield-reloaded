@@ -198,7 +198,7 @@ namespace RavenfieldController
     // Lives on each of them: the barrel running back, the belt moving on, the reload and the hands in it.
     internal class MountedGun : MonoBehaviour
     {
-        MountSpec m; MountedStabilizedTurret w; Seat seat; Transform hold, barrel, cover, handle, can, left, right; GameObject[] belts; Vector3 leftRest, rightRest; int had, step; float back, since; bool busy, some, dead, level;
+        MountSpec m; MountedStabilizedTurret w; Seat seat; Transform hold, barrel, cover, handle, can, left, right; GameObject[] belts; Vector3 leftRest, rightRest; int had, step; float back, since; bool busy, some, dead, level; readonly Gunners gunner = new Gunners();
 
         void Start()
         {
@@ -230,6 +230,7 @@ namespace RavenfieldController
                 for (int i = 0; i < belts.Length; i++) { bool on = p.Belt && i == step; if (belts[i].activeSelf != on) belts[i].SetActive(on); }
                 Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(m.LatchX, m.LatchY, m.LatchZ) - Vector3.forward * .12f, box = can.localPosition + new Vector3(side * .2f, -.08f, m.BoxZ), knob = handle.localPosition + new Vector3(m.KnobX, m.KnobY, m.KnobZ);
                 if (left != null) left.position = hold.TransformPoint(Vector3.Lerp(leftRest, p.LeftAt == 1 ? box : latch, p.Left)); if (right != null) right.position = hold.TransformPoint(Vector3.Lerp(rightRest, knob, p.Right));
+                gunner.Tick(seat);
             }
             catch (Exception e) { Off(e); }
         }

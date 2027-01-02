@@ -86,7 +86,7 @@ namespace RavenfieldController
         static void Follow(int root, Q4[] r, V3[] arm, V3[] p) { int end = End[root]; for (int i = root + 1; i < end; i++) { int k = Parent[i]; p[i] = p[k] + r[k] * arm[i]; } }
         static readonly int[] End = Ends();       // the first bone that no longer hangs on this one
         static int[] Ends() { var e = new int[Bones]; for (int i = 0; i < Bones; i++) { int j = i + 1; while (j < Bones && Parent[j] >= i) j++; e[i] = j; } return e; }
-        static void TurnFrom(int root, Q4 q, Q4[] r) { int end = End[root]; for (int i = root; i < end; i++) r[i] = q * r[i]; }
+        public static void TurnFrom(int root, Q4 q, Q4[] r) { int end = End[root]; for (int i = root; i < end; i++) r[i] = q * r[i]; }
 
         // Bends elbow or knee so that the end of the limb reaches a place; the joint keeps to the side "way" points to.
         public static void Reach(int a, V3 to, V3 way, Q4[] r, V3[] arm, V3[] p)

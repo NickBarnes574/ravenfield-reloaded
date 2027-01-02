@@ -9,14 +9,14 @@ static class SoldierMotionTests
 
     // A made-up soldier: bones along their own -x like the game's, standing with bent knees and the arms half ahead.
     static readonly V3[] arm = Arms();
-    static V3[] Arms()
+    internal static V3[] Arms()
     {
         var a = new V3[19]; float[] len = { 0f, .2f, .24f, .29f, .06f, 0f, .12f, .23f, .25f, 0f, .12f, .23f, .25f, 0f, .38f, .47f, 0f, .38f, .47f };
         for (int i = 1; i < 19; i++) a[i] = new V3(-len[i], 0f, 0f);
         a[5] = new V3(-.26f, 0f, .08f); a[9] = new V3(-.26f, 0f, -.08f); a[13] = new V3(0f, 0f, .10f); a[16] = new V3(0f, 0f, -.10f); return a;
     }
-    static Q4 Along(V3 d) { return Q4.FromTo(new V3(-1f, 0f, 0f), d); }
-    static Q4[] Stand()
+    internal static Q4 Along(V3 d) { return Q4.FromTo(new V3(-1f, 0f, 0f), d); }
+    internal static Q4[] Stand()
     {
         var r = new Q4[19]; var up = Q4.Look(new V3(0f, 0f, 1f), new V3(0f, 1f, 0f)) * Along(new V3(0f, 1f, 0f)); up = Q4.Turn(new V3(0f, 1f, 0f), V3.Dot(up * new V3(0f, 0f, 1f), new V3(1f, 0f, 0f)) > .9f ? 0f : 90f) * up;
         for (int i = 0; i < 5; i++) r[i] = up;
